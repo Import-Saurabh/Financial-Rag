@@ -2,6 +2,9 @@
 backend/alerts package — NSE & BSE Regulatory Alerts Aggregator.
 """
 
+from .http_client import FetchResult, ResilientExchangeClient
+from .symbol_resolver import EquityMasterResolver, get_symbol_resolver
+from .rss_base import BaseExchangeRSSCollector
 from .nse_alerts import (
     NSE_FEED_URLS,
     NSEAlertsCollector,
@@ -22,6 +25,11 @@ from .unified_alerts import (
 )
 
 __all__ = [
+    "FetchResult",
+    "ResilientExchangeClient",
+    "EquityMasterResolver",
+    "get_symbol_resolver",
+    "BaseExchangeRSSCollector",
     "NSE_FEED_URLS",
     "BSE_FEED_URLS",
     "NSEAlertsCollector",
