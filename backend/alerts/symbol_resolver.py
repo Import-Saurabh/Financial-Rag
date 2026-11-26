@@ -59,6 +59,8 @@ class EquityMasterResolver:
     def __init__(self) -> None:
         self._lock = threading.RLock()
         self._scrip_to_symbol: Dict[str, str] = {}
+        self._symbol_to_scrip: Dict[str, str] = {}
+        self._symbol_to_name: Dict[str, str] = {}
         self._name_to_symbol: Dict[str, str] = {}
         self._isin_to_symbol: Dict[str, str] = {}
         self._known_symbols: set[str] = set()
@@ -99,6 +101,10 @@ class EquityMasterResolver:
                 data = json.load(f)
             with self._lock:
                 self._scrip_to_symbol = data.get("scrip_to_symbol", {})
+                self._symbol_to_scrip = data.get("symbol_to_scrip") or {
+                    sym: sc for sc, sym in self._scrip_to_symbol.items()
+                }
+                self._symbol_to_name = data.get("symbol_to_name", {})
                 self._name_to_symbol = data.get("name_to_symbol", {})
                 self._isin_to_symbol = data.get("isin_to_symbol", {})
                 self._known_symbols = set(data.get("known_symbols", []))
@@ -117,6 +123,8 @@ class EquityMasterResolver:
                 payload = {
                     "updated_at": self._last_refresh,
                     "scrip_to_symbol": self._scrip_to_symbol,
+                    "symbol_to_scrip": self._symbol_to_scrip,
+                    "symbol_to_name": self._symbol_to_name,
                     "name_to_symbol": self._name_to_symbol,
                     "isin_to_symbol": self._isin_to_symbol,
                     "known_symbols": sorted(self._known_symbols),
@@ -210,6 +218,8 @@ class EquityMasterResolver:
                     self._isin_to_symbol.update(new_isin)
                     self._name_to_symbol.update(new_names)
                     self._scrip_to_symbol.update(new_scrips)
+                    for sc, sym in new_scrips.items():
+                        self._symbol_to_scrip.setdefault(sym, sc)
                     self._known_symbols.update(new_syms)
                     self._last_refresh = time.time()
                 self._save_disk_cache()
@@ -310,6 +320,25 @@ class EquityMasterResolver:
                 return words[0]
 
         return f"BSE:{code}" if code else "GENERAL"
+
+    def get_scrip_code(self, symbol: str) -> Optional[str]:
+        """Resolve canonical NSE/BSE symbol back to its 6-digit BSE scrip code."""
+        sym = (symbol or "").upper().strip()
+        if not sym:
+            return None
+        with self._lock:
+            if sym in self._symbol_to_scrip:
+                return self._symbol_to_scrip[sym]
+        # Try EntityRegistry acronym normalization (e.g. MTAR -> MTARTECH)
+        try:
+            from agent.entity_registry import get_registry
+            canon = get_registry().acronyms.get(sym.lower())
+            if canon:
+                with self._lock:
+                    return self._symbol_to_scrip.get(canon.upper())
+        except Exception:
+            pass
+        return None
 
 
 _resolver_instance: Optional[EquityMasterResolver] = None
