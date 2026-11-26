@@ -25,6 +25,7 @@ from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import requests
+from requests.adapters import HTTPAdapter
 
 log = logging.getLogger(__name__)
 
@@ -117,7 +118,7 @@ class ResilientExchangeClient:
         self._proxies = _parse_proxy_pool(self.exchange)
         self._proxy_idx = 0
 
-        self._session = requests.Session()
+        self._session = self._new_session()
         self._warmed_at: float = 0.0
 
         # Conditional HTTP cache per URL: url -> {"etag": str, "last_modified": str, "content": bytes}
@@ -142,13 +143,20 @@ class ResilientExchangeClient:
             return None
         return {"http": proxy_url, "https": proxy_url}
 
+    def _new_session(self) -> requests.Session:
+        sess = requests.Session()
+        adapter = HTTPAdapter(pool_connections=16, pool_maxsize=16)
+        sess.mount("https://", adapter)
+        sess.mount("http://", adapter)
+        return sess
+
     def _reset_session(self) -> None:
         with self._lock:
             try:
                 self._session.close()
             except Exception:
                 pass
-            self._session = requests.Session()
+            self._session = self._new_session()
             self._warmed_at = 0.0
 
     def _warm_cookies(self, headers: Dict[str, str], proxies: Optional[Dict[str, str]]) -> None:
