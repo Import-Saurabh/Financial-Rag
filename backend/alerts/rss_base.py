@@ -7,6 +7,7 @@ stable ID generation, and TTL caching across exchange alert collectors.
 
 from __future__ import annotations
 
+import concurrent.futures
 import hashlib
 import json
 import logging
@@ -27,7 +28,9 @@ _TIMESTAMP_FORMATS = (
     "%d-%b-%Y %H:%M",
     "%a, %d %b %Y %H:%M:%S %Z",
     "%a, %d %b %Y %H:%M:%S %z",
+    "%Y-%m-%d %H:%M:%S.%f",
     "%Y-%m-%d %H:%M:%S",
+    "%Y-%m-%dT%H:%M:%S.%f",
     "%Y-%m-%dT%H:%M:%S",
 )
 
@@ -114,7 +117,12 @@ class BaseExchangeRSSCollector:
         """Subclasses may override to customize symbol or company_name parsing."""
         raise NotImplementedError
 
-    def fetch_category(self, category_key: str, force_refresh: bool = False) -> List[Dict[str, Any]]:
+    def fetch_category(
+        self,
+        category_key: str,
+        force_refresh: bool = False,
+        max_items: int = 80,
+    ) -> List[Dict[str, Any]]:
         """Fetch and parse a single exchange RSS feed category."""
         url = self.feed_urls.get(category_key)
         if not url:
@@ -125,14 +133,14 @@ class BaseExchangeRSSCollector:
             with self._cache_lock:
                 cached = self._cache.get(category_key)
                 if cached and (time.time() - cached[0]) < self.cache_ttl_sec:
-                    return list(cached[1])
+                    return list(cached[1][:max_items])
 
         res = self._http.get(url)
         if not res.ok or not res.content:
             log.warning(f"[{self.exchange}] Feed {category_key} failed (status={res.status_code}, err={res.error})")
             with self._cache_lock:
                 cached = self._cache.get(category_key)
-                return list(cached[1]) if cached else []
+                return list(cached[1][:max_items]) if cached else []
 
         try:
             root = ET.fromstring(res.content)
@@ -140,7 +148,7 @@ class BaseExchangeRSSCollector:
             if channel is None:
                 return []
 
-            items = channel.findall("item")
+            items = channel.findall("item")[:max_items]
             parsed: List[Dict[str, Any]] = [
                 self._parse_item(item, category_key, idx)
                 for idx, item in enumerate(items)
@@ -153,18 +161,29 @@ class BaseExchangeRSSCollector:
             log.warning(f"[{self.exchange}] XML parse error for {category_key}: {exc}")
             with self._cache_lock:
                 cached = self._cache.get(category_key)
-                return list(cached[1]) if cached else []
+                return list(cached[1][:max_items]) if cached else []
 
     def fetch_all(
         self,
         limit_per_category: int = 15,
         force_refresh: bool = False,
     ) -> List[Dict[str, Any]]:
-        """Fetch all configured categories for this exchange and sort chronologically."""
+        """Fetch all configured categories concurrently and sort chronologically."""
+        cats = list(self.feed_urls.keys())
         all_alerts: List[Dict[str, Any]] = []
-        for cat in self.feed_urls.keys():
-            items = self.fetch_category(cat, force_refresh=force_refresh)
-            all_alerts.extend(items[:limit_per_category])
+        max_parse = max(limit_per_category * 2, 40)
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(6, max(1, len(cats)))) as pool:
+            futs = [
+                pool.submit(self.fetch_category, cat, force_refresh, max_parse)
+                for cat in cats
+            ]
+            for f in futs:
+                try:
+                    items = f.result()
+                    all_alerts.extend(items[:limit_per_category])
+                except Exception as exc:
+                    log.debug(f"[{self.exchange}] Concurrent category fetch skipped: {exc}")
 
         all_alerts.sort(key=lambda x: x.get("timestamp", 0), reverse=True)
         return all_alerts
