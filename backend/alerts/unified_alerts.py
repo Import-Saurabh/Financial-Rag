@@ -1,39 +1,40 @@
 """
 backend/alerts/unified_alerts.py — Unified NSE & BSE Regulatory Alerts Aggregator.
-Merges live disclosure feeds from both exchanges, performs cross-exchange deduplication,
-matches user watchlists, and formats WhatsApp & Web intelligence notifications.
+Merges live disclosure feeds from both exchanges, fetches company-specific filings
+for tracked watchlists, performs cross-exchange deduplication, and formats
+WhatsApp & Web intelligence notifications.
 """
 
 from __future__ import annotations
 
-import os
-import re
+import concurrent.futures
 import json
-import time
 import logging
+import re
 from pathlib import Path
-from typing import Dict, List, Any, Optional, Set
+from typing import Any, Dict, List, Optional
 
-from .nse_alerts import get_nse_collector, fetch_all_nse_alerts
-from .bse_alerts import get_bse_collector, fetch_all_bse_alerts
+from .bse_alerts import get_bse_collector
+from .nse_alerts import get_nse_collector
 
 log = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
-USER_WATCHLIST_FILE = DATA_DIR / "user_watchlists.json"
-WA_WATCHLIST_FILE = DATA_DIR / "whatsapp_watchlists.json"
 CALENDAR_FILE = DATA_DIR / "corporate_calendar.json"
 
 
 def _clean_str(text: str) -> str:
-    return re.sub(r'\s+', ' ', (text or '')).strip()
+    return re.sub(r"\s+", " ", (text or "")).strip()
 
 
-def merge_and_deduplicate(nse_alerts: List[Dict[str, Any]], bse_alerts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def merge_and_deduplicate(
+    nse_alerts: List[Dict[str, Any]],
+    bse_alerts: List[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
     """
     Merge alerts from NSE and BSE.
-    If the same company files the same corporate action or announcement on both
-    exchanges within a 1-hour window, merge them into a single dual-exchange alert.
+    If the same company files the same announcement on both exchanges within a 1-hour
+    window, merge them into a single dual-exchange alert.
     """
     combined = list(nse_alerts) + list(bse_alerts)
     combined.sort(key=lambda x: x.get("timestamp", 0), reverse=True)
@@ -43,21 +44,18 @@ def merge_and_deduplicate(nse_alerts: List[Dict[str, Any]], bse_alerts: List[Dic
 
     for alert in combined:
         sym = alert.get("symbol", "GENERAL").upper()
-        # Create a fuzzy fingerprint based on symbol, category, and date hour
         ts = alert.get("timestamp", 0)
         hour_bucket = ts // 3600
         desc_snippet = _clean_str(alert.get("description", ""))[:30].lower()
         title_snippet = _clean_str(alert.get("title", ""))[:30].lower()
-        
+
         fp = f"{sym}:{alert.get('category_key')}:{hour_bucket}:{desc_snippet or title_snippet}"
 
         if fp in seen_fingerprints and sym != "GENERAL":
-            # Merge with existing
             existing = seen_fingerprints[fp]
             if alert["exchange"] not in existing["exchanges"]:
                 existing["exchanges"].append(alert["exchange"])
-            
-            # Attach secondary link if available
+
             if not existing.get("secondary_link") and alert.get("link") != existing.get("link"):
                 existing["secondary_link"] = alert.get("link")
                 existing["secondary_exchange"] = alert["exchange"]
@@ -69,15 +67,14 @@ def merge_and_deduplicate(nse_alerts: List[Dict[str, Any]], bse_alerts: List[Dic
             seen_fingerprints[fp] = alert_copy
             merged.append(alert_copy)
 
-    # Re-sort final list
     merged.sort(key=lambda x: x.get("timestamp", 0), reverse=True)
     return merged
 
 
 class UnifiedAlertsManager:
-    """Manages multi-exchange alert polling, filtering, and distribution."""
+    """Manages multi-exchange alert polling, symbol lookups, filtering, and distribution."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.nse_collector = get_nse_collector()
         self.bse_collector = get_bse_collector()
 
@@ -87,31 +84,92 @@ class UnifiedAlertsManager:
         category: Optional[str] = None,
         symbol: Optional[str] = None,
         limit: int = 50,
-        force_refresh: bool = False
+        force_refresh: bool = False,
     ) -> List[Dict[str, Any]]:
         """Fetch and return unified live alerts filtered by exchange, category, or symbol."""
         nse_items: List[Dict[str, Any]] = []
         bse_items: List[Dict[str, Any]] = []
 
-        if exchange in ("ALL", "NSE"):
-            if category:
-                nse_items = self.nse_collector.fetch_category(category, force_refresh=force_refresh)
-            else:
-                nse_items = self.nse_collector.fetch_all(limit_per_category=15, force_refresh=force_refresh)
-
-        if exchange in ("ALL", "BSE"):
-            if category:
-                bse_items = self.bse_collector.fetch_category(category, force_refresh=force_refresh)
-            else:
-                bse_items = self.bse_collector.fetch_all(limit_per_category=15, force_refresh=force_refresh)
-
-        merged = merge_and_deduplicate(nse_items, bse_items)
-
-        # Filter by symbol if specified
         if symbol:
             sym_clean = symbol.upper().strip()
-            merged = [a for a in merged if a.get("symbol", "").upper() == sym_clean]
+            sym_alerts = self.get_symbol_alerts(
+                [sym_clean],
+                exchange=exchange,
+                limit_per_symbol=max(limit, 15),
+                limit=limit,
+                force_refresh=force_refresh,
+            )
+            if category:
+                sym_alerts = [a for a in sym_alerts if a.get("category_key") == category]
+            return sym_alerts[:limit]
 
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            fut_nse = None
+            fut_bse = None
+            if exchange in ("ALL", "NSE"):
+                fut_nse = pool.submit(
+                    self.nse_collector.fetch_category if category else self.nse_collector.fetch_all,
+                    category if category else 15,
+                    force_refresh,
+                )
+            if exchange in ("ALL", "BSE"):
+                fut_bse = pool.submit(
+                    self.bse_collector.fetch_category if category else self.bse_collector.fetch_all,
+                    category if category else 15,
+                    force_refresh,
+                )
+            if fut_nse is not None:
+                nse_items = fut_nse.result()
+            if fut_bse is not None:
+                bse_items = fut_bse.result()
+
+        merged = merge_and_deduplicate(nse_items, bse_items)
+        return merged[:limit]
+
+    def get_symbol_alerts(
+        self,
+        symbols: List[str],
+        exchange: str = "ALL",
+        limit_per_symbol: int = 12,
+        limit: int = 40,
+        force_refresh: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """
+        Fetch company-specific regulatory announcements concurrently across NSE & BSE
+        for every symbol in the watchlist.
+        """
+        clean_syms = sorted({s.upper().strip() for s in symbols if s and s.strip()})
+        if not clean_syms:
+            return []
+
+        nse_results: List[Dict[str, Any]] = []
+        bse_results: List[Dict[str, Any]] = []
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, max(2, len(clean_syms) * 2))) as pool:
+            nse_futs = (
+                [pool.submit(self.nse_collector.fetch_symbol_announcements, sym, limit_per_symbol, force_refresh) for sym in clean_syms]
+                if exchange in ("ALL", "NSE")
+                else []
+            )
+            bse_futs = (
+                [pool.submit(self.bse_collector.fetch_symbol_announcements, sym, 90, limit_per_symbol, force_refresh) for sym in clean_syms]
+                if exchange in ("ALL", "BSE")
+                else []
+            )
+
+            for f in nse_futs:
+                try:
+                    nse_results.extend(f.result())
+                except Exception as exc:
+                    log.debug(f"[unified_alerts] NSE symbol fetch failed: {exc}")
+
+            for f in bse_futs:
+                try:
+                    bse_results.extend(f.result())
+                except Exception as exc:
+                    log.debug(f"[unified_alerts] BSE symbol fetch failed: {exc}")
+
+        merged = merge_and_deduplicate(nse_results, bse_results)
         return merged[:limit]
 
     def filter_by_watchlist(self, alerts: List[Dict[str, Any]], symbols: List[str]) -> List[Dict[str, Any]]:
@@ -121,35 +179,45 @@ class UnifiedAlertsManager:
         sym_set = {s.upper().strip() for s in symbols}
         return [a for a in alerts if a.get("symbol", "").upper() in sym_set]
 
-    def get_alerts_for_user(self, username: str, limit: int = 30) -> List[Dict[str, Any]]:
-        """Retrieve real-time alerts tailored to a specific web user's watchlist."""
-        user_symbols: List[str] = []
-        if USER_WATCHLIST_FILE.exists():
-            try:
-                with open(USER_WATCHLIST_FILE, "r", encoding="utf-8") as f:
-                    all_wl = json.load(f)
-                    user_symbols = all_wl.get(username.lower().strip(), ["HAL", "APOLLO"])
-            except Exception as e:
-                log.warning(f"[unified_alerts] Error reading user watchlists: {e}")
+    def get_alerts_for_user(
+        self,
+        username: str,
+        limit: int = 30,
+        force_refresh: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """Retrieve real-time alerts tailored to a web user's tracked equities."""
+        from user_data import get_user_watchlist_symbols
 
-        all_live = self.get_live_alerts(limit=100)
-        matched = self.filter_by_watchlist(all_live, user_symbols)
-        return matched[:limit]
+        user_symbols = get_user_watchlist_symbols(username)
+        if not user_symbols:
+            return []
 
-    def get_alerts_for_whatsapp_phone(self, phone: str, limit: int = 20) -> List[Dict[str, Any]]:
+        return self.get_symbol_alerts(
+            user_symbols,
+            limit_per_symbol=12,
+            limit=limit,
+            force_refresh=force_refresh,
+        )
+
+    def get_alerts_for_whatsapp_phone(
+        self,
+        phone: str,
+        limit: int = 20,
+        force_refresh: bool = False,
+    ) -> List[Dict[str, Any]]:
         """Retrieve real-time alerts tailored to a WhatsApp user's tracked symbols."""
-        clean_p = "".join(c for c in phone if c.isdigit())
-        user_symbols: List[str] = []
-        if WA_WATCHLIST_FILE.exists():
-            try:
-                with open(WA_WATCHLIST_FILE, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    user_symbols = data.get("watchlists", {}).get(clean_p, [])
-            except Exception as e:
-                log.warning(f"[unified_alerts] Error reading whatsapp watchlists: {e}")
+        from whatsapp.watchlist import get_watchlist_manager
 
-        all_live = self.get_live_alerts(limit=100)
-        return self.filter_by_watchlist(all_live, user_symbols)[:limit]
+        user_symbols = get_watchlist_manager().get_user_symbols(phone)
+        if not user_symbols:
+            return []
+
+        return self.get_symbol_alerts(
+            user_symbols,
+            limit_per_symbol=10,
+            limit=limit,
+            force_refresh=force_refresh,
+        )
 
     def format_whatsapp_notification(self, alert: Dict[str, Any]) -> str:
         """Format an alert into a clean, professional WhatsApp broadcast notification."""
@@ -196,7 +264,6 @@ class UnifiedAlertsManager:
                 with open(CALENDAR_FILE, "r", encoding="utf-8") as f:
                     events = json.load(f).get("events", [])
 
-            # Check if event already exists
             event_id = f"EVT-AUTO-{sym}-{alert.get('id')}"
             if any(e.get("id") == event_id for e in events):
                 return False
@@ -243,8 +310,12 @@ def get_live_alerts(
     exchange: str = "ALL",
     category: Optional[str] = None,
     symbol: Optional[str] = None,
-    limit: int = 50
+    limit: int = 50,
 ) -> List[Dict[str, Any]]:
     """Convenience helper to retrieve unified live alerts."""
-    manager = get_unified_alerts_manager()
-    return manager.get_live_alerts(exchange=exchange, category=category, symbol=symbol, limit=limit)
+    return get_unified_alerts_manager().get_live_alerts(
+        exchange=exchange,
+        category=category,
+        symbol=symbol,
+        limit=limit,
+    )
