@@ -44,6 +44,14 @@ DB_USER     = os.getenv("DB_USER",     "quant_user")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "quant_password")
 DB_POOL_SIZE = int(os.getenv("DB_POOL_SIZE", "5"))
 
+# Separate MySQL User Database (auth, sessions, chat history, watchlists, WhatsApp quotas)
+USER_DB_HOST      = os.getenv("USER_DB_HOST",      DB_HOST)
+USER_DB_PORT      = int(os.getenv("USER_DB_PORT",  str(DB_PORT)))
+USER_DB_NAME      = os.getenv("USER_DB_NAME",      "nifty_rag_users")
+USER_DB_USER      = os.getenv("USER_DB_USER",      DB_USER)
+USER_DB_PASSWORD  = os.getenv("USER_DB_PASSWORD",  DB_PASSWORD)
+USER_DB_POOL_SIZE = int(os.getenv("USER_DB_POOL_SIZE", "5"))
+
 
 # ─────────────────────────────────────────────
 # MinIO  (PDF source — annual reports + concalls)
