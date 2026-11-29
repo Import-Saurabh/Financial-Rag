@@ -104,3 +104,11 @@ graphify-out/
 
 # Test outputs
 test_output*.txt
+
+# OpenKB runtime staging, journals, locks, and extracted PDF images
+backend/data/openkb_wiki/.openkb/staging/
+backend/data/openkb_wiki/.openkb/journal/
+backend/data/openkb_wiki/.openkb/ingest.lock
+backend/data/openkb_wiki/.openkb/files/*/images/
+backend/data/openkb_wiki/.openkb/files/*/*/images/
+backend/data/openkb_wiki/wiki/sources/images/
