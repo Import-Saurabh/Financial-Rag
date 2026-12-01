@@ -50,6 +50,13 @@ class WhatsAppCreditManager:
         return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     def get_or_create_user(self, phone: str) -> Dict[str, Any]:
+        try:
+            from db import user_db
+            if user_db.is_mysql_available():
+                return user_db.get_or_create_whatsapp_user(phone, default_limit=DEFAULT_DAILY_TOKEN_LIMIT)
+        except Exception as exc:
+            log.debug(f"[credits] MySQL get_or_create fallback: {exc}")
+
         data = self._load_data()
         phone_key = phone.strip().replace("+", "").replace(" ", "").replace("-", "")
         today = self._get_today_str()
@@ -109,6 +116,19 @@ class WhatsAppCreditManager:
 
     def record_usage(self, phone: str, tokens_consumed: int, query: str = ""):
         """Records token consumption after LLM generation completes."""
+        try:
+            from db import user_db
+            if user_db.is_mysql_available():
+                user_db.record_whatsapp_usage(
+                    phone=phone,
+                    tokens_consumed=tokens_consumed,
+                    query=query,
+                    default_limit=DEFAULT_DAILY_TOKEN_LIMIT,
+                )
+                return
+        except Exception as exc:
+            log.debug(f"[credits] MySQL record_usage fallback: {exc}")
+
         data = self._load_data()
         phone_key = phone.strip().replace("+", "").replace(" ", "").replace("-", "")
         today = self._get_today_str()
@@ -136,6 +156,13 @@ class WhatsAppCreditManager:
 
     def list_users(self) -> List[Dict[str, Any]]:
         """Admin helper: list all tracked WhatsApp users and their consumption."""
+        try:
+            from db import user_db
+            if user_db.is_mysql_available():
+                return user_db.list_whatsapp_users()
+        except Exception as exc:
+            log.debug(f"[credits] MySQL list_users fallback: {exc}")
+
         data = self._load_data()
         today = self._get_today_str()
         results = []
@@ -148,6 +175,14 @@ class WhatsAppCreditManager:
 
     def set_user_limit(self, phone: str, limit: int, whitelist: bool = False):
         """Admin helper: set custom token quota or whitelist a user."""
+        try:
+            from db import user_db
+            if user_db.is_mysql_available():
+                user_db.set_whatsapp_user_limit(phone, limit, whitelist=whitelist)
+                return
+        except Exception as exc:
+            log.debug(f"[credits] MySQL set_user_limit fallback: {exc}")
+
         data = self._load_data()
         phone_key = phone.strip().replace("+", "").replace(" ", "").replace("-", "")
         if phone_key not in data:
