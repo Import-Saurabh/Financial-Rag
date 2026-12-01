@@ -89,11 +89,19 @@ async def process_whatsapp_message(from_number: str, message_id: str, message_bo
     if lower_query in ("hi", "hello", "hey", "help", "/start", "menu"):
         help_text = (
             "👋 *Welcome to FINCEPT Financial Research Assistant!*\n\n"
-            "You can query Indian equities or manage your personal corporate filing watchlist:\n\n"
+            "You can query Indian equities, manage your stock portfolios, or track corporate filings:\n\n"
             "📈 *Equity Research:*\n"
             "• _HAL order book outlook and FY25 guidance_\n"
             "• _Apollo Micro Systems latest concall commentary_\n"
             "• _Compare HAL and BEL export platform order pipelines_\n\n"
+            "💼 *Portfolio Management (WhatsApp Exclusive):*\n"
+            "• `my portfolio` — View holdings, cost basis & live P&L\n"
+            "• `create portfolio Defence` — Add a named portfolio\n"
+            "• `delete portfolio Defence` — Delete a portfolio\n"
+            "• `buy HAL 10 @ 4250` — Log a new stock entry\n"
+            "• `update HAL 15 @ 4100` — Overwrite qty & avg buy price\n"
+            "• `remove stock HAL` — Delete a stock holding (or `sell 5 HAL`)\n"
+            "• `analyze portfolio` — Run AI RAG review on your holdings\n\n"
             "📋 *Watchlist & Concall Alerts:*\n"
             "• `watchlist` — View tracked stocks & upcoming meeting schedules\n"
             "• `track HAL` — Receive alerts for HAL management concalls & filings\n"
@@ -103,6 +111,70 @@ async def process_whatsapp_message(from_number: str, message_id: str, message_bo
         )
         await whatsapp_client.send_text_message(from_number, help_text)
         return
+
+    # 5a. WhatsApp-Only Portfolio Management Handler
+    from whatsapp.portfolio import get_whatsapp_portfolio_manager
+    pf_mgr = get_whatsapp_portfolio_manager()
+    pf_intent = pf_mgr.detect_portfolio_intent(cleaned_query)
+
+    if pf_intent:
+        action = pf_intent["action"]
+        log.info(f"[whatsapp] Executing portfolio action '{action}' for {from_number}")
+        if action == "help_usage":
+            await whatsapp_client.send_text_message(from_number, pf_intent["message"])
+            return
+        if action == "view":
+            reply = pf_mgr.format_portfolios_message(
+                from_number, portfolio_name=pf_intent.get("portfolio_name")
+            )
+            await whatsapp_client.send_text_message(from_number, reply)
+            credit_mgr.record_usage(from_number, 50, query="portfolio:view")
+            return
+        if action == "create_portfolio":
+            _, reply, _ = pf_mgr.create_portfolio(
+                from_number, pf_intent.get("portfolio_name", "")
+            )
+            await whatsapp_client.send_text_message(from_number, reply)
+            credit_mgr.record_usage(from_number, 50, query="portfolio:create")
+            return
+        if action == "delete_portfolio":
+            _, reply = pf_mgr.delete_portfolio(
+                from_number, pf_intent.get("portfolio_name", "")
+            )
+            await whatsapp_client.send_text_message(from_number, reply)
+            credit_mgr.record_usage(from_number, 50, query="portfolio:delete")
+            return
+        if action == "upsert_stock":
+            _, reply = pf_mgr.add_or_update_stock(
+                phone=from_number,
+                raw_symbol=pf_intent["symbol"],
+                quantity=pf_intent["quantity"],
+                avg_buy_price=pf_intent["price"],
+                exchange=pf_intent.get("exchange", "NSE"),
+                portfolio_name=pf_intent.get("portfolio_name"),
+                mode=pf_intent.get("mode", "accumulate"),
+            )
+            await whatsapp_client.send_text_message(from_number, reply)
+            credit_mgr.record_usage(from_number, 50, query=f"portfolio:upsert:{pf_intent['symbol']}")
+            return
+        if action == "remove_stock":
+            _, reply = pf_mgr.remove_stock(
+                phone=from_number,
+                raw_symbol=pf_intent["symbol"],
+                portfolio_name=pf_intent.get("portfolio_name"),
+                reduce_qty=pf_intent.get("reduce_qty"),
+            )
+            await whatsapp_client.send_text_message(from_number, reply)
+            credit_mgr.record_usage(from_number, 50, query=f"portfolio:remove:{pf_intent['symbol']}")
+            return
+        if action == "analyze":
+            rag_prompt, err_msg = pf_mgr.build_analysis_prompt(
+                from_number, portfolio_name=pf_intent.get("portfolio_name")
+            )
+            if err_msg:
+                await whatsapp_client.send_text_message(from_number, err_msg)
+                return
+            cleaned_query = rag_prompt
 
     # 5b. Stock Watchlist & Concall Tracking Command Handler
     from whatsapp.watchlist import get_watchlist_manager
