@@ -81,12 +81,30 @@ class WatchlistManager:
             log.error(f"[watchlist] Error saving calendar event: {e}")
 
     def get_user_symbols(self, phone: str) -> List[str]:
+        try:
+            from db import user_db
+            if user_db.is_mysql_available():
+                return user_db.get_whatsapp_watchlist_symbols(phone)
+        except Exception as exc:
+            log.debug(f"[watchlist] MySQL get_user_symbols fallback: {exc}")
+
         data = self._load_watchlists()
         phone_key = self._clean_phone(phone)
         return data.get(phone_key, {}).get("symbols", [])
 
     def add_to_watchlist(self, phone: str, symbol: str) -> Tuple[bool, str]:
         sym = symbol.upper().strip()
+        try:
+            from db import user_db
+            if user_db.is_mysql_available():
+                inserted, syms = user_db.add_whatsapp_watchlist_symbol(phone, sym)
+                if not inserted:
+                    return False, f"*{sym}* is already in your watchlist."
+                log.info(f"[watchlist] User {self._clean_phone(phone)} added {sym} (MySQL). Total: {syms}")
+                return True, f"✅ Added *{sym}* to your personal watchlist! You will be tracked for upcoming concalls and report filings."
+        except Exception as exc:
+            log.debug(f"[watchlist] MySQL add fallback: {exc}")
+
         phone_key = self._clean_phone(phone)
         data = self._load_watchlists()
 
@@ -110,6 +128,16 @@ class WatchlistManager:
 
     def remove_from_watchlist(self, phone: str, symbol: str) -> Tuple[bool, str]:
         sym = symbol.upper().strip()
+        try:
+            from db import user_db
+            if user_db.is_mysql_available():
+                removed, _ = user_db.remove_whatsapp_watchlist_symbol(phone, sym)
+                if not removed:
+                    return False, f"*{sym}* is not in your watchlist."
+                return True, f"🗑️ Removed *{sym}* from your watchlist."
+        except Exception as exc:
+            log.debug(f"[watchlist] MySQL remove fallback: {exc}")
+
         phone_key = self._clean_phone(phone)
         data = self._load_watchlists()
 
@@ -240,6 +268,13 @@ class WatchlistManager:
 
     def list_all_watchlists(self) -> List[Dict[str, Any]]:
         """Admin helper: list all user phone numbers and their watchlists."""
+        try:
+            from db import user_db
+            if user_db.is_mysql_available():
+                return user_db.list_all_whatsapp_watchlists()
+        except Exception as exc:
+            log.debug(f"[watchlist] MySQL list_all fallback: {exc}")
+
         data = self._load_watchlists()
         return list(data.values())
 
