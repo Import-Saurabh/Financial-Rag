@@ -19,7 +19,7 @@ import re
 import threading
 import time
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, List, Optional
 
 from .http_client import ResilientExchangeClient
 
@@ -148,6 +148,9 @@ class EquityMasterResolver:
                     norm = _normalize_company_name(ent.get("name", ""))
                     if norm and norm not in self._name_to_symbol:
                         self._name_to_symbol[norm] = sym
+                    raw_name = (ent.get("name") or "").strip()
+                    if raw_name and sym not in self._symbol_to_name:
+                        self._symbol_to_name[sym] = raw_name
         except Exception as exc:
             log.debug(f"[symbol_resolver] EntityRegistry seed skipped: {exc}")
 
@@ -167,6 +170,7 @@ class EquityMasterResolver:
         try:
             new_isin: Dict[str, str] = {}
             new_names: Dict[str, str] = {}
+            new_sym_names: Dict[str, str] = {}
             new_scrips: Dict[str, str] = {}
             new_syms: set[str] = set()
 
@@ -182,6 +186,8 @@ class EquityMasterResolver:
                     if not sym:
                         continue
                     new_syms.add(sym)
+                    if name:
+                        new_sym_names[sym] = name
                     if isin:
                         new_isin[isin] = sym
                     norm = _normalize_company_name(name)
@@ -205,6 +211,8 @@ class EquityMasterResolver:
                             continue
 
                         new_syms.add(canonical_sym)
+                        if scrip_name and canonical_sym not in new_sym_names:
+                            new_sym_names[canonical_sym] = scrip_name
                         if scrip_cd:
                             new_scrips[scrip_cd] = canonical_sym
                         if isin and isin not in new_isin:
@@ -217,6 +225,7 @@ class EquityMasterResolver:
                 with self._lock:
                     self._isin_to_symbol.update(new_isin)
                     self._name_to_symbol.update(new_names)
+                    self._symbol_to_name.update(new_sym_names)
                     self._scrip_to_symbol.update(new_scrips)
                     for sc, sym in new_scrips.items():
                         self._symbol_to_scrip.setdefault(sym, sc)
@@ -339,6 +348,67 @@ class EquityMasterResolver:
         except Exception:
             pass
         return None
+
+    def get_company_name(self, symbol: str) -> str:
+        """Return display company name for a canonical symbol."""
+        sym = (symbol or "").upper().strip()
+        if not sym:
+            return ""
+        with self._lock:
+            if sym in self._symbol_to_name:
+                return self._symbol_to_name[sym]
+            for norm_name, s in self._name_to_symbol.items():
+                if s == sym:
+                    return norm_name.title()
+        return sym
+
+    def search_symbols(self, query: str, limit: int = 12) -> List[Dict[str, str]]:
+        """Autocomplete NSE/BSE listed equities by ticker prefix or company name."""
+        q = (query or "").strip()
+        if not q:
+            return []
+        q_upper = q.upper()
+        q_norm = _normalize_company_name(q)
+
+        exact_hits: List[Dict[str, str]] = []
+        prefix_hits: List[Dict[str, str]] = []
+        name_hits: List[Dict[str, str]] = []
+        seen: set[str] = set()
+
+        with self._lock:
+            for sym in self._known_symbols:
+                if sym == q_upper:
+                    seen.add(sym)
+                    exact_hits.append({
+                        "symbol": sym,
+                        "name": self._symbol_to_name.get(sym, sym),
+                        "bse_scrip": self._symbol_to_scrip.get(sym, ""),
+                    })
+                elif sym.startswith(q_upper):
+                    seen.add(sym)
+                    prefix_hits.append({
+                        "symbol": sym,
+                        "name": self._symbol_to_name.get(sym, sym),
+                        "bse_scrip": self._symbol_to_scrip.get(sym, ""),
+                    })
+
+            if q_norm and len(exact_hits) + len(prefix_hits) < limit:
+                for norm_name, sym in self._name_to_symbol.items():
+                    if sym in seen:
+                        continue
+                    if q_norm in norm_name:
+                        seen.add(sym)
+                        name_hits.append({
+                            "symbol": sym,
+                            "name": self._symbol_to_name.get(sym, norm_name.title()),
+                            "bse_scrip": self._symbol_to_scrip.get(sym, ""),
+                        })
+                        if len(exact_hits) + len(prefix_hits) + len(name_hits) >= limit * 2:
+                            break
+
+        prefix_hits.sort(key=lambda x: x["symbol"])
+        name_hits.sort(key=lambda x: x["symbol"])
+        return (exact_hits + prefix_hits + name_hits)[:limit]
 
 
 _resolver_instance: Optional[EquityMasterResolver] = None
