@@ -1,8 +1,10 @@
+import json
 import os
 import time
-from typing import List, Optional, Dict, Tuple
+from typing import AsyncIterator, List, Optional, Dict, Tuple
 from dataclasses import dataclass, field
 
+import httpx
 import requests
 
 from config.settings import (
@@ -36,6 +38,10 @@ _MODEL_CTX: Dict[str, int] = {
     "openai/gpt-oss-120b":                        5_500,
     "openai/gpt-oss-20b":                         6_000,
     # ── Gemini (direct) ───────────────────────────────────────────────────────
+    "gemini-flash-latest":                      200_000,
+    "gemini-2.5-flash-lite":                    200_000,
+    "gemini-3-flash-preview":                   200_000,
+    "gemini-3.5-flash-lite":                    200_000,
     "gemini-2.0-flash":                         200_000,
     "gemini-2.0-flash-lite":                    200_000,
     "gemini-1.5-flash":                         200_000,
@@ -203,10 +209,11 @@ def build_provider_catalogue() -> List[ProviderEntry]:
 
     # ── Gemini Direct ─────────────────────────────────────────────────────────
     if gemini_key:
+        gemini_model = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
         cat.append(
             ProviderEntry(
-                id="gemini-flash", label="Gemini - 2.0 Flash",
-                provider="gemini", model="gemini-2.0-flash",
+                id="gemini-flash", label=f"Gemini ({gemini_model})",
+                provider="gemini", model=gemini_model,
                 api_key=gemini_key, api_url=GEMINI_API_URL,
                 context_note="1M ctx",
             )
@@ -618,6 +625,246 @@ def _call_openai_compat(system_prompt: str, user_prompt: str,
         )
     resp.raise_for_status()
     return resp.json()
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Asynchronous Real-Time Token Streaming (All Providers)
+# ─────────────────────────────────────────────────────────────────────────────
+_PROVIDER_ID_ALIASES: Dict[str, str] = {
+    "gemini": "gemini-flash",
+    "groq": "groq-llama",
+    "deepseek-chat": "deepseek",
+}
+
+
+def resolve_provider_candidates(provider_id: Optional[str] = None) -> List[ProviderEntry]:
+    """
+    Resolve ordered ProviderEntry candidates so requested providers run first,
+    followed by remaining healthy/configured providers as automatic fallback.
+    """
+    catalogue = build_provider_catalogue()
+    if not catalogue:
+        return []
+
+    req_id = _PROVIDER_ID_ALIASES.get((provider_id or "").strip().lower(), (provider_id or "").strip())
+    if not req_id or req_id == "auto":
+        return catalogue
+
+    primary = [e for e in catalogue if e.id == req_id or e.provider == req_id]
+    rest = [e for e in catalogue if e not in primary]
+    return primary + rest
+
+
+async def _stream_gemini(
+    system_prompt: str,
+    user_prompt: str,
+    entry: ProviderEntry,
+) -> AsyncIterator[str]:
+    """Stream tokens from Gemini API via ?alt=sse."""
+    stream_url = f"https://generativelanguage.googleapis.com/v1beta/models/{entry.model}:streamGenerateContent"
+    payload = {
+        "system_instruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+        "generationConfig": {
+            "temperature": GROQ_TEMPERATURE,
+            "maxOutputTokens": GROQ_MAX_TOKENS,
+        },
+    }
+    async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0)) as client:
+        async with client.stream(
+            "POST",
+            stream_url,
+            params={"alt": "sse", "key": entry.api_key},
+            json=payload,
+            headers={"Content-Type": "application/json"},
+        ) as resp:
+            if resp.status_code >= 400:
+                body = (await resp.aread()).decode("utf-8", errors="ignore")[:300]
+                raise httpx.HTTPStatusError(
+                    f"Gemini HTTP {resp.status_code}: {body}",
+                    request=resp.request,
+                    response=resp,
+                )
+            async for line in resp.aiter_lines():
+                if not line or not line.startswith("data: "):
+                    continue
+                raw = line[6:].strip()
+                if not raw or raw == "[DONE]":
+                    continue
+                chunk = json.loads(raw)
+                parts = (
+                    chunk.get("candidates", [{}])[0]
+                    .get("content", {})
+                    .get("parts", [])
+                )
+                for p in parts:
+                    txt = p.get("text", "")
+                    if txt:
+                        yield txt
+
+
+async def _stream_anthropic(
+    system_prompt: str,
+    user_prompt: str,
+    entry: ProviderEntry,
+) -> AsyncIterator[str]:
+    """Stream tokens from Anthropic Messages API via SSE."""
+    payload = {
+        "model": entry.model,
+        "max_tokens": GROQ_MAX_TOKENS,
+        "system": system_prompt,
+        "messages": [{"role": "user", "content": user_prompt}],
+        "stream": True,
+    }
+    headers = {
+        "Content-Type": "application/json",
+        "x-api-key": entry.api_key,
+        "anthropic-version": "2023-06-01",
+    }
+    async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0)) as client:
+        async with client.stream("POST", entry.api_url, json=payload, headers=headers) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if not line or not line.startswith("data: "):
+                    continue
+                raw = line[6:].strip()
+                if not raw:
+                    continue
+                evt = json.loads(raw)
+                if evt.get("type") == "content_block_delta":
+                    txt = evt.get("delta", {}).get("text", "")
+                    if txt:
+                        yield txt
+
+
+async def _stream_openai_compat(
+    system_prompt: str,
+    user_prompt: str,
+    entry: ProviderEntry,
+) -> AsyncIterator[str]:
+    """Stream tokens from OpenAI-compatible SSE endpoints (Groq, DeepSeek, OpenRouter, NVIDIA, Ollama)."""
+    merge = entry.model in _NO_SYSTEM_ROLE
+    headers = {"Content-Type": "application/json"}
+    if entry.api_key:
+        headers["Authorization"] = f"Bearer {entry.api_key}"
+    if "openrouter" in entry.api_url:
+        headers["HTTP-Referer"] = "https://github.com/Import-Saurabh/FinancialRag"
+        headers["X-Title"] = "FinancialRAG"
+
+    messages = (
+        [{"role": "user", "content": f"{system_prompt}\n\n---\n\n{user_prompt}"}]
+        if merge
+        else [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}]
+    )
+    payload: Dict[str, object] = {
+        "model": entry.model,
+        "messages": messages,
+        "max_tokens": GROQ_MAX_TOKENS,
+        "temperature": GROQ_TEMPERATURE,
+        "stream": True,
+    }
+    if "qwen3" in entry.model.lower():
+        payload["thinking"] = {"type": "disabled"}
+
+    timeout_sec = 60.0 if entry.provider == "groq" else 90.0
+    async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_sec, connect=15.0)) as client:
+        async with client.stream("POST", entry.api_url, json=payload, headers=headers) as resp:
+            if resp.status_code >= 400:
+                body = (await resp.aread()).decode("utf-8", errors="ignore")[:300]
+                raise httpx.HTTPStatusError(
+                    f"{entry.provider} HTTP {resp.status_code}: {body}",
+                    request=resp.request,
+                    response=resp,
+                )
+            async for line in resp.aiter_lines():
+                if not line or not line.startswith("data: "):
+                    continue
+                raw = line[6:].strip()
+                if raw == "[DONE]":
+                    break
+                chunk = json.loads(raw)
+                choices = chunk.get("choices") or []
+                if not choices:
+                    continue
+                delta = choices[0].get("delta") or {}
+                # Never stream internal chain-of-thought (`reasoning` / `reasoning_content`) to user
+                txt = delta.get("content") or ""
+                if txt:
+                    yield txt
+
+
+async def _filter_think_blocks(gen: AsyncIterator[str]) -> AsyncIterator[str]:
+    """Strip inline <think>...</think> blocks cleanly across chunk boundaries."""
+    in_think = False
+    buf = ""
+    async for chunk in gen:
+        buf += chunk
+        while buf:
+            if in_think:
+                end_idx = buf.find("</think>")
+                if end_idx == -1:
+                    # Keep short tail in case '</think>' splits across chunks
+                    buf = buf[-8:] if len(buf) > 8 else buf
+                    break
+                buf = buf[end_idx + 8 :]
+                in_think = False
+            else:
+                start_idx = buf.find("<think>")
+                if start_idx == -1:
+                    # Flush safe prefix, keep potential partial '<think>' tag suffix
+                    safe_len = max(0, len(buf) - 7)
+                    if safe_len > 0:
+                        yield buf[:safe_len]
+                        buf = buf[safe_len:]
+                    break
+                if start_idx > 0:
+                    yield buf[:start_idx]
+                buf = buf[start_idx + 7 :]
+                in_think = True
+    if not in_think and buf:
+        yield buf
+
+
+async def stream_provider_tokens(
+    system_prompt: str,
+    user_prompt: str,
+    provider_id: Optional[str] = None,
+) -> AsyncIterator[Tuple[str, ProviderEntry]]:
+    """
+    Yield (text_delta, provider_entry) tokens live as the LLM generates them.
+    If the primary provider fails before emitting its first token, automatically
+    fails over to the next configured provider in the catalogue.
+    """
+    entries = resolve_provider_candidates(provider_id)
+    if not entries:
+        raise ValueError("No LLM providers configured in environment.")
+
+    last_err: Optional[Exception] = None
+    for entry in entries:
+        emitted_any = False
+        try:
+            if entry.provider == "gemini":
+                gen = _stream_gemini(system_prompt, user_prompt, entry)
+            elif entry.provider == "anthropic":
+                gen = _stream_anthropic(system_prompt, user_prompt, entry)
+            else:
+                gen = _stream_openai_compat(system_prompt, user_prompt, entry)
+
+            async for token in _filter_think_blocks(gen):
+                emitted_any = True
+                yield token, entry
+
+            if emitted_any:
+                return
+        except Exception as exc:
+            last_err = exc
+            log.warning(f"[rag_engine] Streaming provider {entry.id} failed (emitted={emitted_any}): {exc}")
+            if emitted_any:
+                # Stream already started to client — stop cleanly rather than mixing providers mid-answer
+                return
+            continue
+
+    raise RuntimeError(f"All streaming providers failed. Last error: {last_err}")
 
 
 # ─────────────────────────────────────────────────────────────────────────────
