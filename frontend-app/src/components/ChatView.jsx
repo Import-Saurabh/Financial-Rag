@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import MarkdownRenderer from './MarkdownRenderer';
 import { 
   Send, 
   Sparkles, 
@@ -32,8 +33,26 @@ export default function ChatView({
 }) {
   const [inputQuery, setInputQuery] = useState('');
   const [copiedId, setCopiedId] = useState(null);
+  const [providers, setProviders] = useState([
+    { id: 'groq-llama', label: 'Groq - GPT OSS 120B' },
+    { id: 'deepseek', label: 'DeepSeek - Chat Direct' },
+    { id: 'or-deepseek', label: 'OpenRouter - DeepSeek Chat' },
+    { id: 'or-free', label: 'OpenRouter - Auto Free Model' },
+    { id: 'gemini-flash', label: 'Google Gemini' },
+  ]);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
+
+  useEffect(() => {
+    fetch('/providers')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) {
+          setProviders(list);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const quickPrompts = [
     {
@@ -144,10 +163,12 @@ export default function ChatView({
               onChange={(e) => setSelectedProvider(e.target.value)}
               className="bg-transparent text-xs text-gray-200 focus:outline-none cursor-pointer pr-1 font-medium"
             >
-              <option value="auto" className="bg-[#0c0d14] text-white">Parallel RAG (Fast 2s)</option>
-              <option value="groq-llama" className="bg-[#0c0d14] text-white">Groq LLaMA 3.3 70B</option>
-              <option value="or-qwen30b" className="bg-[#0c0d14] text-white">Qwen 2.5 72B</option>
-              <option value="gemini" className="bg-[#0c0d14] text-white">Google Gemini 2.5</option>
+              <option value="auto" className="bg-[#0c0d14] text-white">Parallel RAG (Auto Stream)</option>
+              {providers.map((p) => (
+                <option key={p.id} value={p.id} className="bg-[#0c0d14] text-white">
+                  {p.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -276,10 +297,26 @@ export default function ChatView({
                   </div>
                 )}
 
-                {/* Message Content with Inline Citations */}
-                <div className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap font-sans">
-                  {renderMessageContent(msg.content, msg.sources)}
-                </div>
+                {/* Message Content (Formatted GFM Markdown + Clickable Citations for Assistant) */}
+                {msg.role === 'assistant' ? (
+                  msg.isStreaming && !msg.content ? (
+                    <span className="inline-flex items-center gap-2 text-xs font-mono text-gray-400">
+                      <span className="w-2 h-2 rounded-full bg-[#ff6600] animate-ping" />
+                      Retrieving filings & streaming response...
+                    </span>
+                  ) : (
+                    <MarkdownRenderer
+                      content={msg.content}
+                      sources={msg.sources}
+                      onSelectSource={onSelectSource}
+                      isStreaming={msg.isStreaming}
+                    />
+                  )
+                ) : (
+                  <div className="text-xs sm:text-sm leading-relaxed whitespace-pre-wrap font-sans">
+                    {msg.content}
+                  </div>
+                )}
 
                 {/* Attached Sources Shelf (Click opens left side drawer) */}
                 {msg.sources && msg.sources.length > 0 && (
@@ -352,8 +389,8 @@ export default function ChatView({
             </div>
           ))}
 
-          {/* Loading Indicator */}
-          {loading && (
+          {/* Loading Indicator (only when no active streaming bubble is present) */}
+          {loading && !messages.some((m) => m.isStreaming) && (
             <div className="flex items-start gap-3.5">
               <div className="w-7 h-7 rounded-lg bg-orange-500/10 border border-orange-500/30 flex items-center justify-center text-[#ff6600] flex-shrink-0 mt-1">
                 <Zap className="w-3.5 h-3.5" />
