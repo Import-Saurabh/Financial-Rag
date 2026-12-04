@@ -51,12 +51,13 @@ export default function WatchlistModal({
     }
   };
 
-  const fetchUserAlerts = async () => {
+  const fetchUserAlerts = async (forceRefresh = false) => {
     setAlertsLoading(true);
     try {
       const token = localStorage.getItem('nifty_auth_token');
       const headers = token ? { 'Authorization': `Bearer ${token}` } : {};
-      const res = await fetch('/api/alerts/watchlist', { headers });
+      const url = `/api/alerts/watchlist${forceRefresh ? '?force_refresh=true' : ''}`;
+      const res = await fetch(url, { headers });
       if (res.ok) {
         const data = await res.json();
         setUserAlerts(data.alerts || []);
@@ -97,6 +98,7 @@ export default function WatchlistModal({
         setWatchlist(data.watchlist || []);
         setNewSymbol('');
         setActionMsg({ type: 'success', text: `Added ${sym} to your watchlist.` });
+        fetchUserAlerts(true);
       }
     } catch (err) {
       setActionMsg({ type: 'error', text: err.message });
@@ -115,6 +117,7 @@ export default function WatchlistModal({
         const data = await res.json();
         setWatchlist(data.watchlist || []);
         setActionMsg({ type: 'success', text: `Untracked ${sym}.` });
+        fetchUserAlerts(false);
       }
     } catch (err) {
       setActionMsg({ type: 'error', text: err.message });
@@ -238,14 +241,21 @@ export default function WatchlistModal({
                   Real-time regulatory disclosures filed by companies in your watchlist:
                 </span>
                 <button
-                  onClick={fetchUserAlerts}
+                  onClick={() => fetchUserAlerts(true)}
                   disabled={alertsLoading}
-                  className="flex items-center gap-1.5 text-xs text-[#ff6600] hover:text-orange-400 transition-colors"
+                  className="flex items-center gap-1.5 text-xs text-[#ff6600] hover:text-orange-400 transition-colors disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3 h-3 ${alertsLoading ? 'animate-spin' : ''}`} />
-                  Refresh
+                  {alertsLoading ? 'Syncing NSE/BSE...' : 'Refresh'}
                 </button>
               </div>
+
+              {alertsLoading && userAlerts.length === 0 && (
+                <div className="text-center py-12 text-gray-400 text-xs space-y-2 flex flex-col items-center">
+                  <RefreshCw className="w-6 h-6 text-[#ff6600] animate-spin" />
+                  <p>Fetching official NSE & BSE filings for your tracked equities...</p>
+                </div>
+              )}
 
               {userAlerts.length === 0 && !alertsLoading && (
                 <div className="text-center py-12 text-gray-500 text-xs space-y-2">
