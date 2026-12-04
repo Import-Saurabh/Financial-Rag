@@ -102,8 +102,8 @@ export default function App() {
     loadUserChats(initialUser);
   }, []);
 
-  // Save chats whenever chats update (to user-scoped localStorage and server)
-  const saveChats = (newChats) => {
+  // Save chats locally (and optionally push full list for new/delete compatibility)
+  const saveChats = (newChats, syncFullServer = true) => {
     setChats(newChats);
     const storageKey = getChatStorageKey(currentUser);
     try {
@@ -112,9 +112,8 @@ export default function App() {
       console.error('Failed to save chats to storage:', e);
     }
 
-    // Sync to server if authenticated
     const token = localStorage.getItem(STORAGE_TOKEN_KEY);
-    if (currentUser && token) {
+    if (syncFullServer && currentUser && token) {
       fetch('/api/user/chats', {
         method: 'POST',
         headers: {
@@ -124,6 +123,24 @@ export default function App() {
         body: JSON.stringify({ chats: newChats })
       }).catch(err => console.warn('Server chat sync failed:', err));
     }
+  };
+
+  // Incrementally append finalized message turn(s) to the backend without re-uploading full history
+  const persistChatTurnIncremental = (chatId, title, newTurnMessages) => {
+    const token = localStorage.getItem(STORAGE_TOKEN_KEY);
+    if (!currentUser || !token) return;
+    fetch(`/api/user/chats/${chatId}/messages`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        title,
+        provider_pref: selectedProvider || 'auto',
+        messages: newTurnMessages
+      })
+    }).catch(err => console.warn('Incremental chat turn save failed:', err));
   };
 
   const activeChat = chats.find(c => c.id === activeChatId) || chats[0] || { messages: [] };
@@ -178,7 +195,18 @@ export default function App() {
     const updated = chats.map(c => 
       c.id === chatId ? { ...c, title: newTitle } : c
     );
-    saveChats(updated);
+    saveChats(updated, false);
+    const token = localStorage.getItem(STORAGE_TOKEN_KEY);
+    if (currentUser && token) {
+      fetch(`/api/user/chats/${chatId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ title: newTitle })
+      }).catch(err => console.warn('Rename chat failed on server:', err));
+    }
   };
 
   const handleSendMessage = async (queryText) => {
@@ -190,28 +218,55 @@ export default function App() {
       content: queryText.trim(),
     };
 
-    // Auto update chat title on first message
     const currentMessages = activeChat.messages || [];
     let updatedTitle = activeChat.title;
     if (currentMessages.length === 0 || activeChat.title === 'New chat') {
       updatedTitle = queryText.length > 30 ? queryText.slice(0, 30) + '...' : queryText;
     }
 
-    const newMessages = [...currentMessages, userMsg];
+    const assistantId = (Date.now() + 1).toString();
+    const initialAssistantMsg = {
+      id: assistantId,
+      role: 'assistant',
+      content: '',
+      model_used: 'Connecting stream...',
+      latency_sec: 0,
+      chunks_used: 0,
+      sql_rows: 0,
+      sources: [],
+      charts: [],
+      isStreaming: true,
+    };
 
-    // Optimistically update chat
-    const updatedChats = chats.map(c => 
-      c.id === activeChatId 
-        ? { ...c, title: updatedTitle, messages: newMessages, updatedAt: Date.now() }
-        : c
-    );
-    saveChats(updatedChats);
+    const streamingMessages = [...currentMessages, userMsg, initialAssistantMsg];
 
+    const updateActiveChatMessages = (msgs, persistTurn = null) => {
+      setChats((prev) => {
+        const next = prev.map((c) =>
+          c.id === activeChatId
+            ? { ...c, title: updatedTitle, messages: msgs, updatedAt: Date.now() }
+            : c
+        );
+        if (persistTurn) {
+          try {
+            localStorage.setItem(getChatStorageKey(currentUser), JSON.stringify(next));
+          } catch (e) {
+            console.error('Failed to save chats to storage:', e);
+          }
+        }
+        return next;
+      });
+      if (Array.isArray(persistTurn) && persistTurn.length > 0) {
+        persistChatTurnIncremental(activeChatId, updatedTitle, persistTurn);
+      }
+    };
+
+    updateActiveChatMessages(streamingMessages, null);
     setLoading(true);
     setError(null);
 
     try {
-      const response = await fetch('/query', {
+      const response = await fetch('/query/stream', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -221,41 +276,106 @@ export default function App() {
         }),
       });
 
-      if (!response.ok) {
+      if (!response.ok || !response.body) {
         const errData = await response.json().catch(() => ({}));
         throw new Error(errData.detail || `Server returned ${response.status}`);
       }
 
-      const data = await response.json();
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let liveMsg = { ...initialAssistantMsg };
 
-      const assistantMsg = {
-        id: (Date.now() + 1).toString(),
-        role: 'assistant',
-        content: data.answer || 'No response returned from the synthesis pipeline.',
-        model_used: data.model_used || 'Nifty Financial RAG Engine',
-        latency_sec: data.latency_sec || 0,
-        chunks_used: data.chunks_used || 0,
-        sql_rows: data.sql_rows || 0,
-        sources: data.sources || [],
-        charts: data.charts || [],
+      const processSseFrame = (frameText) => {
+        let eventName = 'message';
+        const dataLines = [];
+        for (const line of frameText.split(/\r?\n/)) {
+          if (line.startsWith('event:')) {
+            eventName = line.slice(6).trim();
+          } else if (line.startsWith('data:')) {
+            dataLines.push(line.slice(5).trim());
+          }
+        }
+        if (dataLines.length === 0) return;
+
+        let payload;
+        try {
+          payload = JSON.parse(dataLines.join('\n'));
+        } catch {
+          return;
+        }
+
+        if (eventName === 'metadata') {
+          liveMsg = {
+            ...liveMsg,
+            sources: payload.sources || [],
+            chunks_used: payload.chunks_used || 0,
+            sql_rows: payload.sql_rows || 0,
+            model_used: payload.pipeline_mode || 'Parallel RAG (Streaming...)',
+          };
+          updateActiveChatMessages([...currentMessages, userMsg, liveMsg], null);
+        } else if (eventName === 'token') {
+          liveMsg = {
+            ...liveMsg,
+            content: liveMsg.content + (payload.delta || ''),
+            model_used: payload.model_used || liveMsg.model_used,
+          };
+          updateActiveChatMessages([...currentMessages, userMsg, liveMsg], null);
+        } else if (eventName === 'done') {
+          liveMsg = {
+            ...liveMsg,
+            content: payload.answer || liveMsg.content || 'No response returned from the synthesis pipeline.',
+            model_used: payload.model_used || liveMsg.model_used,
+            latency_sec: payload.latency_sec || 0,
+            chunks_used: payload.chunks_used ?? liveMsg.chunks_used,
+            sql_rows: payload.sql_rows ?? liveMsg.sql_rows,
+            sources: payload.sources || liveMsg.sources,
+            charts: payload.charts || [],
+            isStreaming: false,
+          };
+          updateActiveChatMessages([...currentMessages, userMsg, liveMsg], [userMsg, liveMsg]);
+        } else if (eventName === 'error') {
+          throw new Error(payload.detail || 'Streaming synthesis error');
+        }
       };
 
-      const finalMessages = [...newMessages, assistantMsg];
-      const finalizedChats = chats.map(c => 
-        c.id === activeChatId 
-          ? { ...c, title: updatedTitle, messages: finalMessages, updatedAt: Date.now() }
-          : c
-      );
-      saveChats(finalizedChats);
+      while (true) {
+        const { value, done } = await reader.read();
+        if (value) {
+          buffer += decoder.decode(value, { stream: true });
+          const frames = buffer.split(/\r?\n\r?\n/);
+          buffer = frames.pop() || '';
+          for (const frame of frames) {
+            if (frame.trim()) processSseFrame(frame);
+          }
+        }
+        if (done) break;
+      }
 
+      if (buffer.trim()) {
+        processSseFrame(buffer);
+      }
+
+      if (liveMsg.isStreaming) {
+        liveMsg = { ...liveMsg, isStreaming: false };
+        updateActiveChatMessages([...currentMessages, userMsg, liveMsg], [userMsg, liveMsg]);
+      }
     } catch (err) {
       setError(err.message);
+      updateActiveChatMessages([...currentMessages, userMsg], [userMsg]);
     } finally {
       setLoading(false);
     }
   };
 
   const handleLogout = () => {
+    const token = localStorage.getItem(STORAGE_TOKEN_KEY);
+    if (token) {
+      fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      }).catch(() => {});
+    }
     localStorage.removeItem(STORAGE_TOKEN_KEY);
     localStorage.removeItem(STORAGE_USER_KEY);
     setCurrentUser(null);
