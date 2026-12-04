@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   UploadCloud, 
   FileText, 
@@ -36,6 +36,8 @@ export default function AdminDashboard({ currentUser }) {
   const [selectedPendingDoc, setSelectedPendingDoc] = useState(null);
   const [ingestingPending, setIngestingPending] = useState(false);
   const [pendingIngestMsg, setPendingIngestMsg] = useState(null);
+  const [ingestJob, setIngestJob] = useState(null);
+  const pollTimerRef = useRef(null);
 
   // WhatsApp users & credits
   const [waUsers, setWaUsers] = useState([]);
@@ -121,7 +123,65 @@ export default function AdminDashboard({ currentUser }) {
 
   useEffect(() => {
     fetchAllData();
+    return () => {
+      if (pollTimerRef.current) {
+        clearInterval(pollTimerRef.current);
+      }
+    };
   }, []);
+
+  const stopJobPolling = () => {
+    if (pollTimerRef.current) {
+      clearInterval(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+  };
+
+  const startJobPolling = (jobId, mode) => {
+    stopJobPolling();
+    pollTimerRef.current = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/admin/ingest/status/${encodeURIComponent(jobId)}`);
+        if (!res.ok) return;
+        const job = await res.json();
+        setIngestJob(job);
+
+        if (job.status === 'completed') {
+          stopJobPolling();
+          if (mode === 'pending') {
+            setIngestingPending(false);
+            setPendingIngestMsg({
+              type: 'success',
+              text: `Ingested ${job.filename} (${job.pages_processed}/${job.total_pages || job.pages_processed} pages, ${job.chars_indexed} chars) into OpenKB PageIndex.`,
+            });
+            setSelectedPendingDoc(null);
+            setDocFilterTab('ingested');
+          } else {
+            setUploading(false);
+            setUploadMsg({
+              type: 'success',
+              text: `Ingested ${job.filename} for ${job.symbol} (${job.pages_processed}/${job.total_pages || job.pages_processed} pages). Index updated!`,
+            });
+            setSelectedFile(null);
+            const fileInput = document.getElementById('file-upload-input');
+            if (fileInput) fileInput.value = '';
+          }
+          await fetchAllData();
+        } else if (job.status === 'failed') {
+          stopJobPolling();
+          if (mode === 'pending') {
+            setIngestingPending(false);
+            setPendingIngestMsg({ type: 'error', text: job.error || 'Ingestion failed' });
+          } else {
+            setUploading(false);
+            setUploadMsg({ type: 'error', text: job.error || 'Upload ingestion failed' });
+          }
+        }
+      } catch (err) {
+        console.error('Failed to poll ingest status:', err);
+      }
+    }, 350);
+  };
 
   // Ingest a selected pending item
   const handleIngestPending = async () => {
@@ -130,34 +190,27 @@ export default function AdminDashboard({ currentUser }) {
     setPendingIngestMsg(null);
 
     try {
-      const res = await fetch('/api/admin/documents/ingest', {
+      const res = await fetch('/api/admin/documents/ingest/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           filename: selectedPendingDoc.file_name,
           symbol: selectedPendingDoc.symbol || 'HAL',
           doc_type: selectedPendingDoc.doc_type === 'Concall Transcript' ? 'concall' : 'annual_report',
+          minio_key: selectedPendingDoc.minio_key || null,
         }),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.detail || 'Ingestion failed');
+        throw new Error(data.detail || 'Ingestion failed to start');
       }
 
-      setPendingIngestMsg({
-        type: 'success',
-        text: `System OK: Ingestion started and completed for ${selectedPendingDoc.file_name}! Added to OpenKB PageIndex.`
-      });
-
-      setSelectedPendingDoc(null);
-      // Refresh list
-      await fetchAllData();
-      setDocFilterTab('ingested');
+      setIngestJob(data);
+      startJobPolling(data.job_id, 'pending');
     } catch (err) {
-      setPendingIngestMsg({ type: 'error', text: err.message });
-    } finally {
       setIngestingPending(false);
+      setPendingIngestMsg({ type: 'error', text: err.message });
     }
   };
 
@@ -174,29 +227,21 @@ export default function AdminDashboard({ currentUser }) {
     formData.append('doc_type', docType);
 
     try {
-      const res = await fetch('/api/admin/upload', {
+      const res = await fetch('/api/admin/upload/start', {
         method: 'POST',
         body: formData,
       });
 
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.detail || 'Upload failed');
+        throw new Error(data.detail || 'Upload failed to start');
       }
 
-      setUploadMsg({
-        type: 'success',
-        text: `Successfully ingested ${selectedFile.name} for ${symbol}. Index updated!`
-      });
-      setSelectedFile(null);
-      const fileInput = document.getElementById('file-upload-input');
-      if (fileInput) fileInput.value = '';
-
-      fetchAllData();
+      setIngestJob(data);
+      startJobPolling(data.job_id, 'upload');
     } catch (err) {
-      setUploadMsg({ type: 'error', text: err.message });
-    } finally {
       setUploading(false);
+      setUploadMsg({ type: 'error', text: err.message });
     }
   };
 
@@ -545,13 +590,13 @@ export default function AdminDashboard({ currentUser }) {
             <div className="flex items-center gap-3">
               <button
                 onClick={handleIngestPending}
-                disabled={!selectedPendingDoc || ingestingPending}
+                disabled={!selectedPendingDoc || ingestingPending || uploading}
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#ff6600] hover:bg-[#e65c00] text-white font-semibold text-xs transition-all shadow-lg glow-orange-sm disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 {ingestingPending ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    Ingesting into PageIndex...
+                    {ingestJob ? `Ingesting (${ingestJob.progress_pct || 0}%)` : 'Starting...'}
                   </>
                 ) : (
                   <>
@@ -562,6 +607,70 @@ export default function AdminDashboard({ currentUser }) {
               </button>
             </div>
           </div>
+
+          {ingestJob && (
+            <div className="p-5 rounded-2xl bg-[#0c0d14] border border-orange-500/30 shadow-lg space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase border ${
+                    ingestJob.status === 'completed'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                      : ingestJob.status === 'failed'
+                        ? 'bg-red-500/15 text-red-400 border-red-500/30'
+                        : 'bg-orange-500/15 text-[#ff6600] border-orange-500/30'
+                  }`}>
+                    {ingestJob.status}
+                  </span>
+                  <span className="text-xs font-semibold text-white truncate">
+                    {ingestJob.filename}
+                  </span>
+                  <span className="text-[11px] font-mono text-gray-400">
+                    [{ingestJob.symbol}]
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-4 text-xs font-mono">
+                  {ingestJob.total_pages > 0 && (
+                    <span className="text-gray-300">
+                      Pages: <strong className="text-white">{ingestJob.pages_processed}</strong> / {ingestJob.total_pages}
+                    </span>
+                  )}
+                  <span className="text-[#ff6600] font-bold">
+                    {ingestJob.progress_pct ?? 0}%
+                  </span>
+                  {ingestJob.status === 'completed' && ingestJob.file_name && (
+                    <button
+                      onClick={() => window.open(`/api/documents/view?name=${encodeURIComponent(ingestJob.file_name)}`, '_blank')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-300 text-[11px] font-semibold cursor-pointer"
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                      Review Compiled Doc
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="w-full h-2.5 rounded-full bg-white/10 overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    ingestJob.status === 'failed'
+                      ? 'bg-red-500'
+                      : ingestJob.status === 'completed'
+                        ? 'bg-emerald-500'
+                        : 'bg-[#ff6600]'
+                  }`}
+                  style={{ width: `${Math.min(100, Math.max(0, ingestJob.progress_pct || 0))}%` }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-gray-400 font-mono">
+                <span>{ingestJob.stage}</span>
+                {ingestJob.chars_indexed > 0 && (
+                  <span>{ingestJob.chars_indexed.toLocaleString()} chars indexed</span>
+                )}
+              </div>
+            </div>
+          )}
 
           {pendingIngestMsg && (
             <div className={`p-4 rounded-xl border text-xs flex items-center gap-2 ${
@@ -757,7 +866,11 @@ export default function AdminDashboard({ currentUser }) {
                         d.symbol.toLowerCase().includes(docSearch.toLowerCase())
                       )
                       .map((doc, idx) => {
-                        const isSelected = selectedPendingDoc?.file_name === doc.file_name;
+                        const isSelected = selectedPendingDoc
+                          ? (doc.minio_key
+                              ? selectedPendingDoc.minio_key === doc.minio_key
+                              : selectedPendingDoc.file_name === doc.file_name)
+                          : false;
                         const openDocUrl = doc.view_url || `/api/documents/view?name=${encodeURIComponent(doc.file_name || doc.name)}`;
                         return (
                           <tr 
@@ -1219,6 +1332,277 @@ export default function AdminDashboard({ currentUser }) {
 
           </div>
 
+        </div>
+      )}
+
+      {/* SECTION: LIVE REGULATORY ALERTS (NSE + BSE) */}
+      {adminSection === 'live-alerts' && (
+        <div className="space-y-6">
+          {/* Header Banner */}
+          <div className="rounded-2xl bg-[#0c0d14] border border-white/10 p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-orange-500/10 border border-orange-500/30 flex items-center justify-center glow-orange-sm flex-shrink-0">
+                <Radio className="w-5 h-5 text-[#ff6600]" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-white tracking-tight flex flex-wrap items-center gap-2">
+                  Official Regulatory Feeds: NSE & BSE India
+                  <span className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-[10px] font-mono font-bold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    LIVE RSS STREAM
+                  </span>
+                </h2>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Real-time corporate disclosures, board meetings, financial results, and annual reports merged and deduplicated across NSE and BSE.
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => fetchLiveAlerts(alertsExchange, alertsCategory, true)}
+              disabled={alertsLoading}
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#ff6600]/15 hover:bg-[#ff6600]/25 border border-orange-500/40 text-[#ff6600] text-xs font-semibold transition-all shadow-sm disabled:opacity-50 self-start md:self-auto"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${alertsLoading ? 'animate-spin' : ''}`} />
+              {alertsLoading ? 'Polling Feeds...' : 'Force Refresh RSS'}
+            </button>
+          </div>
+
+          {/* Action Notification */}
+          {alertActionMsg && (
+            <div className={`p-4 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+              alertActionMsg.type === 'success'
+                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                : alertActionMsg.type === 'error'
+                ? 'bg-red-500/10 border-red-500/30 text-red-400'
+                : 'bg-blue-500/10 border-blue-500/30 text-blue-300'
+            }`}>
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{alertActionMsg.text}</span>
+              </div>
+              <button
+                onClick={() => setAlertActionMsg(null)}
+                className="text-gray-400 hover:text-white text-xs font-mono"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
+          {/* Filter Bar */}
+          <div className="rounded-2xl bg-[#0c0d14] border border-white/10 p-4 shadow-xl">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {/* Exchange Switch */}
+              <div className="flex items-center gap-1.5 p-1 bg-black/40 border border-white/10 rounded-xl">
+                <button
+                  onClick={() => {
+                    setAlertsExchange('ALL');
+                    fetchLiveAlerts('ALL', alertsCategory);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    alertsExchange === 'ALL'
+                      ? 'bg-[#ff6600] text-white shadow-sm glow-orange-sm'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  All Feeds (NSE + BSE)
+                </button>
+                <button
+                  onClick={() => {
+                    setAlertsExchange('NSE');
+                    fetchLiveAlerts('NSE', alertsCategory);
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    alertsExchange === 'NSE'
+                      ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+                  NSE India Only
+                </button>
+                <button
+                  onClick={() => {
+                    setAlertsExchange('BSE');
+                    fetchLiveAlerts('BSE', alertsCategory);
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    alertsExchange === 'BSE'
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-sm'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                  BSE India Only
+                </button>
+              </div>
+
+              {/* Category Dropdown */}
+              <select
+                value={alertsCategory}
+                onChange={(e) => {
+                  setAlertsCategory(e.target.value);
+                  fetchLiveAlerts(alertsExchange, e.target.value);
+                }}
+                className="px-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-orange-500/50"
+              >
+                <option value="">All Categories ({liveAlerts.length})</option>
+                <option value="corporate_announcements">Corporate Announcements</option>
+                <option value="financial_results">Financial Results</option>
+                <option value="annual_reports">Annual Reports</option>
+                <option value="board_meetings">Board Meetings</option>
+                <option value="corporate_actions">Corporate Actions</option>
+                <option value="shareholding_patterns">Shareholding Patterns</option>
+                <option value="circulars">Circulars & Notices</option>
+                <option value="insider_trading">Insider Trading (BSE)</option>
+                <option value="voting_results">Voting Results (BSE)</option>
+              </select>
+
+              {/* Search Filter */}
+              <div className="relative flex-1 min-w-[200px] max-w-sm">
+                <input
+                  type="text"
+                  value={alertsSearch}
+                  onChange={(e) => setAlertsSearch(e.target.value)}
+                  placeholder="Filter by symbol, company or headline..."
+                  className="w-full pl-9 pr-3 py-2 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-gray-500 focus:outline-none focus:border-orange-500/50"
+                />
+                <Search className="w-4 h-4 text-gray-500 absolute left-3 top-2.5" />
+              </div>
+            </div>
+          </div>
+
+          {/* Alerts Feed List */}
+          {alertsLoading && liveAlerts.length === 0 ? (
+            <div className="rounded-2xl bg-[#0c0d14] border border-white/10 p-12 text-center text-gray-400 text-xs flex flex-col items-center gap-3">
+              <RefreshCw className="w-6 h-6 text-[#ff6600] animate-spin" />
+              <span>Fetching live NSE & BSE regulatory feeds...</span>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {liveAlerts
+                .filter((a) => {
+                  if (!alertsSearch.trim()) return true;
+                  const q = alertsSearch.toLowerCase();
+                  return (
+                    (a.symbol || '').toLowerCase().includes(q) ||
+                    (a.company_name || '').toLowerCase().includes(q) ||
+                    (a.title || '').toLowerCase().includes(q) ||
+                    (a.description || '').toLowerCase().includes(q)
+                  );
+                })
+                .map((alert) => {
+                  const docUrl = alert.attachment_url || alert.link;
+                  const isDual = (alert.exchanges || []).length > 1;
+                  const isNSE = alert.exchange === 'NSE' || (alert.exchanges || []).includes('NSE');
+                  const isBoardOrResult = ['board_meetings', 'financial_results', 'annual_reports'].includes(alert.category_key);
+
+                  return (
+                    <div
+                      key={alert.id || alert.guid}
+                      className="p-5 rounded-2xl bg-[#0c0d14] border border-white/10 hover:border-orange-500/35 transition-all shadow-lg flex flex-col md:flex-row md:items-start justify-between gap-4 group"
+                    >
+                      <div className="flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {isDual ? (
+                            <span className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-500/40 text-purple-300 font-mono text-[10px] font-bold">
+                              DUAL: NSE + BSE
+                            </span>
+                          ) : isNSE ? (
+                            <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 font-mono text-[10px] font-bold">
+                              NSE INDIA
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 font-mono text-[10px] font-bold">
+                              BSE INDIA
+                            </span>
+                          )}
+
+                          <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-gray-300 text-[10px] font-medium">
+                            {alert.category}
+                          </span>
+
+                          <span className="font-mono font-bold text-xs text-[#ff6600] bg-orange-500/10 px-2 py-0.5 rounded border border-orange-500/20">
+                            {alert.symbol}
+                          </span>
+
+                          <span className="text-[11px] text-gray-500 font-mono ml-auto">
+                            {alert.pub_date}
+                          </span>
+                        </div>
+
+                        <h3 className="text-sm font-semibold text-white group-hover:text-orange-400 transition-colors">
+                          {alert.title}
+                        </h3>
+
+                        {alert.description && alert.description !== alert.title && (
+                          <p className="text-xs text-gray-400 leading-relaxed line-clamp-2">
+                            {alert.description}
+                          </p>
+                        )}
+
+                        {docUrl && (
+                          <div className="text-[11px] text-gray-500 truncate font-mono">
+                            Source: <span className="text-gray-400">{docUrl}</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap md:flex-col items-end gap-2 flex-shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-white/5">
+                        {docUrl && (
+                          <a
+                            href={docUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-[#ff6600] text-xs font-semibold transition-all shadow-sm group-hover:border-orange-500/60"
+                            title="Open official filing in another tab"
+                          >
+                            <CheckSquare className="w-3.5 h-3.5" />
+                            <span>View Filing</span>
+                            <ExternalLink className="w-3 h-3 opacity-70" />
+                          </a>
+                        )}
+
+                        <button
+                          onClick={() => handleBroadcastLiveAlert(alert)}
+                          disabled={broadcastingAlertId === alert.id}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#08090e] hover:bg-white/5 border border-white/10 text-gray-300 text-xs font-medium transition-all disabled:opacity-50"
+                          title="Broadcast disclosure to WhatsApp users tracking this symbol"
+                        >
+                          <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>{broadcastingAlertId === alert.id ? 'Sending...' : 'Notify WhatsApp'}</span>
+                        </button>
+
+                        {isBoardOrResult && (
+                          <button
+                            onClick={() => handleSyncAlertToCalendar(alert)}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-medium transition-all"
+                            title="Auto-log this event in central Corporate Calendar"
+                          >
+                            <Calendar className="w-3.5 h-3.5 text-[#ff6600]" />
+                            <span>Sync Calendar</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+
+              {liveAlerts.length === 0 && !alertsLoading && (
+                <div className="rounded-2xl bg-[#0c0d14] border border-white/10 p-12 text-center text-gray-500 text-xs space-y-3">
+                  <Radio className="w-8 h-8 mx-auto text-gray-600 opacity-50" />
+                  <p>No alerts found matching the selected exchange or category filter.</p>
+                  <button
+                    onClick={() => fetchLiveAlerts(alertsExchange, alertsCategory, true)}
+                    className="px-3.5 py-1.5 rounded-xl bg-[#ff6600] text-white text-xs font-semibold"
+                  >
+                    Poll Exchange Feeds
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
