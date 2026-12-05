@@ -69,6 +69,7 @@ from db.database import (
 )
 
 from utils.logger import get_logger
+from deepseek_cache_client import build_batch_requests_for_pdf, write_batch_jsonl
 
 log = get_logger(__name__, LOG_DIR)
 
@@ -340,6 +341,8 @@ class RunReport:
     validation_failed:  int = 0
     pages_compiled:     int = 0
     lint_warnings:      int = 0
+    lint_mode:          str = "batch"
+    batch_lint_sec:     Optional[float] = None
     failures:           List[Dict[str, str]] = field(default_factory=list)
     warnings:           List[str] = field(default_factory=list)
     per_doc_timing:     List[Dict[str, Any]] = field(default_factory=list)
@@ -360,6 +363,9 @@ class RunReport:
         print(f"    of which duplicates : {self.duplicates_skipped}")
         print(f"    of which invalid    : {self.validation_failed}")
         print(f"  Pages compiled        : {self.pages_compiled}")
+        print(f"  Lint mode             : {self.lint_mode}")
+        if self.batch_lint_sec is not None:
+            print(f"  Batch lint time       : {self.batch_lint_sec:.2f}s")
         print(f"  Lint warnings         : {self.lint_warnings}")
         print(f"  Failures              : {len(self.failures)}")
         print(f"  Warnings              : {len(self.warnings)}")
@@ -404,6 +410,28 @@ def _print_last_report() -> None:
 
 
 
+_OPENKB_EXE = r"C:\Users\hp\AppData\Roaming\Python\Python310\Scripts\openkb.exe"
+_WIKI_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "openkb_wiki")
+
+
+def _run_openkb_lint(wiki_dir: str = _WIKI_DIR) -> tuple[float, int]:
+    """Run ``openkb lint`` once against ``wiki_dir`` and return ``(elapsed_sec, warnings)``."""
+    import subprocess
+
+    t_step = time.time()
+    lint_res = subprocess.run(
+        [_OPENKB_EXE, "lint"],
+        capture_output=True,
+        text=True,
+        shell=(os.name == "nt"),
+        cwd=wiki_dir,
+    )
+    elapsed = round(time.time() - t_step, 2)
+    warnings = lint_res.stdout.count("warning") + lint_res.stderr.count("warning")
+    log.info(f"  -> openkb lint completed in {elapsed}s with {warnings} warnings")
+    return elapsed, warnings
+
+
 # ─────────────────────────────────────────────
 # Core ingestion function (one PDF) — v2 enhanced
 # ─────────────────────────────────────────────
@@ -417,6 +445,7 @@ def ingest_pdf(
     llm_model: Optional[str] = None,
     retry_buffer_sec: float = 3.0,
     chunk_cooldown_sec: float = 8.0,
+    lint_per_doc: bool = False,
 ) -> str:
     """
     Ingest one PDF end-to-end. Returns one of:
@@ -504,7 +533,7 @@ def ingest_pdf(
 
     local_path = None
     t0 = time.time()
-    timing: Dict[str, float] = {}
+    timing: Dict[str, Any] = {}
 
     try:
         # Step 1: Download from MinIO
@@ -514,13 +543,17 @@ def ingest_pdf(
         timing["download_sec"] = round(time.time() - t_step, 2)
         log.info(f"  -> {local_path} ({file_size_kb} KB) in {timing['download_sec']}s")
 
-        # Step 1.5: sanity check + fingerprint
+        # Step 1.5: fail fast on 0-byte / corrupt PDFs before invoking OpenKB
+        if local_path.stat().st_size == 0:
+            raise ValueError("Downloaded PDF is 0 bytes — skipping OpenKB compilation")
         sanity_err = _quick_pdf_sanity_check(local_path)
         if sanity_err:
             raise ValueError(f"PDF sanity check failed: {sanity_err}")
         if not etag or "-" in etag:
             etag = _file_md5(local_path)
             pdf_info["etag"] = etag
+
+        compile_path = local_path
 
         # Step 2: OpenKB Compile
         log.info("[2/3] Compiling PDF directly into OpenKB wiki...")
@@ -530,7 +563,7 @@ def ingest_pdf(
         
         # openkb add
         try:
-            wiki_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "openkb_wiki")
+            wiki_dir = _WIKI_DIR
             
             if llm_model:
                 import yaml
@@ -569,7 +602,7 @@ def ingest_pdf(
                         with open(env_path, "w") as f:
                             f.write(env_content)
             
-            reader = PdfReader(str(local_path))
+            reader = PdfReader(str(compile_path))
             total_pages = len(reader.pages)
             
             def _warn_if_stale_openkb_running():
@@ -869,9 +902,9 @@ def ingest_pdf(
 
             if total_pages <= CHUNK_PAGE_LIMIT:
                 # Small doc — process directly (fast short-doc pipeline)
-                log.info(f"  -> Sending {local_path.name} ({total_pages} pages) directly to OpenKB...")
+                log.info(f"  -> Sending {compile_path.name} ({total_pages} pages) directly to OpenKB...")
                 result = run_openkb_with_retry(
-                    [r"C:\Users\hp\AppData\Roaming\Python\Python310\Scripts\openkb.exe", "add", str(local_path)],
+                    [_OPENKB_EXE, "add", str(compile_path)],
                     cwd=wiki_dir,
                     label="openkb add [full]"
                 )
@@ -880,11 +913,11 @@ def ingest_pdf(
                 import math
                 num_chunks = math.ceil(total_pages / CHUNK_PAGE_LIMIT)
                 log.info(
-                    f"  -> Splitting {local_path.name} ({total_pages} pages) into "
+                    f"  -> Splitting {compile_path.name} ({total_pages} pages) into "
                     f"{num_chunks} chunks of ~{CHUNK_PAGE_LIMIT} pages to avoid PageIndex slowdown..."
                 )
 
-                chunk_dir = INGEST_TMP_DIR / f"{local_path.stem}_chunks"
+                chunk_dir = INGEST_TMP_DIR / f"{compile_path.stem}_chunks"
                 chunk_dir.mkdir(parents=True, exist_ok=True)
 
                 chunk_results = []
@@ -897,13 +930,13 @@ def ingest_pdf(
                     for pg in range(start_page, end_page):
                         writer.add_page(reader.pages[pg])
 
-                    chunk_path = chunk_dir / f"{local_path.stem}_part{chunk_idx+1}.pdf"
+                    chunk_path = chunk_dir / f"{compile_path.stem}_part{chunk_idx+1}.pdf"
                     with open(chunk_path, "wb") as cf:
                         writer.write(cf)
 
                     log.info(f"  -> [{chunk_label}] Processing {end_page - start_page} pages...")
                     chunk_result = run_openkb_with_retry(
-                        [r"C:\Users\hp\AppData\Roaming\Python\Python310\Scripts\openkb.exe", "add", str(chunk_path)],
+                        [_OPENKB_EXE, "add", str(chunk_path)],
                         cwd=wiki_dir,
                         label=f"openkb add [{chunk_label}]"
                     )
@@ -931,12 +964,12 @@ def ingest_pdf(
                 f"({total_llm_errors} flagged issue(s))"
             )
             
-            # openkb lint
-            t_step = time.time()
-            lint_res = subprocess.run([r"C:\Users\hp\AppData\Roaming\Python\Python310\Scripts\openkb.exe", "lint"], capture_output=True, text=True, shell=(os.name=="nt"), cwd=wiki_dir)
-            timing["openkb_lint_sec"] = round(time.time() - t_step, 2)
-            lint_warnings = lint_res.stdout.count("warning") + lint_res.stderr.count("warning")
-            log.info(f"  -> openkb lint completed in {timing['openkb_lint_sec']}s with {lint_warnings} warnings")
+            # openkb lint (deferred to end-of-batch by default to avoid redundant LLM calls)
+            lint_warnings = 0
+            if lint_per_doc:
+                timing["openkb_lint_sec"], lint_warnings = _run_openkb_lint(wiki_dir)
+            else:
+                timing["openkb_lint_sec"] = 0.0
             
         except Exception as e:
             if isinstance(e, ValueError) and "OpenKB compilation failed" in str(e):
@@ -958,11 +991,6 @@ def ingest_pdf(
         )
         log.info(f"  OK Done in {duration:.1f}s | compiled successfully | "
                   f"peak RSS {_peak_rss_mb() or 'n/a'} MB")
-        
-        if report is not None:
-            report.pages_compiled += pages_compiled
-            report.lint_warnings += lint_warnings
-
 
         # Update sidecar state
         state["etags"][minio_key] = etag
@@ -1015,7 +1043,15 @@ def ingest_pdf(
 # ─────────────────────────────────────────────
 # Parallel batch worker
 # ─────────────────────────────────────────────
-def _ingest_worker(pdf_info: dict, force: bool, dry_run: bool) -> Dict[str, Any]:
+def _ingest_worker(
+    pdf_info: dict,
+    force: bool,
+    dry_run: bool,
+    llm_model: Optional[str] = None,
+    retry_buffer_sec: float = 3.0,
+    chunk_cooldown_sec: float = 8.0,
+    lint_per_doc: bool = False,
+) -> Dict[str, Any]:
     """Runs in a separate process. Returns a plain dict (must be picklable)."""
     worker_client = _minio_client()
     worker_state: Dict[str, Any] = {"etags": {}, "content_hash_to_key": {}}
@@ -1025,25 +1061,39 @@ def _ingest_worker(pdf_info: dict, force: bool, dry_run: bool) -> Dict[str, Any]
     status = ingest_pdf(
         pdf_info, force=force, client=worker_client,
         state=worker_state, report=worker_report, dry_run=dry_run,
+        llm_model=llm_model, retry_buffer_sec=retry_buffer_sec,
+        chunk_cooldown_sec=chunk_cooldown_sec,
+        lint_per_doc=lint_per_doc,
     )
     return {
-        "minio_key":    pdf_info["minio_key"],
-        "status":       status,
-        "elapsed_sec":  round(time.time() - t0, 2),
-        "chunks_created":   worker_report.pages_compiled,
-        "vectors_uploaded": worker_report.lint_warnings,
-        "warnings":     worker_report.warnings,
-        "failures":     worker_report.failures,
+        "minio_key":        pdf_info["minio_key"],
+        "status":           status,
+        "elapsed_sec":      round(time.time() - t0, 2),
+        "pages_compiled":   worker_report.pages_compiled,
+        "lint_warnings":    worker_report.lint_warnings,
+        "warnings":         worker_report.warnings,
+        "failures":         worker_report.failures,
     }
 
 
 def _run_batch_parallel(
     pdfs: List[dict], force: bool, dry_run: bool,
     workers: int, report: RunReport, total: int,
+    llm_model: Optional[str] = None,
+    retry_buffer_sec: float = 3.0,
+    chunk_cooldown_sec: float = 8.0,
+    lint_per_doc: bool = False,
 ) -> None:
     done = 0
     with ProcessPoolExecutor(max_workers=workers) as pool:
-        futures = {pool.submit(_ingest_worker, p, force, dry_run): p for p in pdfs}
+        futures = {
+            pool.submit(
+                _ingest_worker, p, force, dry_run,
+                llm_model, retry_buffer_sec, chunk_cooldown_sec,
+                lint_per_doc,
+            ): p
+            for p in pdfs
+        }
         for fut in as_completed(futures):
             pdf_info = futures[fut]
             try:
@@ -1068,8 +1118,8 @@ def _run_batch_parallel(
                 elif result["status"] == "skipped_invalid":
                     report.validation_failed += 1
 
-            report.pages_compiled   += result["pages_compiled"]
-            report.lint_warnings += result["lint_warnings"]
+            report.pages_compiled += result["pages_compiled"]
+            report.lint_warnings  += result["lint_warnings"]
             report.warnings.extend(result["warnings"])
             report.failures.extend(result["failures"])
             report.per_doc_timing.append({
@@ -1120,6 +1170,13 @@ def main() -> None:
                           "provider's rolling TPM window headroom instead of firing the "
                           "next chunk's first call immediately. Set to 0 to disable. "
                           "Default: 8.0")
+    ap.add_argument("--lint-mode", choices=["batch", "per-doc", "none"], default="batch",
+                     help="When to run 'openkb lint': 'batch' runs once at end of run "
+                          "(default, cuts ~35-45%% redundant calls), 'per-doc' runs after "
+                          "every PDF, 'none' skips linting.")
+    ap.add_argument("--export-batch-jsonl", type=str, default=None, metavar="PATH",
+                     help="Export DeepSeek-cache-ordered Batch API JSONL "
+                          "requests to PATH instead of running synchronous OpenKB compilation.")
     args = ap.parse_args()
 
     if args.report:
@@ -1190,8 +1247,38 @@ def main() -> None:
         ap.print_help()
         sys.exit(1)
 
+    if args.export_batch_jsonl:
+        out_jsonl = Path(args.export_batch_jsonl)
+        all_requests: List[Dict[str, Any]] = []
+        batch_model = args.llm_model or "deepseek/deepseek-v4-flash"
+        for p in pdfs:
+            dl_path = None
+            try:
+                dl_path = _download_pdf(p["bucket"], p["key"], client)
+                if dl_path.stat().st_size == 0:
+                    log.warning(f"  ! Skipping 0-byte PDF for batch export: {p['minio_key']}")
+                    continue
+                reqs = build_batch_requests_for_pdf(
+                    dl_path,
+                    symbol=p["symbol"],
+                    doc_type=p["doc_type"],
+                    year=p.get("year"),
+                    model=batch_model,
+                )
+                all_requests.extend(reqs)
+            finally:
+                if dl_path and dl_path.exists():
+                    try:
+                        dl_path.unlink()
+                    except Exception:
+                        pass
+        written = write_batch_jsonl(all_requests, out_jsonl)
+        print(f"\nExported {written} Batch API request(s) across {len(pdfs)} PDF(s) to {out_jsonl}\n")
+        return
+
     state  = _load_state()
-    report = RunReport(documents_found=len(pdfs))
+    lint_per_doc = args.lint_mode == "per-doc"
+    report = RunReport(documents_found=len(pdfs), lint_mode=args.lint_mode)
     run_t0 = time.time()
 
     batch_size = max(1, args.batch_size)
@@ -1200,12 +1287,19 @@ def main() -> None:
     use_parallel = workers > 1 and total > 1
     print(f"\n> Processing {total} document(s) in batches of {batch_size}"
           f"{f' with {workers} parallel workers' if use_parallel else ''}"
+          f" | lint={args.lint_mode}"
           f"{' [DRY RUN]' if args.dry_run else ''}\n")
 
     global GLOBAL_PBAR
     GLOBAL_PBAR = tqdm.tqdm(total=total, desc="Ingesting", unit="doc", dynamic_ncols=True)
     if use_parallel:
-        _run_batch_parallel(pdfs, args.force, args.dry_run, workers, report, total, llm_model=args.llm_model)
+        _run_batch_parallel(
+            pdfs, args.force, args.dry_run, workers, report, total,
+            llm_model=args.llm_model,
+            retry_buffer_sec=args.retry_buffer_sec,
+            chunk_cooldown_sec=args.chunk_cooldown_sec,
+            lint_per_doc=lint_per_doc,
+        )
     else:
         for batch_start in range(0, total, batch_size):
             batch = pdfs[batch_start:batch_start + batch_size]
@@ -1216,6 +1310,7 @@ def main() -> None:
                     pdf_info, force=args.force, client=client,
                     state=state, report=report, dry_run=args.dry_run, llm_model=args.llm_model,
                     retry_buffer_sec=args.retry_buffer_sec, chunk_cooldown_sec=args.chunk_cooldown_sec,
+                    lint_per_doc=lint_per_doc,
                 )
                 doc_elapsed = time.time() - doc_t0
                 GLOBAL_PBAR.update(1)
@@ -1226,6 +1321,13 @@ def main() -> None:
                      f"({min(batch_start + batch_size, total)}/{total} documents)")
 
     if GLOBAL_PBAR: GLOBAL_PBAR.close()
+
+    if args.lint_mode == "batch" and report.documents_processed > 0 and not args.dry_run:
+        log.info("Running single end-of-batch openkb lint pass...")
+        lint_sec, lint_warns = _run_openkb_lint(_WIKI_DIR)
+        report.batch_lint_sec = lint_sec
+        report.lint_warnings += lint_warns
+
     report.finish(time.time() - run_t0)
     report.print_summary()
     saved_path = report.save()
