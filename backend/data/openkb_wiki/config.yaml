@@ -5,5 +5,5 @@ pageindex:
   threshold: 20
   max_depth: 10
 compilation:
-  enable_cross_references: true
-  lint_after_add: true
+  enable_cross_references: false
+  lint_after_add: false
