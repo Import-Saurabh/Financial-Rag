@@ -612,6 +612,11 @@ _KNOWN_COMPANY_SYMBOLS: Dict[str, str] = {
     "icici bank": "ICICIBANK",
     "sbi": "SBIN",
     "sbin": "SBIN",
+    "solar": "SOLARINDS",
+    "solarinds": "SOLARINDS",
+    "solar industries": "SOLARINDS",
+    "solar industries india": "SOLARINDS",
+    "solar industries india limited": "SOLARINDS",
 }
 
 _EXCLUDED_TICKER_WORDS = frozenset({
