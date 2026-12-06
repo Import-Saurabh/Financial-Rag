@@ -616,7 +616,10 @@ def _section_key(chunk: "RetrievedChunk") -> str:
     """
     meta = chunk.metadata
     heading = str(meta.get("section", "")).strip().lower()
+    page = meta.get("page_start")
     if heading:
+        if page not in (None, "", 0, -1):
+            return f"{heading}::p{page}"
         return heading
     hierarchy = meta.get("hierarchy_path", [])
     if hierarchy:
