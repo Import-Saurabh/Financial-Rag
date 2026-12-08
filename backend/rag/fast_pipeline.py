@@ -1,23 +1,24 @@
 """
 rag/fast_pipeline.py — High-Speed Parallel Scatter-Gather RAG Pipeline.
 Delivers grounded financial analysis with sub-3-second latency (PageIndex style),
-rich source citations with exact page numbers, section headers, and verbatim snippets.
+real-time SSE token streaming across all supported LLM providers, and rich source
+citations with exact page numbers, section headers, and verbatim snippets.
 """
 from __future__ import annotations
 
 import asyncio
-import time
 import logging
-import json
 import re
-from typing import Dict, Any, Optional, List, Tuple
+import time
+from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
-from groq import AsyncGroq
-from config.settings import GROQ_API_KEY
+from agent.entity_registry import aresolve_entity
 from agent.tools import get_financial_data, get_live_price
-from agent.entity_registry import resolve_entity, aresolve_entity
-from rag.retriever_openkb import FinancialRetriever, RetrievedChunk
-from rag.section_router import get_target_sections
+from config.settings import GROQ_API_KEY
+from groq import AsyncGroq
+from rag.rag_engine import _count_citations, stream_provider_tokens
+from rag.pageindex_tree import PageIndexTreeReasoner
+from rag.retriever_openkb import RetrievedChunk
 
 log = logging.getLogger(__name__)
 
@@ -28,10 +29,11 @@ Your task is to answer the user's financial query using the verified data provid
 
 Guidelines:
 1. Grounding & Trust: Rely strictly on the provided financial metrics and document excerpts. Never hallucinate or assume metrics.
-2. Exact Citations: You MUST cite your sources using inline tags like [SRC-1], [SRC-2], or [SQL-1] immediately next to key claims, guidance, and metrics (e.g., "Management projects 20% revenue growth in FY25 [SRC-1]"). This allows the user to click and inspect the exact page in the side drawer.
+2. Exact Citations: You MUST cite your sources using strict ASCII square brackets like [SRC-1], [SRC-2], or [SQL-1] (never 【SRC-1】) immediately next to key claims, guidance, and metrics (e.g., "Management projects 20% revenue growth in FY25 [SRC-1]"). This allows the user to click and inspect the exact page in the side drawer.
 3. Structure & Readability:
+   - Lead directly with the executive answer — NEVER output internal planning notes, preambles, or "Let's craft..." commentary.
    - Use **bold** for key metrics, tickers, and financial ratios.
-   - Use bullet points and small, concise Markdown tables for comparisons.
+   - Use bullet points and clean GitHub-Flavored Markdown tables for comparisons.
    - Provide a distinct section for "Guidance & Forward Outlook" when qualitative commentary is available.
 4. Transparency: If a specific year or breakdown is missing from the data, explicitly state it.
 """
@@ -39,52 +41,91 @@ Guidelines:
 _pipeline_instance: Optional[FastRAGPipeline] = None
 
 
+def _extract_charts_from_answer(final_answer: str, ticker: Optional[str]) -> List[Dict[str, Any]]:
+    """Build optional bar chart spec if multiple financial figures appear in answer."""
+    charts: List[Dict[str, Any]] = []
+    try:
+        metric_matches = re.findall(
+            r"(?i)(revenue|ebitda|profit|pat|sales)\s*[:=\-]\s*₹?\s*([\d,.]+)",
+            final_answer,
+        )
+        if len(metric_matches) >= 2:
+            labels = [m[0].capitalize() for m in metric_matches[:5]]
+            values: List[float] = []
+            for m in metric_matches[:5]:
+                try:
+                    values.append(float(m[1].replace(",", "")))
+                except Exception:
+                    pass
+            if len(values) == len(labels):
+                charts.append({
+                    "title": f"{ticker or 'Company'} Key Financial Metrics",
+                    "type": "bar",
+                    "data": [{"x": labels, "y": values, "type": "bar", "marker": {"color": "#ff6600"}}],
+                    "layout": {
+                        "paper_bgcolor": "#0c0d14",
+                        "plot_bgcolor": "#0c0d14",
+                        "font": {"color": "#e5e7eb"},
+                        "margin": {"t": 40, "r": 20, "l": 40, "b": 40},
+                    },
+                })
+    except Exception as chart_err:
+        log.debug(f"[fast_pipeline] Chart extraction: {chart_err}")
+    return charts
+
+
 class FastRAGPipeline:
-    def __init__(self):
+    def __init__(self) -> None:
         self.groq_client = AsyncGroq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
         self.model = "openai/gpt-oss-120b"
-        self.retriever = FinancialRetriever()
+        self.reasoner = PageIndexTreeReasoner()
 
-    def _fetch_docs_and_chunks(self, ticker_list: List[str], query: str) -> Tuple[str, List[RetrievedChunk]]:
+    def _fetch_docs_and_chunks(
+        self,
+        ticker_list: List[str],
+        query: str,
+    ) -> Tuple[str, List[RetrievedChunk]]:
         try:
-            target_sections = get_target_sections(query)
-            chunks = self.retriever.retrieve(
-                question=query,
-                top_k=5,
+            tree_res = self.reasoner.retrieve(
+                query=query,
                 symbol_filter=ticker_list if ticker_list else None,
-                section_filter=target_sections,
+                top_k=8,
             )
+            chunks = tree_res.chunks
             if not chunks:
                 return "No relevant documents found matching your query.", []
 
-            MAX_CHARS = 24000
+            max_chars = 24000
             output = f"Document Search Results for {ticker_list}:\n\n"
             for i, chunk in enumerate(chunks, 1):
-                doc_type = getattr(chunk, 'doc_type', 'Unknown')
-                year = getattr(chunk, 'year', 'Unknown')
-                heading = getattr(chunk, 'heading', '') or getattr(chunk, 'section_type', 'Section')
+                doc_type = getattr(chunk, "doc_type", "Unknown")
+                year = getattr(chunk, "year", "Unknown")
+                heading = getattr(chunk, "heading", "") or getattr(chunk, "section_type", "Section")
                 page = chunk.page_start if chunk.page_start > 0 else 1
-                chunk_text = f"[SRC-{i}] ({doc_type} - FY{year} - Page {page} - Heading: {heading}) ---\n{chunk.text[:2500]}\n\n"
-                if len(output) + len(chunk_text) > MAX_CHARS:
+                chunk_text = (
+                    f"[SRC-{i}] ({doc_type} - FY{year} - Page {page} - Heading: {heading}) ---\n"
+                    f"{chunk.text[:2500]}\n\n"
+                )
+                if len(output) + len(chunk_text) > max_chars:
                     break
                 output += chunk_text
 
             return output, chunks
-        except Exception as e:
-            log.error(f"[fast_pipeline] Doc retrieval error: {e}")
-            return f"Error retrieving documents: {e}", []
+        except Exception as exc:
+            log.error(f"[fast_pipeline] Doc retrieval error: {exc}")
+            return f"Error retrieving documents: {exc}", []
 
-    async def execute_query(
+    async def _prepare_query_context(
         self,
         query: str,
         symbol: Optional[str] = None,
         doc_type: str = "both",
         year: Optional[int] = None,
     ) -> Dict[str, Any]:
+        """Execute parallel retrieval and assemble prompt + source metadata."""
         t0 = time.perf_counter()
-        loop = asyncio.get_event_loop()
+        loop = asyncio.get_running_loop()
 
-        # 1. Resolve Entity
         ticker = symbol.upper() if symbol else None
         company_name = ticker or "the company"
         if not ticker:
@@ -92,20 +133,30 @@ class FastRAGPipeline:
                 resolved = await aresolve_entity(query)
                 if resolved:
                     ticker, company_name = resolved
-            except Exception as e:
-                log.warning(f"[fast_pipeline] Entity resolution error: {e}")
+            except Exception as exc:
+                log.warning(f"[fast_pipeline] Entity resolution error: {exc}")
+        if not ticker:
+            try:
+                from decomposer.atomic_decomposer import _extract_symbol_fallback
+                fb_sym = _extract_symbol_fallback(query)
+                if fb_sym:
+                    ticker = fb_sym.upper()
+                    company_name = ticker
+            except Exception as exc:
+                log.debug(f"[fast_pipeline] Fallback symbol extraction error: {exc}")
 
-        # 2. Determine needed components
         q_lower = query.lower()
         is_price_query = any(w in q_lower for w in ["price", "cmp", "trading at", "quote", "52 week", "high", "low"])
         is_doc_only = any(w in q_lower for w in ["risk", "guidance", "management", "concall", "transcript", "strategy", "who is", "chairman"])
-        is_sql_only = any(w in q_lower for w in ["ebitda", "pe ratio", "balance sheet", "cash flow", "roe", "roce"]) and not is_doc_only
+        is_sql_only = (
+            any(w in q_lower for w in ["ebitda", "pe ratio", "balance sheet", "cash flow", "roe", "roce"])
+            and not is_doc_only
+        )
 
-        # 3. Parallel Scatter (Fetch relevant sources concurrently)
         tasks = []
         task_names = []
 
-        def timed_call(fn, name):
+        def timed_call(fn, name: str):
             t_sub = time.perf_counter()
             res = fn()
             log.info(f"[fast_pipeline] Sub-task '{name}' completed in {time.perf_counter() - t_sub:.2f}s")
@@ -113,22 +164,18 @@ class FastRAGPipeline:
 
         tickers_to_query = [ticker] if ticker else []
 
-        # Document search task
         if not is_sql_only:
             tasks.append(loop.run_in_executor(None, lambda: timed_call(lambda: self._fetch_docs_and_chunks(tickers_to_query, query), "docs")))
             task_names.append("docs")
 
-        # Structured SQL financial data task
         if not is_doc_only and ticker:
             tasks.append(loop.run_in_executor(None, lambda: timed_call(lambda: get_financial_data.invoke({"symbols": [ticker], "metric_query": query}), "sql")))
             task_names.append("sql")
 
-        # Live price task
         if (is_price_query or "price" in q_lower) and ticker:
             tasks.append(loop.run_in_executor(None, lambda: timed_call(lambda: get_live_price.invoke({"symbols": [ticker]}), "price")))
             task_names.append("price")
 
-        # Run all data retrievals in parallel
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
         docs_output = ""
@@ -147,10 +194,9 @@ class FastRAGPipeline:
             elif name == "price":
                 price_output = str(res)
 
-        fetch_time = time.perf_counter() - t0
+        fetch_time = round(time.perf_counter() - t0, 2)
         log.info(f"[fast_pipeline] Parallel gather finished in {fetch_time:.2f}s (ticker={ticker})")
 
-        # 4. Build prompt
         context_parts = []
         if price_output.strip() and "Error" not in price_output:
             context_parts.append(f"=== LIVE MARKET DATA ===\n{price_output.strip()}")
@@ -170,29 +216,7 @@ class FastRAGPipeline:
             "Synthesize a clear, accurate, and concise institutional equity response with exact source citations:"
         )
 
-        # 5. Single-shot synthesis on Groq
-        t_synth = time.perf_counter()
-        if not self.groq_client:
-            raise ValueError("GROQ_API_KEY is not set.")
-
-        completion = await self.groq_client.chat.completions.create(
-            model=self.model,
-            messages=[
-                {"role": "system", "content": _FAST_SYSTEM_PROMPT},
-                {"role": "user", "content": user_content},
-            ],
-            temperature=0.1,
-            max_tokens=1200,
-        )
-
-        final_answer = completion.choices[0].message.content or ""
-        total_time = round(time.perf_counter() - t0, 2)
-        log.info(f"[fast_pipeline] Done: total_latency={total_time}s (synth={round(time.perf_counter()-t_synth, 2)}s)")
-
-        # 6. Build Rich Interactive Sources Structure for Side Drawer Inspection
-        sources = []
-
-        # Structured SQL source
+        sources: List[Dict[str, Any]] = []
         if sql_output.strip() and "No structured financial data" not in sql_output and "Error" not in sql_output:
             sources.append({
                 "id": "SQL-1",
@@ -205,12 +229,15 @@ class FastRAGPipeline:
                 "heading": "Audited Income Statement & Balance Sheet",
                 "page": 1,
                 "score": 1.0,
-                "snippet": sql_output[:1200]
+                "snippet": sql_output[:1200],
             })
 
-        # Unstructured Document chunks
         for i, chk in enumerate(retrieved_chunks, 1):
-            doc_label = "Annual Report" if chk.doc_type == "annual_report" else ("Concall Transcript" if chk.doc_type == "concall" else "Research Report")
+            doc_label = (
+                "Annual Report"
+                if chk.doc_type == "annual_report"
+                else ("Concall Transcript" if chk.doc_type == "concall" else "Research Report")
+            )
             heading = getattr(chk, "heading", "") or getattr(chk, "section_type", "Section").title()
             page_num = chk.page_start if (chk.page_start and chk.page_start > 0) else 1
             file_name = f"{chk.section}.pdf" if not chk.section.endswith(".pdf") else chk.section
@@ -225,53 +252,111 @@ class FastRAGPipeline:
                 "heading": heading,
                 "page": page_num,
                 "score": round(chk.importance_score, 3),
-                "snippet": chk.text
+                "snippet": chk.text,
             })
 
-        # Count citations
-        from rag.rag_engine import _count_citations
-        citations = _count_citations(final_answer, sources)
-
-        # Generate optional chart data if multiple numeric years appear
-        charts = []
-        try:
-            # Check for financial tables or numbers in SQL or answer
-            metric_matches = re.findall(r'(?i)(revenue|ebitda|profit|pat|sales)\s*[:=\-]\s*₹?\s*([\d,.]+)', final_answer)
-            if len(metric_matches) >= 2:
-                labels = [m[0].capitalize() for m in metric_matches[:5]]
-                values = []
-                for m in metric_matches[:5]:
-                    try:
-                        values.append(float(m[1].replace(",", "")))
-                    except Exception:
-                        pass
-                if len(values) == len(labels):
-                    charts.append({
-                        "title": f"{ticker or 'Company'} Key Financial Metrics",
-                        "type": "bar",
-                        "data": [{"x": labels, "y": values, "type": "bar", "marker": {"color": "#ff6600"}}],
-                        "layout": {
-                            "paper_bgcolor": "#0c0d14",
-                            "plot_bgcolor": "#0c0d14",
-                            "font": {"color": "#e5e7eb"},
-                            "margin": {"t": 40, "r": 20, "l": 40, "b": 40}
-                        }
-                    })
-        except Exception as chart_err:
-            log.debug(f"[fast_pipeline] Chart extraction: {chart_err}")
-
         return {
-            "answer": final_answer,
-            "model_used": f"{self.model} (Fast Parallel RAG)",
+            "t0": t0,
+            "ticker": ticker,
+            "user_content": user_content,
+            "sources": sources,
             "chunks_used": len(retrieved_chunks),
             "sql_rows": 1 if sql_output else 0,
             "insights": 1 if (sql_output and docs_output) else 0,
-            "latency_sec": total_time,
-            "pipeline_mode": "fast_parallel",
-            "sources": sources,
-            "charts": charts,
-            "citations": citations,
+            "retrieval_sec": fetch_time,
         }
+
+    async def execute_query_stream(
+        self,
+        query: str,
+        symbol: Optional[str] = None,
+        doc_type: str = "both",
+        year: Optional[int] = None,
+        provider: str = "auto",
+    ) -> AsyncIterator[Dict[str, Any]]:
+        """
+        Stream retrieval metadata followed by real-time LLM token chunks.
+        Yields dicts with {"event": "metadata" | "token" | "done", "data": ...}.
+        """
+        ctx = await self._prepare_query_context(query, symbol=symbol, doc_type=doc_type, year=year)
+
+        yield {
+            "event": "metadata",
+            "data": {
+                "sources": ctx["sources"],
+                "chunks_used": ctx["chunks_used"],
+                "sql_rows": ctx["sql_rows"],
+                "insights": ctx["insights"],
+                "symbol": ctx["ticker"],
+                "retrieval_sec": ctx["retrieval_sec"],
+                "pipeline_mode": "fast_parallel_stream",
+            },
+        }
+
+        answer_parts: List[str] = []
+        used_label = f"{self.model} (Fast Parallel RAG)"
+
+        async for delta, entry in stream_provider_tokens(
+            system_prompt=_FAST_SYSTEM_PROMPT,
+            user_prompt=ctx["user_content"],
+            provider_id=provider,
+        ):
+            used_label = f"{entry.label} (Stream)"
+            answer_parts.append(delta)
+            yield {
+                "event": "token",
+                "data": {
+                    "delta": delta,
+                    "model_used": used_label,
+                },
+            }
+
+        full_answer = "".join(answer_parts)
+        total_time = round(time.perf_counter() - ctx["t0"], 2)
+        citations = _count_citations(full_answer, ctx["sources"])
+        charts = _extract_charts_from_answer(full_answer, ctx["ticker"])
+
+        log.info(f"[fast_pipeline] Stream done in {total_time}s via {used_label} ({len(full_answer)} chars)")
+
+        yield {
+            "event": "done",
+            "data": {
+                "answer": full_answer,
+                "model_used": used_label,
+                "chunks_used": ctx["chunks_used"],
+                "sql_rows": ctx["sql_rows"],
+                "insights": ctx["insights"],
+                "latency_sec": total_time,
+                "pipeline_mode": "fast_parallel_stream",
+                "sources": ctx["sources"],
+                "charts": charts,
+                "citations": citations,
+            },
+        }
+
+    async def execute_query(
+        self,
+        query: str,
+        symbol: Optional[str] = None,
+        doc_type: str = "both",
+        year: Optional[int] = None,
+        provider: str = "auto",
+    ) -> Dict[str, Any]:
+        """Non-streaming execution returning complete response payload."""
+        final_payload: Optional[Dict[str, Any]] = None
+        async for evt in self.execute_query_stream(
+            query=query,
+            symbol=symbol,
+            doc_type=doc_type,
+            year=year,
+            provider=provider,
+        ):
+            if evt["event"] == "done":
+                final_payload = evt["data"]
+
+        if final_payload is None:
+            raise RuntimeError("FastRAGPipeline did not produce a completion payload.")
+        return final_payload
 
 
 def get_fast_rag_pipeline() -> FastRAGPipeline:
