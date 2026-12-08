@@ -278,9 +278,7 @@ def _execute_http_atom(atom: AtomicNeed, api_base: str = API_BASE) -> SqlAtomRes
 # Vector executor (OpenKB)
 # ─────────────────────────────────────────────────────────────────────────────
 def _execute_vector_atom(atom: AtomicNeed) -> VectorAtomResult:
-    """Run an OpenKB vector query for one atom, return VectorAtomResult."""
-    from rag.retriever_openkb import FinancialRetriever
-    
+    """Run a pure vectorless PageIndex tree-reasoning query for one atom."""
     query  = atom.metric        # human-readable label is a good base query
     raw    = atom.raw_text or ""
     if raw and raw.lower() not in query.lower():
@@ -295,26 +293,29 @@ def _execute_vector_atom(atom: AtomicNeed) -> VectorAtomResult:
         query = f"{query} {' '.join(str(y) for y in years)}"
 
     try:
-        retriever = FinancialRetriever(wiki_dir="backend/data/openkb_wiki")
-        raw_results = retriever.retrieve(query)
+        from rag.pageindex_tree import PageIndexTreeReasoner
+        clean_query = re.sub(r"[_/]+", " ", query)
+        tree_res = PageIndexTreeReasoner(wiki_dir="backend/data/openkb_wiki").retrieve(
+            query=clean_query,
+            symbol_filter=[symbol] if symbol else None,
+            top_k=8,
+        )
+        raw_results = tree_res.chunks
         
-        # Wrap the dicts into RetrievedChunk so downstream code doesn't break
+        # Wrap into RetrievedChunk preserving full citation metadata
         chunks = []
+        default_doc_type = "concall" if atom.need_type == NeedType.FORWARD_LOOKING else "annual_report"
         for i, res in enumerate(raw_results):
-            meta = {
-                "symbol": symbol,
-                "year": years[0] if years else "",
-                # Rough heuristic for doc_type if needed by legacy prompts
-                "doc_type": "concall" if atom.need_type == NeedType.FORWARD_LOOKING else "annual_report",
-                "section": getattr(res, "section", ""),
-                "page_start": getattr(res, "page_start", ""),
-                "chunk_id": f"openkb_{i}",
-                "source_file": getattr(res, "section", "")
-            }
             c = RetrievedChunk(
-                chunk_id=meta["chunk_id"],
+                chunk_id=f"openkb_{i}",
                 text=getattr(res, "text", ""),
-                importance_score=getattr(res, "score", 0.0)
+                section=getattr(res, "section", ""),
+                symbol=getattr(res, "symbol", "") or symbol or "Unknown",
+                year=getattr(res, "year", 0) or (years[0] if years else 0),
+                doc_type=getattr(res, "doc_type", "") or default_doc_type,
+                page_start=getattr(res, "page_start", 0),
+                section_type=getattr(res, "section_type", "general"),
+                importance_score=getattr(res, "score", 0.0),
             )
             chunks.append(c)
 
