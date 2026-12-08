@@ -115,19 +115,14 @@ def search_company_documents(symbols: List[str], query: str) -> str:
     log.info(f"[tools] search_company_documents invoked for {symbols} with query: {query}")
     
     try:
-        from rag.retriever_openkb import FinancialRetriever
-        from rag.section_router import get_target_sections
-        
-        retriever = FinancialRetriever()
-        target_sections = get_target_sections(query)
-        
-        # Retrieve top 5 high-precision chunks (evidence expansion returns up to 10 context-rich excerpts)
-        chunks = retriever.retrieve(
-            question=query, 
-            top_k=5, 
+        from rag.pageindex_tree import PageIndexTreeReasoner
+
+        tree_res = PageIndexTreeReasoner().retrieve(
+            query=query,
             symbol_filter=symbols if symbols else None,
-            section_filter=target_sections
+            top_k=6,
         )
+        chunks = tree_res.chunks
         
         if not chunks:
             return f"No relevant documents found for {symbols} matching your query."
