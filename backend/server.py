@@ -619,7 +619,8 @@ async def health():
         "healthy_providers":  len(HEALTHY_PROVIDERS),
         "slow_providers":     list(_SLOW_PROVIDERS),
         "remapped_providers": _PROVIDER_REMAP,
-        "mode":               "openkb",
+        "mode":               "pageindex",
+        "pageindex_mode":     "cloud" if os.getenv("PAGEINDEX_API_KEY", "").strip() else "local",
         "user_db_backend":    get_storage_backend(),
         "server_timeout_sec": _QUERY_TIMEOUT_SEC,
     }
@@ -1107,13 +1108,19 @@ class IngestItemRequest(BaseModel):
     symbol: Optional[str] = "HAL"
     doc_type: Optional[str] = "annual_report"
     minio_key: Optional[str] = None
+    ingest_engine: Optional[str] = "auto"
 
 
 _INGEST_JOBS: Dict[str, Dict[str, Any]] = {}
 _INGEST_JOBS_LOCK = threading.Lock()
 
 
-def _create_ingest_job(filename: str, symbol: str, doc_type: str) -> Dict[str, Any]:
+def _create_ingest_job(
+    filename: str,
+    symbol: str,
+    doc_type: str,
+    ingest_engine: str = "auto",
+) -> Dict[str, Any]:
     job_id = str(uuid.uuid4())
     job = {
         "job_id": job_id,
@@ -1121,6 +1128,7 @@ def _create_ingest_job(filename: str, symbol: str, doc_type: str) -> Dict[str, A
         "file_name": f"{os.path.splitext(filename)[0]}.md",
         "symbol": (symbol or "GENERAL").upper(),
         "doc_type": doc_type or "annual_report",
+        "ingest_engine": (ingest_engine or "auto").strip().lower(),
         "status": "queued",
         "stage": "Queued for ingestion...",
         "progress_pct": 0,
@@ -1153,8 +1161,9 @@ def _execute_ingest_job(
     doc_type: str,
     content_bytes: Optional[bytes] = None,
     minio_key: Optional[str] = None,
+    ingest_engine: str = "auto",
 ) -> Dict[str, Any]:
-    """Run real OpenKB + PageIndex ingestion and incremental retriever refresh."""
+    """Run direct PageIndex ingestion and incremental retriever refresh."""
     wiki_root = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki")
 
     def _on_progress(pct: int, stage: str, pages_done: int, total_pages: int) -> None:
@@ -1169,19 +1178,20 @@ def _execute_ingest_job(
         )
 
     try:
-        from rag.openkb_pipeline import ingest_via_openkb_pageindex
+        from rag.openkb_pipeline import ingest_via_pageindex
 
-        res = ingest_via_openkb_pageindex(
+        res = ingest_via_pageindex(
             filename=filename,
             symbol=symbol or "GENERAL",
             doc_type=doc_type or "annual_report",
             wiki_dir=wiki_root,
             content_bytes=content_bytes,
             minio_key=minio_key,
+            ingest_engine=ingest_engine,
             progress_cb=_on_progress,
         )
         log.info(
-            f"[admin] OpenKB+PageIndex ingested {filename} ({res.mode}) -> {res.summary_path}"
+            f"[admin] PageIndex ingested {filename} ({res.mode}) -> {res.summary_path}"
         )
         _update_ingest_job(
             job_id,
@@ -1192,6 +1202,7 @@ def _execute_ingest_job(
             total_pages=res.total_pages,
             chars_indexed=res.chars_indexed,
             file_name=os.path.basename(res.summary_path),
+            ingest_engine=res.mode,
             finished_at=time.strftime("%Y-%m-%d %H:%M:%S"),
         )
     except Exception as exc:
@@ -1211,7 +1222,8 @@ def _execute_ingest_job(
 @app.post("/api/admin/documents/ingest/start")
 async def start_ingest_document_item(req: IngestItemRequest):
     """Start pending document ingestion in background and return a trackable job_id."""
-    job = _create_ingest_job(req.filename, req.symbol or "HAL", req.doc_type or "annual_report")
+    engine = req.ingest_engine or "auto"
+    job = _create_ingest_job(req.filename, req.symbol or "HAL", req.doc_type or "annual_report", engine)
     loop = asyncio.get_running_loop()
     loop.run_in_executor(
         None,
@@ -1222,6 +1234,7 @@ async def start_ingest_document_item(req: IngestItemRequest):
         req.doc_type or "annual_report",
         None,
         req.minio_key,
+        engine,
     )
     return job
 
@@ -1247,8 +1260,9 @@ async def list_ingest_jobs():
 @app.post("/api/admin/documents/ingest")
 @app.post("/api/ingest")
 async def ingest_document_item(req: IngestItemRequest):
-    """Ingest a pending document into OpenKB wiki and reindex live."""
-    job = _create_ingest_job(req.filename, req.symbol or "HAL", req.doc_type or "annual_report")
+    """Ingest a pending document via PageIndex and reindex live."""
+    engine = req.ingest_engine or "auto"
+    job = _create_ingest_job(req.filename, req.symbol or "HAL", req.doc_type or "annual_report", engine)
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(
         None,
@@ -1259,15 +1273,17 @@ async def ingest_document_item(req: IngestItemRequest):
         req.doc_type or "annual_report",
         None,
         req.minio_key,
+        engine,
     )
     if result["status"] == "failed":
         raise HTTPException(status_code=400, detail=result.get("error") or "Ingestion failed")
     return {
         "status": "success",
         "job_id": result["job_id"],
-        "message": f"Successfully ingested {req.filename} into OpenKB PageIndex",
+        "message": f"Successfully ingested {req.filename} via PageIndex",
         "file_name": result["file_name"],
         "symbol": result["symbol"],
+        "ingest_engine": result.get("ingest_engine", engine),
         "pages_processed": result["pages_processed"],
         "total_pages": result["total_pages"],
         "chars_indexed": result["chars_indexed"],
@@ -1762,7 +1778,8 @@ from fastapi import UploadFile, File, Form
 async def start_upload_document(
     file: UploadFile = File(...),
     symbol: str = Form(""),
-    doc_type: str = Form("annual_report")
+    doc_type: str = Form("annual_report"),
+    ingest_engine: str = Form("auto"),
 ):
     """Start uploaded document ingestion in background and return trackable job_id."""
     filename = file.filename or "uploaded_document.pdf"
@@ -1770,7 +1787,8 @@ async def start_upload_document(
     if not content_bytes:
         raise HTTPException(status_code=400, detail=f"Uploaded file '{filename}' is empty (0 bytes).")
 
-    job = _create_ingest_job(filename, symbol or "GENERAL", doc_type or "annual_report")
+    engine = ingest_engine or "auto"
+    job = _create_ingest_job(filename, symbol or "GENERAL", doc_type or "annual_report", engine)
     loop = asyncio.get_running_loop()
     loop.run_in_executor(
         None,
@@ -1780,6 +1798,8 @@ async def start_upload_document(
         symbol or "GENERAL",
         doc_type or "annual_report",
         content_bytes,
+        None,
+        engine,
     )
     return job
 
@@ -1788,10 +1808,11 @@ async def start_upload_document(
 async def upload_document(
     file: UploadFile = File(...),
     symbol: str = Form(""),
-    doc_type: str = Form("annual_report")
+    doc_type: str = Form("annual_report"),
+    ingest_engine: str = Form("auto"),
 ):
     """
-    Ingest a new document (PDF or Markdown) into OpenKB wiki,
+    Ingest a new document (PDF or Markdown) via PageIndex,
     parse pages, and automatically reindex.
     """
     filename = file.filename or "uploaded_document.pdf"
@@ -1799,7 +1820,8 @@ async def upload_document(
     if not content_bytes:
         raise HTTPException(status_code=400, detail=f"Uploaded file '{filename}' is empty (0 bytes).")
 
-    job = _create_ingest_job(filename, symbol or "GENERAL", doc_type or "annual_report")
+    engine = ingest_engine or "auto"
+    job = _create_ingest_job(filename, symbol or "GENERAL", doc_type or "annual_report", engine)
     loop = asyncio.get_running_loop()
     result = await loop.run_in_executor(
         None,
@@ -1809,6 +1831,8 @@ async def upload_document(
         symbol or "GENERAL",
         doc_type or "annual_report",
         content_bytes,
+        None,
+        engine,
     )
     if result["status"] == "failed":
         raise HTTPException(status_code=400, detail=result.get("error") or "Upload ingestion failed")
@@ -1818,6 +1842,7 @@ async def upload_document(
         "job_id": result["job_id"],
         "file_name": result["file_name"],
         "message": f"Successfully ingested and indexed {filename} for {symbol or 'General'}",
+        "ingest_engine": result.get("ingest_engine", engine),
         "pages_processed": result["pages_processed"],
         "total_pages": result["total_pages"],
         "chars_indexed": result["chars_indexed"],
@@ -1871,12 +1896,19 @@ async def admin_stats():
     wa_users = cm.list_users()
     total_tokens_today = sum(u.get("tokens_used_today", 0) for u in wa_users)
     
+    from pathlib import Path
+    from rag.openkb_pipeline import _build_subprocess_env
+    wiki_root_path = Path(os.path.join(os.path.dirname(__file__), "data", "openkb_wiki"))
+    ingest_env = _build_subprocess_env(wiki_root_path, "deepseek/deepseek-flash")
+
     return {
         "documents_indexed": doc_count,
         "whatsapp_users": len(wa_users),
         "whatsapp_tokens_used_today": total_tokens_today,
         "healthy_providers": len(HEALTHY_PROVIDERS),
         "providers_list": [p.get("id") for p in HEALTHY_PROVIDERS],
+        "pageindex_api_configured": bool(ingest_env.get("PAGEINDEX_API_KEY", "").strip()),
+        "deepseek_api_configured": bool(ingest_env.get("DEEPSEEK_API_KEY", "").strip()),
         "server_uptime": "online",
         "system_mode": "React + Vite RBAC Enabled"
     }

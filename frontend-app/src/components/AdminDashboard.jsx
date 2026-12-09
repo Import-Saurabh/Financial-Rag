@@ -55,10 +55,12 @@ export default function AdminDashboard({ currentUser }) {
   const [broadcasting, setBroadcasting] = useState(false);
   const [broadcastMsg, setBroadcastMsg] = useState(null);
 
-  // Upload Form state
+  // Upload Form & Engine state
   const [selectedFile, setSelectedFile] = useState(null);
   const [symbol, setSymbol] = useState('HAL');
   const [docType, setDocType] = useState('annual_report');
+  const [ingestEngine, setIngestEngine] = useState('pageindex_api'); // 'pageindex_api' | 'deepseek_api'
+  const engineInitializedRef = useRef(false);
 
   // WhatsApp limit edit state
   const [editingPhone, setEditingPhone] = useState(null);
@@ -101,6 +103,12 @@ export default function AdminDashboard({ currentUser }) {
       if (sRes.ok) {
         const sData = await sRes.json();
         setStats(sData);
+        if (!engineInitializedRef.current) {
+          engineInitializedRef.current = true;
+          if (!sData.pageindex_api_configured && sData.deepseek_api_configured) {
+            setIngestEngine('deepseek_api');
+          }
+        }
       }
 
       // 4. Fetch watchlists & calendar
@@ -152,7 +160,7 @@ export default function AdminDashboard({ currentUser }) {
             setIngestingPending(false);
             setPendingIngestMsg({
               type: 'success',
-              text: `Ingested ${job.filename} (${job.pages_processed}/${job.total_pages || job.pages_processed} pages, ${job.chars_indexed} chars) into OpenKB PageIndex.`,
+              text: `Ingested ${job.filename} (${job.pages_processed}/${job.total_pages || job.pages_processed} pages, ${job.chars_indexed} chars) via ${job.ingest_engine || ingestEngine}.`,
             });
             setSelectedPendingDoc(null);
             setDocFilterTab('ingested');
@@ -160,7 +168,7 @@ export default function AdminDashboard({ currentUser }) {
             setUploading(false);
             setUploadMsg({
               type: 'success',
-              text: `Ingested ${job.filename} for ${job.symbol} (${job.pages_processed}/${job.total_pages || job.pages_processed} pages). Index updated!`,
+              text: `Ingested ${job.filename} for ${job.symbol} (${job.pages_processed}/${job.total_pages || job.pages_processed} pages) via ${job.ingest_engine || ingestEngine}. Index updated!`,
             });
             setSelectedFile(null);
             const fileInput = document.getElementById('file-upload-input');
@@ -198,6 +206,7 @@ export default function AdminDashboard({ currentUser }) {
           symbol: selectedPendingDoc.symbol || 'HAL',
           doc_type: selectedPendingDoc.doc_type === 'Concall Transcript' ? 'concall' : 'annual_report',
           minio_key: selectedPendingDoc.minio_key || null,
+          ingest_engine: ingestEngine,
         }),
       });
 
@@ -225,6 +234,7 @@ export default function AdminDashboard({ currentUser }) {
     formData.append('file', selectedFile);
     formData.append('symbol', symbol);
     formData.append('doc_type', docType);
+    formData.append('ingest_engine', ingestEngine);
 
     try {
       const res = await fetch('/api/admin/upload/start', {
@@ -567,11 +577,11 @@ export default function AdminDashboard({ currentUser }) {
         <div className="space-y-6">
           
           {/* Ingestion Status Action Banner */}
-          <div className="p-5 rounded-2xl bg-gradient-to-r from-[#0c0d14] to-[#151722] border border-orange-500/30 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="p-5 rounded-2xl bg-gradient-to-r from-[#0c0d14] to-[#151722] border border-orange-500/30 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-mono font-bold text-[#ff6600] uppercase tracking-wider">
-                  Knowledge Ingestion Engine
+                  PageIndex Ingestion Engine
                 </span>
                 <span className="text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
                   System OK
@@ -580,18 +590,51 @@ export default function AdminDashboard({ currentUser }) {
               <h2 className="text-lg font-bold text-white tracking-tight">
                 {selectedPendingDoc 
                   ? `Selected for Ingestion: ${selectedPendingDoc.name}`
-                  : 'Select an available document to ingest into OpenKB PageIndex'}
+                  : 'Select an available document to ingest via PageIndex'}
               </h2>
               <p className="text-xs text-gray-400">
-                Extract page text, generate semantic vectors, and immediately enable sub-3s RAG answering.
+                Choose PageIndex Cloud API (~$0.001/page, fastest) or DeepSeek Flash API (local tree build) to index into PageIndex.
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <div
+                className="inline-flex rounded-xl bg-[#050508] border border-white/10 p-1"
+                role="group"
+                aria-label="Ingestion API Engine"
+              >
+                <button
+                  type="button"
+                  onClick={() => setIngestEngine('pageindex_api')}
+                  disabled={ingestingPending || uploading}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
+                    ingestEngine === 'pageindex_api'
+                      ? 'bg-[#ff6600] text-white shadow-sm'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                  title={stats?.pageindex_api_configured === false ? 'PAGEINDEX_API_KEY not found in .env' : 'Use PageIndex Cloud API (fastest)'}
+                >
+                  PageIndex API
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIngestEngine('deepseek_api')}
+                  disabled={ingestingPending || uploading}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
+                    ingestEngine === 'deepseek_api'
+                      ? 'bg-[#ff6600] text-white shadow-sm'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                  title={stats?.deepseek_api_configured === false ? 'DEEPSEEK_API_KEY not found in .env' : 'Use DeepSeek Flash API locally'}
+                >
+                  DeepSeek API
+                </button>
+              </div>
+
               <button
                 onClick={handleIngestPending}
                 disabled={!selectedPendingDoc || ingestingPending || uploading}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#ff6600] hover:bg-[#e65c00] text-white font-semibold text-xs transition-all shadow-lg glow-orange-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#ff6600] hover:bg-[#e65c00] text-white font-semibold text-xs transition-all shadow-lg glow-orange-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 {ingestingPending ? (
                   <>
@@ -627,6 +670,15 @@ export default function AdminDashboard({ currentUser }) {
                   <span className="text-[11px] font-mono text-gray-400">
                     [{ingestJob.symbol}]
                   </span>
+                  {ingestJob.ingest_engine && (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-gray-300 border border-white/10">
+                      {ingestJob.ingest_engine === 'pageindex_api' || ingestJob.ingest_engine === 'pageindex_cloud'
+                        ? 'PageIndex API'
+                        : ingestJob.ingest_engine === 'deepseek_api' || ingestJob.ingest_engine === 'pageindex_local'
+                          ? 'DeepSeek API'
+                          : ingestJob.ingest_engine}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-4 text-xs font-mono">
@@ -1050,7 +1102,7 @@ export default function AdminDashboard({ currentUser }) {
               </div>
             )}
 
-            <form onSubmit={handleUpload} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+            <form onSubmit={handleUpload} className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
               <div>
                 <label className="block text-xs font-medium text-gray-300 mb-1">Company Symbol</label>
                 <select
@@ -1077,6 +1129,18 @@ export default function AdminDashboard({ currentUser }) {
                   <option value="annual_report">Annual Report</option>
                   <option value="concall">Concall Transcript</option>
                   <option value="investor_presentation">Investor Presentation</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-gray-300 mb-1">Ingestion API</label>
+                <select
+                  value={ingestEngine}
+                  onChange={(e) => setIngestEngine(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#050508] border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-[#ff6600]"
+                >
+                  <option value="pageindex_api">PageIndex API (Cloud)</option>
+                  <option value="deepseek_api">DeepSeek API (Local)</option>
                 </select>
               </div>
 
