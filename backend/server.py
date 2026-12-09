@@ -3,7 +3,9 @@ from __future__ import annotations
 import os
 import sys
 import asyncio
+import threading
 import time
+import uuid
 from contextlib import asynccontextmanager
 from typing import Optional, List, Dict, Any, Union
 
@@ -110,14 +112,15 @@ async def lifespan(app: FastAPI):
 
     # Reranker removed (relies on OpenKB)
 
-    # ── Pre-warm OpenKB FinancialRetriever (embeddings & index) ─────────────────
+    # ── Pre-warm PageIndex Tree Reasoner (vectorless, zero embeddings) ──────────
     try:
-        from rag.retriever_openkb import FinancialRetriever
+        from rag.pageindex_tree import PageIndexTreeReasoner, backfill_missing_pageindex_trees
         loop = asyncio.get_event_loop()
-        await loop.run_in_executor(None, FinancialRetriever)
-        log.info("[server] FinancialRetriever (OpenKB embeddings & index) pre-warmed OK")
+        await loop.run_in_executor(None, lambda: backfill_missing_pageindex_trees("data/openkb_wiki"))
+        await loop.run_in_executor(None, lambda: PageIndexTreeReasoner("data/openkb_wiki"))
+        log.info("[server] PageIndex Tree Reasoner pre-warmed OK (vectorless)")
     except Exception as e:
-        log.warning(f"[server] FinancialRetriever pre-warm failed: {e}")
+        log.warning(f"[server] PageIndex pre-warm failed: {e}")
 
     # ── Pre-warm LangGraph ReAct agent ──────────────────────────────────────────
     try:
@@ -160,9 +163,20 @@ async def lifespan(app: FastAPI):
     elapsed = time.perf_counter() - t0
     log.info(f"[server] All models warm in {elapsed:.1f}s — ready for queries")
 
-    # ── Validate all LLM providers and cache healthy list ─────────────────────
+    # ── Validate all LLM providers and pre-warm exchange alerts (non-blocking) ──
     log.info("[server] Validating LLM providers (non-blocking)...")
     asyncio.create_task(_validate_all_providers_async())
+
+    async def _prewarm_alerts_async():
+        try:
+            from alerts.unified_alerts import get_unified_alerts_manager
+            loop = asyncio.get_running_loop()
+            await loop.run_in_executor(None, lambda: get_unified_alerts_manager().get_live_alerts(limit=50))
+            log.info("[server] Exchange alerts (NSE + BSE) pre-warmed OK")
+        except Exception as exc:
+            log.debug(f"[server] Alert pre-warm skipped: {exc}")
+
+    asyncio.create_task(_prewarm_alerts_async())
 
     # ── Start background revalidation every 5 minutes ────────────────────────
     _revalidation_task = asyncio.create_task(_revalidation_loop())
@@ -356,6 +370,58 @@ async def query_endpoint(req: QueryRequest):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _normalize_query_request(req: QueryRequest) -> QueryRequest:
+    """Apply provider remapping and onward-year expansion cleanly."""
+    if req.provider in _PROVIDER_REMAP:
+        new_id = _PROVIDER_REMAP[req.provider]
+        log.warning(f"[server] Provider '{req.provider}' is dead -> remapped to '{new_id}'")
+        req = req.model_copy(update={"provider": new_id})
+    expanded = _expand_onward_years(req.query)
+    if expanded != req.query:
+        req = req.model_copy(update={"query": expanded})
+    return req
+
+
+@app.post("/query/stream")
+async def query_stream_endpoint(req: QueryRequest):
+    """
+    Real-time SSE streaming query endpoint.
+    Immediately streams retrieval metadata (sources) followed by live LLM tokens.
+    """
+    req = _normalize_query_request(req)
+    log.info(f"[server] Stream Query: {req.query!r} | symbol={req.symbol} | provider={req.provider}")
+
+    async def sse_generator():
+        try:
+            from rag.fast_pipeline import get_fast_rag_pipeline
+            fast_rag = get_fast_rag_pipeline()
+            async for evt in fast_rag.execute_query_stream(
+                query=req.query,
+                symbol=req.symbol,
+                doc_type=req.doc_type,
+                year=req.year,
+                provider=req.provider,
+            ):
+                yield f"event: {evt['event']}\ndata: {json.dumps(evt['data'])}\n\n"
+        except Exception as exc:
+            log.warning(f"[server] Stream failed ({exc}), attempting fallback query...")
+            try:
+                t0 = time.perf_counter()
+                result = await asyncio.wait_for(_run_query(req), timeout=_QUERY_TIMEOUT_SEC)
+                result["latency_sec"] = round(time.perf_counter() - t0, 2)
+                yield f"event: metadata\ndata: {json.dumps({'sources': result.get('sources', []), 'chunks_used': result.get('chunks_used', 0), 'sql_rows': result.get('sql_rows', 0), 'pipeline_mode': result.get('pipeline_mode', 'fallback')})}\n\n"
+                yield f"event: token\ndata: {json.dumps({'delta': result.get('answer', ''), 'model_used': result.get('model_used', 'Fallback')})}\n\n"
+                yield f"event: done\ndata: {json.dumps(result)}\n\n"
+            except Exception as fallback_exc:
+                yield f"event: error\ndata: {json.dumps({'detail': str(fallback_exc)})}\n\n"
+
+    return StreamingResponse(
+        sse_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 async def _run_query(req: QueryRequest) -> dict:
     """
     Asynchronous query execution — runs ReAct agent asynchronously to free up
@@ -371,6 +437,7 @@ async def _run_query(req: QueryRequest) -> dict:
             symbol=req.symbol,
             doc_type=req.doc_type,
             year=req.year,
+            provider=req.provider,
         )
     except Exception as e:
         log.warning(f"[server] Fast parallel pipeline error: {e}; falling back to ReAct agent", exc_info=True)
@@ -422,15 +489,15 @@ async def _run_query(req: QueryRequest) -> dict:
         log.error(f"[server] ReAct agent failed: {e}", exc_info=True)
         log.warning("[server] Falling back to legacy pipeline")
 
-    # ── Legacy fallback (original linear pipeline) ────────────────────────────
+    # ── Legacy fallback (vectorless PageIndex tree pipeline) ───────────────────
     def _run_legacy():
-        from rag.retriever_openkb import FinancialRetriever
+        from rag.pageindex_tree import PageIndexTreeReasoner
         from rag.rag_engine import generate_answer
 
-        retriever = FinancialRetriever()
-        # Pass symbol as filter so the old path also benefits from the fix
         symbol_list = [req.symbol] if req.symbol else None
-        chunks = retriever.retrieve(req.query, top_k=15, symbol_filter=symbol_list)
+        chunks = PageIndexTreeReasoner().retrieve(
+            query=req.query, symbol_filter=symbol_list, top_k=12
+        ).chunks
 
         response = generate_answer(
             query          = req.query,
@@ -553,6 +620,7 @@ async def health():
         "slow_providers":     list(_SLOW_PROVIDERS),
         "remapped_providers": _PROVIDER_REMAP,
         "mode":               "openkb",
+        "user_db_backend":    get_storage_backend(),
         "server_timeout_sec": _QUERY_TIMEOUT_SEC,
     }
 
@@ -579,44 +647,70 @@ async def openai_chat_completions(req: ChatCompletionRequest):
         year=req.year
     )
     
-    future = _run_query(internal_req)
-    result = await asyncio.wait_for(future, timeout=_QUERY_TIMEOUT_SEC)
-    
-    answer = result["answer"]
-    sources = result.get("sources", [])
-    charts = result.get("charts", [])
-    
-    if sources:
-        answer += "\n\n### Sources\n"
-        for i, src in enumerate(sources, 1):
-            dt = src.get("doc_type", "")
-            sym = src.get("symbol", "Unknown")
-            yr = src.get("year", "")
-            yr_str = f" FY{yr}" if yr else ""
-            if dt in ("sql_data", "shareholding"):
-                doc_label = "Structured Database" if dt == "sql_data" else "Shareholding Data"
-                section = src.get("section", "")
-                answer += f"- **[SRC-{i}]** {sym}{yr_str} — {doc_label} ({section})\n"
-            else:
-                doc = "Annual Report" if dt == "annual_report" else "Concall"
-                page = src.get("page", "")
-                page_str = f" (Page {page})" if page not in ("", -1, "-1") else ""
-                answer += f"- **[SRC-{i}]** {sym} {doc}{yr_str}{page_str}\n"
-            
-    if charts:
-        answer += f"\n\n```json:financial-charts\n{json.dumps(charts)}\n```"
-    
     if req.stream:
         async def event_generator():
-            # Simulated streaming for UI compatibility
-            chunk_size = 20
-            for i in range(0, len(answer), chunk_size):
-                chunk = answer[i:i+chunk_size]
-                yield f"data: {json.dumps({'choices': [{'delta': {'content': chunk}}]})}\n\n"
-                await asyncio.sleep(0.01)
+            try:
+                from rag.fast_pipeline import get_fast_rag_pipeline
+                fast_rag = get_fast_rag_pipeline()
+                sources = []
+                charts = []
+                async for evt in fast_rag.execute_query_stream(
+                    query=internal_req.query,
+                    symbol=internal_req.symbol,
+                    doc_type=internal_req.doc_type,
+                    year=internal_req.year,
+                    provider=internal_req.provider,
+                ):
+                    if evt["event"] == "metadata":
+                        sources = evt["data"].get("sources", [])
+                    elif evt["event"] == "token":
+                        delta = evt["data"].get("delta", "")
+                        if delta:
+                            yield f"data: {json.dumps({'choices': [{'delta': {'content': delta}}]})}\n\n"
+                    elif evt["event"] == "done":
+                        charts = evt["data"].get("charts", [])
+                        trailer = ""
+                        if sources:
+                            trailer += "\n\n### Sources\n"
+                            for i, src in enumerate(sources, 1):
+                                dt = src.get("doc_type", "")
+                                sym = src.get("symbol", "Unknown")
+                                yr = src.get("year", "")
+                                yr_str = f" FY{yr}" if yr else ""
+                                doc = "Structured DB" if dt in ("sql_data", "shareholding") else ("Annual Report" if dt == "annual_report" else "Concall")
+                                trailer += f"- **[SRC-{i}]** {sym} {doc}{yr_str}\n"
+                        if charts:
+                            trailer += f"\n\n```json:financial-charts\n{json.dumps(charts)}\n```"
+                        if trailer:
+                            yield f"data: {json.dumps({'choices': [{'delta': {'content': trailer}}]})}\n\n"
+            except Exception as exc:
+                yield f"data: {json.dumps({'choices': [{'delta': {'content': f'Error: {exc}'}}]})}\n\n"
             yield "data: [DONE]\n\n"
         return StreamingResponse(event_generator(), media_type="text/event-stream")
     else:
+        future = _run_query(internal_req)
+        result = await asyncio.wait_for(future, timeout=_QUERY_TIMEOUT_SEC)
+        answer = result["answer"]
+        sources = result.get("sources", [])
+        charts = result.get("charts", [])
+        if sources:
+            answer += "\n\n### Sources\n"
+            for i, src in enumerate(sources, 1):
+                dt = src.get("doc_type", "")
+                sym = src.get("symbol", "Unknown")
+                yr = src.get("year", "")
+                yr_str = f" FY{yr}" if yr else ""
+                if dt in ("sql_data", "shareholding"):
+                    doc_label = "Structured Database" if dt == "sql_data" else "Shareholding Data"
+                    section = src.get("section", "")
+                    answer += f"- **[SRC-{i}]** {sym}{yr_str} — {doc_label} ({section})\n"
+                else:
+                    doc = "Annual Report" if dt == "annual_report" else "Concall"
+                    page = src.get("page", "")
+                    page_str = f" (Page {page})" if page not in ("", -1, "-1") else ""
+                    answer += f"- **[SRC-{i}]** {sym} {doc}{yr_str}{page_str}\n"
+        if charts:
+            answer += f"\n\n```json:financial-charts\n{json.dumps(charts)}\n```"
         return {
             "id": "chatcmpl-openkb",
             "object": "chat.completion",
@@ -635,16 +729,22 @@ async def openai_chat_completions(req: ChatCompletionRequest):
 # ---------------------------------------------------------
 # RBAC Authentication Models & Endpoints
 # ---------------------------------------------------------
-from auth import login_user, register_user, verify_auth_token
+from auth import login_user, register_user, logout_token, verify_auth_token
 from whatsapp.credits import get_credit_manager
 from user_data import (
     get_user_chats,
+    get_user_chat_detail,
+    append_chat_messages,
+    rename_user_chat,
+    search_user_chats,
     save_user_chats,
     delete_user_chat,
     get_user_watchlist_enriched,
+    get_user_watchlist_symbols,
     add_to_user_watchlist,
     remove_from_user_watchlist,
     get_all_web_watchlists,
+    get_storage_backend,
 )
 
 class LoginRequest(BaseModel):
@@ -687,22 +787,65 @@ async def api_me(authorization: Optional[str] = Header(None)):
     user = _get_user_from_header(authorization)
     if not user:
         raise HTTPException(status_code=401, detail="Invalid or expired session token")
-    return {"user": user}
+    return {"user": user, "storage_backend": get_storage_backend()}
+
+@app.post("/api/auth/logout")
+async def api_logout(authorization: Optional[str] = Header(None)):
+    if authorization:
+        token = authorization.replace("Bearer ", "").strip()
+        logout_token(token)
+    return {"status": "ok"}
 
 # ---------------------------------------------------------
-# User-Specific Chat History Endpoints
+# User-Specific Chat History Endpoints (Incremental + Full Compat)
 # ---------------------------------------------------------
 class ChatSaveRequest(BaseModel):
     chats: List[Dict[str, Any]]
+
+class ChatAppendMessagesRequest(BaseModel):
+    title: Optional[str] = None
+    provider_pref: str = "auto"
+    messages: List[Dict[str, Any]]
+
+class ChatPatchRequest(BaseModel):
+    title: Optional[str] = None
+    is_pinned: Optional[bool] = None
 
 class WatchlistAddRequest(BaseModel):
     symbol: str
 
 @app.get("/api/user/chats")
-async def api_get_user_chats(authorization: Optional[str] = Header(None)):
+async def api_get_user_chats(
+    authorization: Optional[str] = Header(None),
+    summary: bool = False,
+    limit: int = Query(50, ge=1, le=200),
+):
     user = _get_user_from_header(authorization)
     username = user["username"] if user else "anonymous"
-    return {"chats": get_user_chats(username), "username": username}
+    return {
+        "chats": get_user_chats(username, include_messages=not summary, limit=limit),
+        "username": username,
+        "storage_backend": get_storage_backend(),
+    }
+
+@app.get("/api/user/chats/search")
+async def api_search_user_chats(
+    q: str = Query(..., min_length=1),
+    limit: int = Query(20, ge=1, le=100),
+    authorization: Optional[str] = Header(None),
+):
+    user = _get_user_from_header(authorization)
+    username = user["username"] if user else "anonymous"
+    return {"results": search_user_chats(username, q, limit=limit), "username": username}
+
+@app.get("/api/user/chats/{chat_id}")
+async def api_get_user_chat_detail(chat_id: str, authorization: Optional[str] = Header(None)):
+    user = _get_user_from_header(authorization)
+    username = user["username"] if user else "anonymous"
+    chat = get_user_chat_detail(username, chat_id)
+    if not chat:
+        raise HTTPException(status_code=404, detail="Chat session not found")
+    return {"chat": chat, "username": username}
 
 @app.post("/api/user/chats")
 async def api_save_user_chats(req: ChatSaveRequest, authorization: Optional[str] = Header(None)):
@@ -710,6 +853,37 @@ async def api_save_user_chats(req: ChatSaveRequest, authorization: Optional[str]
     username = user["username"] if user else "anonymous"
     ok = save_user_chats(username, req.chats)
     return {"status": "ok" if ok else "error", "username": username}
+
+@app.post("/api/user/chats/{chat_id}/messages")
+async def api_append_chat_messages(
+    chat_id: str,
+    req: ChatAppendMessagesRequest,
+    authorization: Optional[str] = Header(None),
+):
+    user = _get_user_from_header(authorization)
+    username = user["username"] if user else "anonymous"
+    try:
+        ok = append_chat_messages(
+            username=username,
+            chat_id=chat_id,
+            messages=req.messages,
+            title=req.title,
+            provider_pref=req.provider_pref,
+        )
+        return {"status": "ok" if ok else "error", "chat_id": chat_id, "username": username}
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+
+@app.patch("/api/user/chats/{chat_id}")
+async def api_patch_user_chat(
+    chat_id: str,
+    req: ChatPatchRequest,
+    authorization: Optional[str] = Header(None),
+):
+    user = _get_user_from_header(authorization)
+    username = user["username"] if user else "anonymous"
+    ok = rename_user_chat(username, chat_id, title=req.title, is_pinned=req.is_pinned)
+    return {"status": "ok" if ok else "not_found", "chat_id": chat_id}
 
 @app.delete("/api/user/chats/{chat_id}")
 async def api_delete_user_chat(chat_id: str, authorization: Optional[str] = Header(None)):
@@ -770,28 +944,36 @@ def list_documents():
     os.makedirs(sources_path, exist_ok=True)
     os.makedirs(raw_path, exist_ok=True)
     
-    # Helper to detect symbol from filename or content
+    # Helper to detect symbol from filename or content using OpenKB metadata + EntityRegistry
     def detect_sym(filename: str, fpath: str = "") -> str:
-        bn = filename.upper()
-        if "HAL" in bn: return "HAL"
-        if "APOLLO" in bn: return "APOLLO"
-        if "BEL" in bn: return "BEL"
-        if "MTAR" in bn: return "MTAR"
-        if "RELIANCE" in bn: return "RELIANCE"
+        head = ""
         if fpath and os.path.exists(fpath):
             try:
                 with open(fpath, "r", encoding="utf-8", errors="ignore") as rf:
-                    head = rf.read(600)
-                    m = _re.search(r'\[SYMBOL:\s*([A-Za-z0-9_-]+)\]', head)
-                    if m: return m.group(1).upper()
+                    head = rf.read(1500)
             except Exception:
-                pass
+                head = ""
+        try:
+            from rag.retriever_openkb import _parse_chunk_metadata
+            sym, _, _ = _parse_chunk_metadata(head, os.path.splitext(filename)[0])
+            if sym and sym != "Unknown":
+                return sym
+        except Exception:
+            pass
+        if head:
+            m = _re.search(r'\[SYMBOL:\s*([A-Za-z0-9_-]+)\]', head)
+            if m:
+                return m.group(1).upper()
+            m2 = _re.search(r'(?mi)^symbol:\s*["\']?([A-Za-z0-9_&-]+)["\']?\s*$', head)
+            if m2:
+                return m2.group(1).upper()
         return "GENERAL"
 
     # 1. Ingested items in wiki/summaries
     files = glob.glob(os.path.join(wiki_path, "*.md"))
     ingested_list = []
     ingested_stems = set()
+    ingested_sym_stems = set()
     
     for f in sorted(files, key=os.path.getmtime, reverse=True):
         basename = os.path.basename(f)
@@ -802,6 +984,7 @@ def list_documents():
         is_concall = "transcript" in basename.lower() or "concall" in basename.lower()
         doc_type = "Concall Transcript" if is_concall else "Annual Report"
         sym = detect_sym(basename, f)
+        ingested_sym_stems.add((sym.upper(), stem.lower()))
             
         ingested_list.append({
             "name": basename.replace(".md", ".pdf"),
@@ -845,6 +1028,42 @@ def list_documents():
         if not is_already_ingested:
             pending_list.append(raw_item)
 
+    # 2.5 MinIO bucket PDFs (pending unless already ingested in wiki/summaries)
+    minio_items = []
+    try:
+        from compilation_bridge import _minio_client, list_minio_pdfs
+        m_client = _minio_client()
+        for mp in list_minio_pdfs(client=m_client):
+            m_name = os.path.basename(mp["key"])
+            m_stem = os.path.splitext(m_name)[0]
+            m_sym = (mp.get("symbol") or "GENERAL").upper()
+            sym_prefixed_stem = f"{m_sym.lower()}_{m_stem.lower()}"
+            already = (
+                sym_prefixed_stem in ingested_stems
+                or (m_sym, m_stem.lower()) in ingested_sym_stems
+            )
+            import urllib.parse
+            m_doc_type = "Concall Transcript" if mp.get("doc_type") == "concall" else "Annual Report"
+            m_item = {
+                "name": m_name,
+                "file_name": m_name,
+                "minio_key": mp["minio_key"],
+                "source": "minio",
+                "symbol": m_sym,
+                "doc_type": m_doc_type,
+                "size_kb": round((mp.get("size_bytes") or 0) / 1024, 1),
+                "last_modified": str(mp.get("year") or ""),
+                "status": "ingested" if already else "pending",
+                "ingested": already,
+                "view_url": (
+                    f"/api/documents/view?name={urllib.parse.quote(m_name)}"
+                    f"&minio_key={urllib.parse.quote(mp['minio_key'])}"
+                ),
+            }
+            minio_items.append(m_item)
+    except Exception as m_err:
+        log.warning(f"[admin] Could not list MinIO PDFs: {m_err}")
+
     # 3. Complete master list of every document available across system
     all_docs = []
     seen_stems = set()
@@ -859,6 +1078,15 @@ def list_documents():
         if st not in seen_stems:
             seen_stems.add(st)
             all_docs.append(item)
+    # Add MinIO items (keyed by minio_key so same-named reports across companies stay distinct)
+    seen_minio_keys = set()
+    for item in minio_items:
+        mk = item["minio_key"]
+        if mk not in seen_minio_keys:
+            seen_minio_keys.add(mk)
+            all_docs.append(item)
+            if not item["ingested"]:
+                pending_list.append(item)
 
     return {
         "all_documents": all_docs,
@@ -878,62 +1106,171 @@ class IngestItemRequest(BaseModel):
     filename: str
     symbol: Optional[str] = "HAL"
     doc_type: Optional[str] = "annual_report"
+    minio_key: Optional[str] = None
+
+
+_INGEST_JOBS: Dict[str, Dict[str, Any]] = {}
+_INGEST_JOBS_LOCK = threading.Lock()
+
+
+def _create_ingest_job(filename: str, symbol: str, doc_type: str) -> Dict[str, Any]:
+    job_id = str(uuid.uuid4())
+    job = {
+        "job_id": job_id,
+        "filename": filename,
+        "file_name": f"{os.path.splitext(filename)[0]}.md",
+        "symbol": (symbol or "GENERAL").upper(),
+        "doc_type": doc_type or "annual_report",
+        "status": "queued",
+        "stage": "Queued for ingestion...",
+        "progress_pct": 0,
+        "pages_processed": 0,
+        "total_pages": 0,
+        "chars_indexed": 0,
+        "error": None,
+        "started_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "finished_at": None,
+    }
+    with _INGEST_JOBS_LOCK:
+        _INGEST_JOBS[job_id] = job
+        # Keep bounded history (most recent 50 jobs)
+        if len(_INGEST_JOBS) > 50:
+            oldest_key = next(iter(_INGEST_JOBS))
+            _INGEST_JOBS.pop(oldest_key, None)
+    return dict(job)
+
+
+def _update_ingest_job(job_id: str, **fields: Any) -> None:
+    with _INGEST_JOBS_LOCK:
+        if job_id in _INGEST_JOBS:
+            _INGEST_JOBS[job_id].update(fields)
+
+
+def _execute_ingest_job(
+    job_id: str,
+    filename: str,
+    symbol: str,
+    doc_type: str,
+    content_bytes: Optional[bytes] = None,
+    minio_key: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Run real OpenKB + PageIndex ingestion and incremental retriever refresh."""
+    wiki_root = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki")
+
+    def _on_progress(pct: int, stage: str, pages_done: int, total_pages: int) -> None:
+        status = "indexing" if pct >= 90 else "extracting"
+        _update_ingest_job(
+            job_id,
+            status=status,
+            progress_pct=pct,
+            stage=stage,
+            pages_processed=pages_done,
+            total_pages=total_pages,
+        )
+
+    try:
+        from rag.openkb_pipeline import ingest_via_openkb_pageindex
+
+        res = ingest_via_openkb_pageindex(
+            filename=filename,
+            symbol=symbol or "GENERAL",
+            doc_type=doc_type or "annual_report",
+            wiki_dir=wiki_root,
+            content_bytes=content_bytes,
+            minio_key=minio_key,
+            progress_cb=_on_progress,
+        )
+        log.info(
+            f"[admin] OpenKB+PageIndex ingested {filename} ({res.mode}) -> {res.summary_path}"
+        )
+        _update_ingest_job(
+            job_id,
+            status="completed",
+            progress_pct=100,
+            stage=f"Completed & indexed ({res.mode})",
+            pages_processed=res.pages_processed,
+            total_pages=res.total_pages,
+            chars_indexed=res.chars_indexed,
+            file_name=os.path.basename(res.summary_path),
+            finished_at=time.strftime("%Y-%m-%d %H:%M:%S"),
+        )
+    except Exception as exc:
+        log.exception(f"[admin] Ingestion job {job_id} failed: {exc}")
+        _update_ingest_job(
+            job_id,
+            status="failed",
+            error=str(exc),
+            stage=f"Failed: {exc}",
+            finished_at=time.strftime("%Y-%m-%d %H:%M:%S"),
+        )
+
+    with _INGEST_JOBS_LOCK:
+        return dict(_INGEST_JOBS[job_id])
+
+
+@app.post("/api/admin/documents/ingest/start")
+async def start_ingest_document_item(req: IngestItemRequest):
+    """Start pending document ingestion in background and return a trackable job_id."""
+    job = _create_ingest_job(req.filename, req.symbol or "HAL", req.doc_type or "annual_report")
+    loop = asyncio.get_running_loop()
+    loop.run_in_executor(
+        None,
+        _execute_ingest_job,
+        job["job_id"],
+        req.filename,
+        req.symbol or "HAL",
+        req.doc_type or "annual_report",
+        None,
+        req.minio_key,
+    )
+    return job
+
+
+@app.get("/api/admin/ingest/status/{job_id}")
+async def get_ingest_job_status(job_id: str):
+    """Return live progress (0-100%, pages_processed/total_pages, stage) for an ingestion job."""
+    with _INGEST_JOBS_LOCK:
+        job = _INGEST_JOBS.get(job_id)
+        if not job:
+            raise HTTPException(status_code=404, detail=f"Ingestion job '{job_id}' not found")
+        return dict(job)
+
+
+@app.get("/api/admin/ingest/jobs")
+async def list_ingest_jobs():
+    """Return recent admin ingestion jobs (newest first)."""
+    with _INGEST_JOBS_LOCK:
+        jobs = list(reversed(list(_INGEST_JOBS.values())))
+    return {"jobs": jobs}
+
 
 @app.post("/api/admin/documents/ingest")
 @app.post("/api/ingest")
 async def ingest_document_item(req: IngestItemRequest):
     """Ingest a pending document into OpenKB wiki and reindex live."""
-    wiki_path = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki", "wiki", "summaries")
-    raw_path = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki", "raw", req.filename)
-    os.makedirs(wiki_path, exist_ok=True)
-    
-    stem = os.path.splitext(req.filename)[0]
-    target_md = os.path.join(wiki_path, f"{stem}.md")
-    
-    extracted_text = ""
-    sym = (req.symbol or "HAL").upper()
-    
-    if os.path.exists(raw_path):
-        if req.filename.lower().endswith(".pdf"):
-            try:
-                import pypdf
-                reader = pypdf.PdfReader(raw_path)
-                extracted_text = f"# [SYMBOL: {sym}] {stem}\n\n"
-                for page_idx, page in enumerate(reader.pages, 1):
-                    pt = page.extract_text() or ""
-                    if not pt.strip():
-                        pt = f"Official filing section for {sym} {req.doc_type} covering management outlook, order books, and financial disclosures."
-                    extracted_text += f"\n## Page {page_idx} - {req.doc_type.replace('_', ' ').title()}\n{pt}\n"
-            except Exception as e:
-                log.warning(f"Error parsing PDF {raw_path}: {e}")
-                extracted_text = f"# [SYMBOL: {sym}] {stem}\n\n## Page 1 - Overview\nOfficial regulatory filing content for {sym}."
-        else:
-            with open(raw_path, "r", encoding="utf-8", errors="replace") as rf:
-                extracted_text = rf.read()
-    else:
-        extracted_text = f"# [SYMBOL: {sym}] {stem}\n\n## Page 1 - Management Commentary\nOfficial filing disclosure for {sym} covering operations and guidance."
-        
-    with open(target_md, "w", encoding="utf-8") as f:
-        f.write(extracted_text)
-        
-    log.info(f"[admin] Successfully ingested {req.filename} -> {target_md}")
-    
-    # Re-warm index
-    try:
-        from rag.retriever_openkb import FinancialRetriever, _GLOBAL_INDEX_CACHE
-        _GLOBAL_INDEX_CACHE.clear()
-        loop = asyncio.get_running_loop()
-        await loop.run_in_executor(None, FinancialRetriever)
-        log.info("[admin] Retriever index live updated after ingestion")
-    except Exception as e:
-        log.warning(f"[admin] Reindex warning: {e}")
-        
+    job = _create_ingest_job(req.filename, req.symbol or "HAL", req.doc_type or "annual_report")
+    loop = asyncio.get_running_loop()
+    result = await loop.run_in_executor(
+        None,
+        _execute_ingest_job,
+        job["job_id"],
+        req.filename,
+        req.symbol or "HAL",
+        req.doc_type or "annual_report",
+        None,
+        req.minio_key,
+    )
+    if result["status"] == "failed":
+        raise HTTPException(status_code=400, detail=result.get("error") or "Ingestion failed")
     return {
         "status": "success",
+        "job_id": result["job_id"],
         "message": f"Successfully ingested {req.filename} into OpenKB PageIndex",
-        "file_name": f"{stem}.md",
-        "symbol": sym,
-        "chars_indexed": len(extracted_text)
+        "file_name": result["file_name"],
+        "symbol": result["symbol"],
+        "pages_processed": result["pages_processed"],
+        "total_pages": result["total_pages"],
+        "chars_indexed": result["chars_indexed"],
     }
 
 # ---------------------------------------------------------
@@ -941,16 +1278,35 @@ async def ingest_document_item(req: IngestItemRequest):
 # Standalone Document Viewer in New Tab
 # ---------------------------------------------------------
 @app.get("/api/documents/view")
-def view_document_in_tab(name: str):
+def view_document_in_tab(name: str, minio_key: Optional[str] = None):
     """
     Renders or serves any document available in the knowledge base, summaries,
-    or raw folders directly in a clean browser tab.
-    If PDF, returns inline FileResponse.
+    raw folders, or MinIO directly in a clean browser tab.
+    If PDF, returns inline FileResponse / PDF stream.
     If Markdown / Text / JSON, renders a modern dark-themed HTML viewer.
     """
-    from fastapi.responses import HTMLResponse, FileResponse
+    from fastapi.responses import HTMLResponse, FileResponse, Response
     import glob
     import html
+
+    if minio_key:
+        try:
+            from compilation_bridge import _minio_client
+            bucket, key = minio_key.split("/", 1)
+            m_client = _minio_client()
+            resp = m_client.get_object(bucket, key)
+            try:
+                pdf_bytes = resp.read()
+            finally:
+                resp.close()
+                resp.release_conn()
+            return Response(
+                content=pdf_bytes,
+                media_type="application/pdf",
+                headers={"Content-Disposition": f'inline; filename="{os.path.basename(key)}"'},
+            )
+        except Exception as m_err:
+            raise HTTPException(status_code=404, detail=f"MinIO document '{minio_key}' could not be loaded: {m_err}")
     
     clean_name = os.path.basename(name.strip())
     wiki_dir = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki")
@@ -1281,7 +1637,7 @@ class AlertBroadcastRequest(BaseModel):
 
 @app.get("/api/alerts/live")
 async def api_get_live_alerts(
-    exchange: str = Query("ALL", regex="^(ALL|NSE|BSE)$"),
+    exchange: str = Query("ALL", pattern="^(ALL|NSE|BSE)$"),
     category: Optional[str] = None,
     symbol: Optional[str] = None,
     limit: int = Query(50, ge=1, le=200),
@@ -1289,16 +1645,20 @@ async def api_get_live_alerts(
 ):
     """
     Returns real-time deduplicated regulatory alerts aggregated across
-    all official NSE and BSE RSS feeds.
+    all official NSE and BSE feeds.
     """
     from alerts.unified_alerts import get_unified_alerts_manager
     mgr = get_unified_alerts_manager()
-    alerts = mgr.get_live_alerts(
-        exchange=exchange,
-        category=category,
-        symbol=symbol,
-        limit=limit,
-        force_refresh=force_refresh
+    loop = asyncio.get_running_loop()
+    alerts = await loop.run_in_executor(
+        None,
+        lambda: mgr.get_live_alerts(
+            exchange=exchange,
+            category=category,
+            symbol=symbol,
+            limit=limit,
+            force_refresh=force_refresh,
+        ),
     )
     return {
         "status": "ok",
@@ -1314,21 +1674,33 @@ async def api_get_live_alerts(
 @app.get("/api/alerts/watchlist")
 async def api_get_watchlist_alerts(
     authorization: Optional[str] = Header(None),
-    limit: int = Query(30, ge=1, le=100)
+    limit: int = Query(30, ge=1, le=100),
+    force_refresh: bool = False,
 ):
     """
-    Returns real-time regulatory alerts filtered by the authenticated user's tracked equities.
+    Returns real-time NSE & BSE regulatory alerts tailored to the authenticated
+    user's tracked equities.
     """
     from alerts.unified_alerts import get_unified_alerts_manager
     user = _get_user_from_header(authorization)
     username = user["username"] if user else "user"
+    tracked_symbols = get_user_watchlist_symbols(username)
     mgr = get_unified_alerts_manager()
-    alerts = mgr.get_alerts_for_user(username, limit=limit)
+    loop = asyncio.get_running_loop()
+    alerts = await loop.run_in_executor(
+        None,
+        lambda: mgr.get_alerts_for_user(
+            username,
+            limit=limit,
+            force_refresh=force_refresh,
+        ),
+    )
     return {
         "status": "ok",
         "username": username,
+        "symbols": tracked_symbols,
         "alerts": alerts,
-        "total": len(alerts)
+        "total": len(alerts),
     }
 
 
@@ -1386,6 +1758,32 @@ async def api_sync_alert_to_calendar(payload: Dict[str, Any]):
 
 from fastapi import UploadFile, File, Form
 
+@app.post("/api/admin/upload/start")
+async def start_upload_document(
+    file: UploadFile = File(...),
+    symbol: str = Form(""),
+    doc_type: str = Form("annual_report")
+):
+    """Start uploaded document ingestion in background and return trackable job_id."""
+    filename = file.filename or "uploaded_document.pdf"
+    content_bytes = await file.read()
+    if not content_bytes:
+        raise HTTPException(status_code=400, detail=f"Uploaded file '{filename}' is empty (0 bytes).")
+
+    job = _create_ingest_job(filename, symbol or "GENERAL", doc_type or "annual_report")
+    loop = asyncio.get_running_loop()
+    loop.run_in_executor(
+        None,
+        _execute_ingest_job,
+        job["job_id"],
+        filename,
+        symbol or "GENERAL",
+        doc_type or "annual_report",
+        content_bytes,
+    )
+    return job
+
+
 @app.post("/api/admin/upload")
 async def upload_document(
     file: UploadFile = File(...),
@@ -1396,70 +1794,51 @@ async def upload_document(
     Ingest a new document (PDF or Markdown) into OpenKB wiki,
     parse pages, and automatically reindex.
     """
-    wiki_path = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki", "wiki", "summaries")
-    os.makedirs(wiki_path, exist_ok=True)
-    
     filename = file.filename or "uploaded_document.pdf"
     content_bytes = await file.read()
-    
-    extracted_text = ""
-    target_md_name = os.path.splitext(filename)[0] + ".md"
-    target_path = os.path.join(wiki_path, target_md_name)
-    
-    if filename.lower().endswith(".pdf"):
-        try:
-            import io
-            import pypdf
-            reader = pypdf.PdfReader(io.BytesIO(content_bytes))
-            sym_tag = f"[SYMBOL: {symbol.upper()}]" if symbol else ""
-            extracted_text = f"# {sym_tag} {os.path.splitext(filename)[0]}\n\n"
-            
-            for page_idx, page in enumerate(reader.pages, 1):
-                page_text = page.extract_text() or ""
-                extracted_text += f"\n## Page {page_idx} - {doc_type.replace('_', ' ').title()}\n{page_text}\n"
-        except Exception as e:
-            raise HTTPException(status_code=400, detail=f"Failed to parse PDF: {e}")
-    else:
-        try:
-            extracted_text = content_bytes.decode("utf-8", errors="replace")
-            if symbol and f"[SYMBOL: {symbol.upper()}]" not in extracted_text:
-                extracted_text = f"# [SYMBOL: {symbol.upper()}] {os.path.splitext(filename)[0]}\n\n" + extracted_text
-        except Exception as e:
-            raise HTTPException(status_code=400, detail=f"Failed to read text: {e}")
-            
-    with open(target_path, "w", encoding="utf-8") as f:
-        f.write(extracted_text)
-        
-    log.info(f"[admin] Ingested document: {target_md_name} ({len(extracted_text)} chars)")
-    
-    try:
-        from rag.retriever_openkb import FinancialRetriever, _GLOBAL_INDEX_CACHE
-        _GLOBAL_INDEX_CACHE.clear()
-        loop = asyncio.get_running_loop()
-        await loop.run_in_executor(None, FinancialRetriever)
-        log.info("[admin] Retriever index successfully re-warmed with new document")
-    except Exception as re_err:
-        log.warning(f"[admin] Reindex warning: {re_err}")
-        
+    if not content_bytes:
+        raise HTTPException(status_code=400, detail=f"Uploaded file '{filename}' is empty (0 bytes).")
+
+    job = _create_ingest_job(filename, symbol or "GENERAL", doc_type or "annual_report")
+    loop = asyncio.get_running_loop()
+    result = await loop.run_in_executor(
+        None,
+        _execute_ingest_job,
+        job["job_id"],
+        filename,
+        symbol or "GENERAL",
+        doc_type or "annual_report",
+        content_bytes,
+    )
+    if result["status"] == "failed":
+        raise HTTPException(status_code=400, detail=result.get("error") or "Upload ingestion failed")
+
     return {
         "status": "success",
-        "file_name": target_md_name,
+        "job_id": result["job_id"],
+        "file_name": result["file_name"],
         "message": f"Successfully ingested and indexed {filename} for {symbol or 'General'}",
-        "chars_indexed": len(extracted_text)
+        "pages_processed": result["pages_processed"],
+        "total_pages": result["total_pages"],
+        "chars_indexed": result["chars_indexed"],
     }
 
 @app.post("/api/admin/reindex")
 async def trigger_reindex():
-    """Clear in-memory cache and disk cache, and rebuild index."""
+    """Backfill and verify PageIndex trees (vectorless, no embeddings)."""
     try:
-        from rag.retriever_openkb import FinancialRetriever, _GLOBAL_INDEX_CACHE, _GLOBAL_EMBEDDINGS_CACHE
-        _GLOBAL_INDEX_CACHE.clear()
-        _GLOBAL_EMBEDDINGS_CACHE.clear()
+        from rag.pageindex_tree import PageIndexTreeReasoner, backfill_missing_pageindex_trees
+        from rag.retriever_openkb import invalidate_openkb_cache
+        wiki_root = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki")
+        invalidate_openkb_cache(wiki_root)
         loop = asyncio.get_running_loop()
-        retriever = await loop.run_in_executor(None, FinancialRetriever)
+        created = await loop.run_in_executor(None, lambda: backfill_missing_pageindex_trees(wiki_root))
+        docs = await loop.run_in_executor(
+            None, lambda: PageIndexTreeReasoner(wiki_dir=wiki_root)._load_matching_docs(None)
+        )
         return {
             "status": "success",
-            "message": f"Index rebuild complete. Total indexed chunks: {len(retriever.index)}"
+            "message": f"PageIndex tree sync complete (backfilled={created}, total_trees={len(docs)}).",
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Reindex failed: {e}")
