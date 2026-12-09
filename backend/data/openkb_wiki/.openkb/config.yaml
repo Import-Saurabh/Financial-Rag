@@ -1,4 +1,6 @@
 language: en
-model: deepseek/deepseek-v4-flash
-pageindex_threshold: 50
-concurrency: 500
+model: deepseek/deepseek-flash
+pageindex_threshold: 10
+concurrency: 12
+litellm:
+  timeout: 120
