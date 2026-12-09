@@ -1,38 +1,45 @@
-"""Production OpenKB + PageIndex ingestion pipeline (vectorless, DeepSeek-backed).
+"""Direct PageIndex ingestion pipeline (no OpenKB CLI or wiki compilation).
 
-Unifies Admin Panel / MinIO / file-upload ingestion onto the real OpenKB +
-PageIndex stack without any legacy hybrid/vector embeddings:
-- Collision-resistant `{SYMBOL}_{stem}` naming
-- Real-time stdout progress streaming for Admin Panel UI polling
-- Bypasses PageIndex's hardcoded 15-RPM 4.0s sleep when OPENKB_FAST_PAGEINDEX=1
-- PageIndex SQLite tree availability even for short (<threshold) docs
+Replaces the legacy ``openkb add`` + ``compile_long_doc`` pipeline with direct
+``pageindex.PageIndexClient`` execution:
+- Uses PageIndex Cloud when ``PAGEINDEX_API_KEY`` is set, or PageIndex Local
+  (with ``_throttle`` bypassed by default) when unset
+- Stores the hierarchical tree and page contents directly in ``.openkb/pageindex.db``
+  and ``wiki/sources/<doc_name>.json``
+- Generates a deterministic Markdown tree outline in ``wiki/summaries/<doc_name>.md``
+  at $0 LLM cost so Admin Dashboard, EntityRegistry, and document viewer work
+  without running OpenKB concept/entity compilation
+- Streams live progress stages for Admin Panel polling
 """
 
 from __future__ import annotations
 
 import contextlib
 import hashlib
+import importlib.util
+import json
 import logging
 import os
 import re
 import shutil
 import sqlite3
 import subprocess
+import sys
 import threading
 import time
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 log = logging.getLogger(__name__)
 
-_DEFAULT_OPENKB_EXE = r"C:\Users\hp\AppData\Roaming\Python\Python310\Scripts\openkb.exe"
-_OPENKB_RUN_LOCK = threading.Lock()
+_PAGEINDEX_RUN_LOCK = threading.Lock()
 _SAFE_NAME_RE = re.compile(r"[^\w.\-]+")
 
 
 @dataclass
-class OpenKBIngestResult:
+class PageIndexIngestResult:
     doc_name: str
     symbol: str
     doc_type: str
@@ -40,22 +47,55 @@ class OpenKBIngestResult:
     pages_processed: int
     total_pages: int
     chars_indexed: int
-    mode: str  # "openkb_pageindex" | "openkb_short_with_tree" | "openkb_skipped"
+    mode: str  # "pageindex_cloud" | "pageindex_local" | "pageindex_cached"
 
 
-def resolve_openkb_exe() -> str:
-    """Locate the installed ``openkb`` CLI executable."""
+# Backward-compatible alias for callers importing OpenKBIngestResult
+OpenKBIngestResult = PageIndexIngestResult
+
+
+def resolve_pageindex_python() -> str:
+    """Locate a Python interpreter that has the ``pageindex`` package installed."""
+    override = os.getenv("PAGEINDEX_PYTHON", "").strip()
+    if override and Path(override).is_file():
+        return str(Path(override))
+
+    if importlib.util.find_spec("pageindex") is not None:
+        return sys.executable
+
     candidates = [
-        os.getenv("OPENKB_EXE", ""),
-        _DEFAULT_OPENKB_EXE,
-        shutil.which("openkb") or "",
-        shutil.which("openkb.exe") or "",
+        shutil.which("python") or "",
+        shutil.which("python3") or "",
+        r"C:\Program Files\Python310\python.exe",
+        r"C:\Program Files\Python311\python.exe",
+        r"C:\Program Files\Python312\python.exe",
     ]
-    for c in candidates:
-        if c and Path(c).is_file():
-            return str(Path(c))
+    seen: set[str] = set()
+    for cand in candidates:
+        if not cand or not Path(cand).is_file():
+            continue
+        norm = str(Path(cand).resolve())
+        if norm in seen:
+            continue
+        seen.add(norm)
+        try:
+            chk = subprocess.run(
+                [
+                    norm,
+                    "-c",
+                    "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('pageindex') else 1)",
+                ],
+                capture_output=True,
+                timeout=10,
+            )
+            if chk.returncode == 0:
+                return norm
+        except Exception:
+            continue
+
     raise FileNotFoundError(
-        "openkb executable not found. Set OPENKB_EXE or install openkb in Python Scripts."
+        "No Python interpreter with 'pageindex' installed was found. "
+        "Install pageindex or set PAGEINDEX_PYTHON."
     )
 
 
@@ -76,22 +116,46 @@ def _load_env_map(env_path: Path) -> Dict[str, str]:
     return values
 
 
+def _load_pageindex_settings(wiki_dir: Path) -> Dict[str, Any]:
+    """Read model / concurrency / timeout from ``.openkb/config.yaml`` if present."""
+    cfg: Dict[str, Any] = {}
+    cfg_path = wiki_dir / ".openkb" / "config.yaml"
+    if cfg_path.exists():
+        try:
+            import yaml
+
+            loaded = yaml.safe_load(cfg_path.read_text(encoding="utf-8", errors="ignore"))
+            if isinstance(loaded, dict):
+                cfg = loaded
+        except Exception as exc:
+            log.debug(f"[pageindex_pipeline] Failed reading {cfg_path}: {exc}")
+    return cfg
+
+
 def _build_subprocess_env(wiki_dir: Path, model: str) -> Dict[str, str]:
     env = dict(os.environ)
     backend_dir = wiki_dir.parent.parent
+    repo_root = backend_dir.parent
     merged_env: Dict[str, str] = {}
+    merged_env.update(_load_env_map(repo_root / ".env"))
     merged_env.update(_load_env_map(backend_dir / ".env"))
     merged_env.update(_load_env_map(wiki_dir / ".env"))
     for k, v in merged_env.items():
         if v and not env.get(k):
             env[k] = v
 
-    if "deepseek" in (model or "").lower():
+    low_model = (model or "").lower()
+    if "deepseek" in low_model:
         dk = env.get("DEEPSEEK_API_KEY") or merged_env.get("DEEPSEEK_API_KEY", "")
         if dk:
             env["DEEPSEEK_API_KEY"] = dk
             env["LLM_API_KEY"] = dk
-    elif "groq" in (model or "").lower():
+    elif "gemini" in low_model:
+        gk = env.get("GEMINI_API_KEY") or merged_env.get("GEMINI_API_KEY", "")
+        if gk:
+            env["GEMINI_API_KEY"] = gk
+            env["LLM_API_KEY"] = gk
+    elif "groq" in low_model:
         gk = env.get("GROQ_API_KEY") or merged_env.get("GROQ_API_KEY", "")
         if gk:
             env["GROQ_API_KEY"] = gk
@@ -123,19 +187,25 @@ def _stage_source_file(
     minio_key: Optional[str],
     progress_cb: Optional[Callable[[int, str, int, int], None]] = None,
 ) -> Path:
-    ext = Path(filename).suffix.lower() or ".pdf"
-    tmp_root = Path(os.getenv("INGEST_TMP_DIR", "")) if os.getenv("INGEST_TMP_DIR") else (
-        Path(os.path.join(os.getenv("LOCALAPPDATA", "") or "/tmp", "finrag_ingest"))
+    orig_ext = Path(filename).suffix.lower() or ".pdf"
+    # PageIndex natively parses .pdf and .md/.markdown; normalize plain text to .md
+    stage_ext = ".md" if orig_ext in (".txt", ".markdown") else orig_ext
+
+    tmp_root = (
+        Path(os.getenv("INGEST_TMP_DIR", ""))
+        if os.getenv("INGEST_TMP_DIR")
+        else Path(os.path.join(os.getenv("LOCALAPPDATA", "") or "/tmp", "finrag_ingest"))
     )
     try:
         from config.settings import INGEST_TMP_DIR
+
         tmp_root = Path(INGEST_TMP_DIR)
     except Exception:
         pass
 
-    staging_dir = tmp_root / "openkb_staging"
+    staging_dir = tmp_root / "pageindex_staging"
     staging_dir.mkdir(parents=True, exist_ok=True)
-    staged_path = staging_dir / f"{doc_name}{ext}"
+    staged_path = staging_dir / f"{doc_name}{stage_ext}"
 
     if content_bytes is not None:
         staged_path.write_bytes(content_bytes)
@@ -192,63 +262,174 @@ def _inspect_pdf_pages(pdf_path: Path) -> list[dict[str, Any]]:
     return pages
 
 
-def _inject_symbol_frontmatter(summary_md: Path, symbol: str, doc_name: str) -> str:
-    text = summary_md.read_text(encoding="utf-8", errors="ignore")
+def _render_tree_outline_md(
+    *,
+    doc_name: str,
+    symbol: str,
+    doc_type: str,
+    doc_description: str,
+    structure: list[dict[str, Any]],
+    pages: list[dict[str, Any]],
+    mode: str,
+) -> str:
+    """Render a deterministic Markdown summary + section outline (zero LLM calls)."""
     sym = symbol.upper()
-    if text.startswith("---"):
-        parts = text.split("---", 2)
-        if len(parts) == 3:
-            fm, body = parts[1], parts[2]
-            if not re.search(r"(?mi)^symbol\s*:", fm):
-                fm = fm.rstrip() + f'\nsymbol: "{sym}"\n'
-                updated = f"---{fm}---{body}"
-                summary_md.write_text(updated, encoding="utf-8")
-                return updated
-            return text
-    if f"[SYMBOL: {sym}]" not in text[:500]:
-        updated = f"# [SYMBOL: {sym}] {doc_name}\n\n{text}"
-        summary_md.write_text(updated, encoding="utf-8")
-        return updated
-    return text
+    desc_clean = (doc_description or "").replace('"', "'").strip()
+    if not desc_clean:
+        desc_clean = f"{doc_name} ({doc_type.replace('_', ' ')}, {len(pages)} pages)"
 
+    lines = [
+        "---",
+        'type: "Summary"',
+        f'symbol: "{sym}"',
+        f'doc_type: "{doc_type}"',
+        f'index_mode: "{mode}"',
+        f'pages: {len(pages)}',
+        f'description: "{desc_clean}"',
+        "---",
+        "",
+        f"# [SYMBOL: {sym}] {doc_name}",
+        "",
+        desc_clean,
+        "",
+        "## PageIndex Tree Outline",
+        "",
+    ]
 
-def _sync_pageindex_db_doc_name(
-    wiki_dir: Path, doc_name: str, pdf_path: Path, symbol: str, doc_type: str, pages: list[dict[str, Any]]
-) -> bool:
-    """Ensure ``pageindex.db`` has an entry matching ``doc_name``.
+    def _walk(nodes: list[dict[str, Any]], depth: int = 0) -> None:
+        indent = "  " * depth
+        for node in nodes:
+            title = str(node.get("title") or "Untitled").strip()
+            start_i = node.get("start_index")
+            end_i = node.get("end_index")
+            pg_range = (
+                f" (pp. {start_i}-{end_i})"
+                if start_i is not None and end_i is not None
+                else (f" (p. {start_i})" if start_i is not None else "")
+            )
+            summary = re.sub(r"\s+", " ", str(node.get("summary") or "")).strip()
+            bullet = f"{indent}- **{title}**{pg_range}"
+            if summary:
+                bullet += f": {summary[:240]}"
+            lines.append(bullet)
+            children = node.get("nodes") or []
+            if children:
+                _walk(children, depth + 1)
 
-    Returns True when an existing OpenKB/PageIndex row was found (and normalized
-    if needed), False when a tree had to be built via ``build_and_store_pageindex``.
-    """
-    db_path = wiki_dir / ".openkb" / "pageindex.db"
-    if db_path.exists():
-        with contextlib.closing(sqlite3.connect(str(db_path))) as conn:
-            row = conn.execute(
-                "SELECT doc_id, doc_name FROM documents WHERE doc_name IN (?, ?, ?)",
-                (doc_name, pdf_path.name, f"{doc_name}.pdf"),
-            ).fetchone()
-            if row:
-                if row[1] != doc_name:
-                    conn.execute(
-                        "UPDATE documents SET doc_name = ? WHERE doc_id = ?",
-                        (doc_name, row[0]),
-                    )
-                    conn.commit()
-                return True
+    if structure:
+        _walk(structure)
+    else:
+        lines.append(f"- Full Document ({len(pages)} pages)")
 
     if pages:
-        from rag.pageindex_tree import build_and_store_pageindex
+        lines.extend(["", "## Opening Excerpt", ""])
+        for p in pages[:2]:
+            txt = str(p.get("content") or "").strip()
+            if txt:
+                lines.append(f"### Page {p.get('page', 1)}")
+                lines.append(txt[:1500])
+                lines.append("")
 
-        pdf_bytes = pdf_path.read_bytes() if pdf_path.suffix.lower() == ".pdf" and pdf_path.exists() else None
-        build_and_store_pageindex(
-            doc_name=doc_name,
-            symbol=symbol,
-            doc_type=doc_type or "annual_report",
-            pages=pages,
-            pdf_bytes=pdf_bytes,
-            wiki_dir=str(wiki_dir),
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _persist_pageindex_artifacts(
+    *,
+    wiki_root: Path,
+    doc_name: str,
+    symbol: str,
+    doc_type: str,
+    staged_path: Path,
+    pages: list[dict[str, Any]],
+    structure: list[dict[str, Any]],
+    doc_description: str,
+    doc_id: str,
+    mode: str,
+) -> Path:
+    """Normalize ``pageindex.db`` entry and write ``wiki/sources`` & ``wiki/summaries``."""
+    sym = (symbol or "GENERAL").upper()
+    openkb_dir = wiki_root / ".openkb"
+    sources_dir = wiki_root / "wiki" / "sources"
+    summaries_dir = wiki_root / "wiki" / "summaries"
+    openkb_dir.mkdir(parents=True, exist_ok=True)
+    sources_dir.mkdir(parents=True, exist_ok=True)
+    summaries_dir.mkdir(parents=True, exist_ok=True)
+
+    # Save canonical per-page JSON for PageIndexTreeReasoner fallback & viewer
+    src_json = sources_dir / f"{doc_name}.json"
+    src_json.write_text(json.dumps(pages, ensure_ascii=False), encoding="utf-8")
+
+    tagged_desc = doc_description.strip()
+    if f"[SYMBOL: {sym}]" not in tagged_desc:
+        tagged_desc = (
+            f"[SYMBOL: {sym}] {tagged_desc}"
+            if tagged_desc
+            else f"[SYMBOL: {sym}] {doc_name} ({doc_type.replace('_', ' ')}, {len(pages)} pages)"
         )
-    return False
+
+    db_path = openkb_dir / "pageindex.db"
+    from rag.pageindex_tree import _ensure_pageindex_schema
+
+    file_bytes = staged_path.read_bytes() if staged_path.exists() else json.dumps(pages).encode("utf-8")
+    file_hash = hashlib.sha256(file_bytes).hexdigest()
+
+    with contextlib.closing(sqlite3.connect(str(db_path))) as conn:
+        _ensure_pageindex_schema(conn)
+        row = conn.execute(
+            "SELECT doc_id FROM documents WHERE doc_id = ? OR doc_name IN (?, ?, ?)",
+            (doc_id, doc_name, staged_path.name, f"{doc_name}.pdf"),
+        ).fetchone()
+        target_id = row[0] if row else (doc_id or str(uuid.uuid4()))
+
+        if row:
+            conn.execute(
+                """
+                UPDATE documents
+                SET doc_name = ?, doc_description = ?, structure = ?, pages = ?
+                WHERE doc_id = ?
+                """,
+                (
+                    doc_name,
+                    tagged_desc,
+                    json.dumps(structure, ensure_ascii=False),
+                    json.dumps(pages, ensure_ascii=False),
+                    target_id,
+                ),
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO documents
+                (doc_id, collection_name, doc_name, doc_description, file_path, file_hash, doc_type, structure, pages, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    target_id,
+                    "default",
+                    doc_name,
+                    tagged_desc,
+                    str(src_json),
+                    file_hash,
+                    staged_path.suffix.lstrip(".") or "pdf",
+                    json.dumps(structure, ensure_ascii=False),
+                    json.dumps(pages, ensure_ascii=False),
+                    time.strftime("%Y-%m-%d %H:%M:%S"),
+                ),
+            )
+        conn.commit()
+
+    summary_md = summaries_dir / f"{doc_name}.md"
+    summary_text = _render_tree_outline_md(
+        doc_name=doc_name,
+        symbol=sym,
+        doc_type=doc_type,
+        doc_description=tagged_desc,
+        structure=structure,
+        pages=pages,
+        mode=mode,
+    )
+    summary_md.write_text(summary_text, encoding="utf-8")
+    return summary_md
 
 
 def _best_effort_mysql_sync(
@@ -257,7 +438,7 @@ def _best_effort_mysql_sync(
     if not minio_key:
         return
     try:
-        from db.database import init_db, upsert_document, mark_document_ingested
+        from db.database import init_db, mark_document_ingested, upsert_document
 
         init_db()
         parts = minio_key.split("/")
@@ -276,37 +457,150 @@ def _best_effort_mysql_sync(
         )
         mark_document_ingested(doc_id, pages_count, pages_count)
     except Exception as exc:
-        log.debug(f"[openkb_pipeline] Optional MySQL sync skipped: {exc}")
+        log.debug(f"[pageindex_pipeline] Optional MySQL sync skipped: {exc}")
 
 
-_FAST_OPENKB_BOOTSTRAP = (
-    "import sys; "
-    "import pageindex.index.utils as _pi_u; "
-    "_pi_u._throttle = lambda: None; "
-    "from openkb.cli import cli; "
-    "sys.argv = sys.argv[1:]; "
-    "cli(prog_name='openkb')"
+# Direct PageIndex runner executed in a Python environment that has ``pageindex`` installed.
+# No ``openkb`` imports, no ``compile_long_doc``, no concepts/entities generation.
+_DIRECT_PAGEINDEX_RUNNER = r"""
+import json
+import os
+import sys
+from pathlib import Path
+
+staged_path = Path(sys.argv[1])
+storage_dir = Path(sys.argv[2])
+out_json_path = Path(sys.argv[3])
+model = sys.argv[4]
+total_pages = int(sys.argv[5])
+max_concurrency = int(sys.argv[6])
+add_summary = sys.argv[7] == "1"
+add_desc = sys.argv[8] == "1"
+fast_mode = sys.argv[9] == "1"
+use_cloud = (sys.argv[10] == "1") if len(sys.argv) > 10 else bool((os.getenv("PAGEINDEX_API_KEY") or "").strip())
+
+if not use_cloud:
+    # Set explicitly before importing pageindex so pageindex.__init__._load_dotenv()
+    # cannot re-populate PAGEINDEX_API_KEY from cwd/.env when DeepSeek local mode is chosen.
+    os.environ["PAGEINDEX_API_KEY"] = ""
+
+if fast_mode:
+    import pageindex.index.utils as _pi_u
+    _pi_u._throttle = lambda: None
+
+from pageindex import IndexConfig, PageIndexClient
+
+api_key = ((os.getenv("PAGEINDEX_API_KEY") or "").strip() or None) if use_cloud else None
+mode = "pageindex_cloud" if api_key else "pageindex_local"
+
+print(f"[pageindex] mode={mode} model={model} pages={total_pages}", flush=True)
+
+index_cfg = IndexConfig(
+    model=model,
+    if_add_node_id=True,
+    if_add_node_text=False,
+    if_add_node_summary=add_summary,
+    if_add_doc_description=add_desc,
+    max_concurrency=max_concurrency,
 )
 
+client = PageIndexClient(
+    api_key=api_key,
+    model=model,
+    storage_path=str(storage_dir),
+    index_config=index_cfg,
+)
+col = client.collection("default")
 
-def _build_openkb_command(openkb_exe: str, wiki_root: Path, staged_path: Path) -> list[str]:
-    base_args = [openkb_exe, "-v", "--kb-dir", str(wiki_root), "add", str(staged_path)]
-    if os.getenv("OPENKB_FAST_PAGEINDEX", "1").strip().lower() in ("0", "false", "no", "off"):
-        return base_args
+doc_id = col.add(str(staged_path))
+print(f"[pageindex] doc_id={doc_id}", flush=True)
 
-    # Prefer the system interpreter that owns openkb.exe (only when not mocked in tests)
-    exe_path = Path(openkb_exe)
-    if exe_path.is_file():
-        for py in (
-            shutil.which("python") or "",
-            r"C:\Program Files\Python310\python.exe",
-        ):
-            if py and Path(py).is_file():
-                return [py, "-u", "-c", _FAST_OPENKB_BOOTSTRAP, *base_args]
-    return base_args
+doc = col.get_document(doc_id, include_text=False)
+structure = doc.get("structure") or []
+doc_description = doc.get("doc_description") or ""
 
 
-def ingest_via_openkb_pageindex(
+def _normalize_structure_indices(nodes):
+    max_idx = 0
+    for node in nodes:
+        if node.get("start_index") is None and node.get("line_num") is not None:
+            node["start_index"] = int(node["line_num"])
+            node["end_index"] = int(node["line_num"])
+        for k in ("start_index", "end_index"):
+            v = node.get(k)
+            if isinstance(v, int) and v > max_idx:
+                max_idx = v
+        children = node.get("nodes") or []
+        if children:
+            c_max = _normalize_structure_indices(children)
+            if c_max > max_idx:
+                max_idx = c_max
+    return max_idx
+
+
+struct_max_page = _normalize_structure_indices(structure)
+fetch_max_page = max(total_pages, struct_max_page, 1)
+
+pages = []
+if fetch_max_page > 0:
+    try:
+        for start in range(1, fetch_max_page + 1, 1000):
+            end = min(fetch_max_page, start + 999)
+            batch = col.get_page_content(doc_id, f"{start}-{end}") or []
+            pages.extend(batch)
+    except Exception as exc:
+        print(f"[pageindex] get_page_content fallback: {exc}", flush=True)
+
+out_json_path.write_text(
+    json.dumps(
+        {
+            "doc_id": doc_id,
+            "mode": mode,
+            "doc_description": doc_description,
+            "structure": structure,
+            "pages": pages,
+        },
+        ensure_ascii=False,
+    ),
+    encoding="utf-8",
+)
+print(f"[pageindex] complete nodes={len(structure)}", flush=True)
+"""
+
+
+def _build_pageindex_command(
+    python_exe: str,
+    staged_path: Path,
+    storage_dir: Path,
+    out_json_path: Path,
+    *,
+    model: str,
+    total_pages: int,
+    max_concurrency: int,
+    add_summary: bool,
+    add_desc: bool,
+    fast_mode: bool,
+    use_cloud: bool = False,
+) -> list[str]:
+    return [
+        python_exe,
+        "-u",
+        "-c",
+        _DIRECT_PAGEINDEX_RUNNER,
+        str(staged_path),
+        str(storage_dir),
+        str(out_json_path),
+        model,
+        str(max(1, total_pages)),
+        str(max(1, max_concurrency)),
+        "1" if add_summary else "0",
+        "1" if add_desc else "0",
+        "1" if fast_mode else "0",
+        "1" if use_cloud else "0",
+    ]
+
+
+def ingest_via_pageindex(
     *,
     filename: str,
     symbol: str,
@@ -314,12 +608,15 @@ def ingest_via_openkb_pageindex(
     wiki_dir: str = "backend/data/openkb_wiki",
     content_bytes: Optional[bytes] = None,
     minio_key: Optional[str] = None,
-    model: str = "deepseek/deepseek-flash",
+    model: Optional[str] = None,
+    ingest_engine: Optional[str] = None,
     progress_cb: Optional[Callable[[int, str, int, int], None]] = None,
     timeout_sec: int = 1800,
-) -> OpenKBIngestResult:
-    """Ingest a document through real OpenKB + PageIndex using the configured LLM."""
+) -> PageIndexIngestResult:
+    """Ingest a document directly through ``pageindex.PageIndexClient`` (no OpenKB)."""
     wiki_root = Path(wiki_dir).resolve()
+    openkb_dir = wiki_root / ".openkb"
+    openkb_dir.mkdir(parents=True, exist_ok=True)
     sym = (symbol or "GENERAL").upper()
     doc_name = build_doc_name(filename, sym, force_symbol_prefix=bool(minio_key or sym != "GENERAL"))
 
@@ -327,7 +624,34 @@ def ingest_via_openkb_pageindex(
         if progress_cb:
             progress_cb(pct, stage, proc_pages, tot_pages)
 
-    _emit(2, "Preparing document for OpenKB + PageIndex...")
+    engine = (ingest_engine or "auto").strip().lower()
+    if engine not in ("auto", "pageindex_api", "cloud", "pageindex", "deepseek_api", "deepseek", "local"):
+        raise ValueError(
+            f"Unsupported ingest_engine '{ingest_engine}'. "
+            "Use 'pageindex_api', 'deepseek_api', or 'auto'."
+        )
+
+    cfg = _load_pageindex_settings(wiki_root)
+    if engine in ("deepseek_api", "deepseek") and not model:
+        eff_model = os.getenv("DEEPSEEK_INGEST_MODEL", "").strip() or "deepseek/deepseek-flash"
+    else:
+        eff_model = (
+            model
+            or os.getenv("PAGEINDEX_MODEL", "").strip()
+            or str(cfg.get("model") or "deepseek/deepseek-flash")
+        )
+    eff_concurrency = int(
+        os.getenv("PAGEINDEX_MAX_CONCURRENCY", "").strip()
+        or cfg.get("concurrency")
+        or 12
+    )
+    add_summary = os.getenv("PAGEINDEX_NODE_SUMMARIES", "0").strip().lower() in ("1", "true", "yes", "on")
+    add_desc = os.getenv("PAGEINDEX_DOC_DESCRIPTION", "0").strip().lower() in ("1", "true", "yes", "on")
+    fast_mode = os.getenv("OPENKB_FAST_PAGEINDEX", "1").strip().lower() not in ("0", "false", "no", "off")
+    if os.getenv("PAGEINDEX_FAST", "").strip().lower() in ("0", "false", "no", "off"):
+        fast_mode = False
+
+    _emit(2, "Preparing document for PageIndex...")
     staged_path = _stage_source_file(
         filename=filename,
         doc_name=doc_name,
@@ -338,29 +662,54 @@ def ingest_via_openkb_pageindex(
     )
 
     is_pdf = staged_path.suffix.lower() == ".pdf"
-    pages: list[dict[str, Any]] = []
     if is_pdf:
         _emit(6, "Inspecting PDF pages...")
-        pages = _inspect_pdf_pages(staged_path)
-        total_pages = len(pages)
+        local_pages = _inspect_pdf_pages(staged_path)
+        total_pages = len(local_pages)
     else:
         raw_txt = staged_path.read_text(encoding="utf-8", errors="replace")
         if not raw_txt.strip():
             raise ValueError(f"Document '{filename}' is empty")
-        pages = [{"page": 1, "content": raw_txt, "images": []}]
+        local_pages = [{"page": 1, "content": raw_txt, "images": []}]
         total_pages = 1
 
-    openkb_exe = resolve_openkb_exe()
-    sub_env = _build_subprocess_env(wiki_root, model)
+    py_exe = resolve_pageindex_python()
+    sub_env = _build_subprocess_env(wiki_root, eff_model)
+    if engine in ("pageindex_api", "cloud", "pageindex"):
+        if not sub_env.get("PAGEINDEX_API_KEY", "").strip():
+            raise ValueError("PAGEINDEX_API_KEY is not configured in .env for PageIndex Cloud ingestion.")
+        using_cloud = True
+    elif engine in ("deepseek_api", "deepseek", "local"):
+        sub_env["PAGEINDEX_API_KEY"] = ""
+        if "deepseek" in eff_model.lower() and not sub_env.get("DEEPSEEK_API_KEY", "").strip():
+            raise ValueError("DEEPSEEK_API_KEY is not configured in .env for DeepSeek ingestion.")
+        using_cloud = False
+    else:
+        using_cloud = bool(sub_env.get("PAGEINDEX_API_KEY", "").strip())
 
-    _emit(10, f"Starting OpenKB + PageIndex ({model}) on {total_pages} page(s)...", 0, total_pages)
-    cmd = _build_openkb_command(openkb_exe, wiki_root, staged_path)
+    if "litellm" in cfg and isinstance(cfg["litellm"], dict) and cfg["litellm"].get("timeout"):
+        sub_env.setdefault("PAGEINDEX_LLM_TIMEOUT", str(cfg["litellm"]["timeout"]))
+
+    out_json_path = staged_path.with_suffix(".pageindex_out.json")
+    cmd = _build_pageindex_command(
+        py_exe,
+        staged_path,
+        openkb_dir,
+        out_json_path,
+        model=eff_model,
+        total_pages=total_pages,
+        max_concurrency=eff_concurrency,
+        add_summary=add_summary,
+        add_desc=add_desc,
+        fast_mode=fast_mode,
+        use_cloud=using_cloud,
+    )
+
+    mode_label = "PageIndex Cloud" if using_cloud else f"PageIndex ({eff_model})"
+    _emit(10, f"Starting {mode_label} on {total_pages} page(s)...", 0, total_pages)
 
     output_lines: list[str] = []
-    skipped = False
-    openkb_long_doc = False
-
-    with _OPENKB_RUN_LOCK:
+    with _PAGEINDEX_RUN_LOCK:
         proc = subprocess.Popen(
             cmd,
             cwd=str(wiki_root),
@@ -381,64 +730,71 @@ def ingest_via_openkb_pageindex(
             output_lines.append(line)
             low = line.lower()
 
-            if "already in knowledge base" in low or "[skip]" in low:
-                skipped = True
-                _emit(75, "OpenKB hash matched existing entry...", total_pages, total_pages)
-            elif "long document detected" in low:
-                openkb_long_doc = True
-                _emit(20, "PageIndex indexing long document tree...", total_pages // 4, total_pages)
+            if "parsing pdf" in low:
+                _emit(18, "PageIndex parsing PDF pages...", total_pages // 6, total_pages)
             elif "find_toc_pages" in low:
-                _emit(24, "PageIndex scanning document TOC pages...", total_pages // 3, total_pages)
-            elif "generate_toc_init" in low:
-                _emit(30, "PageIndex generating hierarchical section tree...", total_pages // 2, total_pages)
+                _emit(26, "PageIndex scanning document TOC pages...", total_pages // 3, total_pages)
+            elif "generate_toc_init" in low or "generate_toc_continue" in low:
+                _emit(38, "PageIndex building hierarchical section tree...", total_pages // 2, total_pages)
             elif "verify_toc" in low:
-                _emit(38, "PageIndex verifying section page boundaries...", total_pages // 2, total_pages)
-            elif "compiling long doc" in low:
-                openkb_long_doc = True
-                _emit(45, "OpenKB DeepSeek compiling long-doc summary & concepts...", total_pages // 2, total_pages)
-            elif "compiling short doc" in low:
-                _emit(35, "OpenKB DeepSeek compiling short-doc summary & concepts...", total_pages // 2, total_pages)
-            elif "concepts-plan" in low:
-                _emit(58, "OpenKB planning entities & concept pages...", total_pages // 2, total_pages)
-            elif "generating " in low and ("concept" in low or "entity" in low):
-                _emit(68, line.strip()[:100], int(total_pages * 0.7), total_pages)
-            elif "summary-rewrite" in low:
-                _emit(82, "OpenKB finalizing wikilinked summary...", total_pages, total_pages)
-            elif "[ok]" in low:
-                _emit(88, "OpenKB + PageIndex compilation complete", total_pages, total_pages)
+                _emit(56, "PageIndex verifying section page boundaries...", int(total_pages * 0.65), total_pages)
+            elif "fix_incorrect_toc" in low:
+                _emit(68, "PageIndex refining section page boundaries...", int(total_pages * 0.75), total_pages)
+            elif "large node:" in low:
+                _emit(74, "PageIndex expanding large document sections...", int(total_pages * 0.8), total_pages)
+            elif "[pageindex] doc_id=" in low:
+                _emit(84, "PageIndex tree built; syncing local store...", total_pages, total_pages)
+            elif "[pageindex] complete" in low:
+                _emit(88, "PageIndex indexing complete", total_pages, total_pages)
 
             if time.time() - t_start > timeout_sec:
                 proc.kill()
-                raise TimeoutError(f"openkb add exceeded {timeout_sec}s for {doc_name}")
+                raise TimeoutError(f"PageIndex exceeded {timeout_sec}s for {doc_name}")
 
         rc = proc.wait(timeout=30)
 
     if rc != 0:
         tail = "\n".join(output_lines[-15:])
-        raise RuntimeError(f"openkb add failed (exit {rc}):\n{tail}")
+        raise RuntimeError(f"PageIndex failed (exit {rc}):\n{tail}")
 
-    summary_md = wiki_root / "wiki" / "summaries" / f"{doc_name}.md"
-    if not summary_md.exists():
+    if not out_json_path.exists():
         tail = "\n".join(output_lines[-15:])
-        raise RuntimeError(
-            f"OpenKB finished without producing {summary_md.name} (skipped={skipped}). Output:\n{tail}"
-        )
+        raise RuntimeError(f"PageIndex finished without output payload. Output:\n{tail}")
 
-    summary_text = _inject_symbol_frontmatter(summary_md, sym, doc_name)
+    payload = json.loads(out_json_path.read_text(encoding="utf-8"))
+    doc_id = str(payload.get("doc_id") or uuid.uuid4())
+    mode = str(payload.get("mode") or ("pageindex_cloud" if using_cloud else "pageindex_local"))
+    structure = payload.get("structure") or []
+    doc_description = str(payload.get("doc_description") or "")
+    pages = payload.get("pages") or local_pages
+    if not pages:
+        pages = local_pages
+    total_pages = max(total_pages, len(pages))
 
-    _emit(91, "Verifying PageIndex tree in pageindex.db...", total_pages, total_pages)
-    had_pageindex_row = _sync_pageindex_db_doc_name(
-        wiki_root, doc_name, staged_path, sym, doc_type, pages
+    _emit(92, "Persisting PageIndex tree in pageindex.db...", total_pages, total_pages)
+    summary_md = _persist_pageindex_artifacts(
+        wiki_root=wiki_root,
+        doc_name=doc_name,
+        symbol=sym,
+        doc_type=doc_type,
+        staged_path=staged_path,
+        pages=pages,
+        structure=structure,
+        doc_description=doc_description,
+        doc_id=doc_id,
+        mode=mode,
     )
 
     try:
         from agent.entity_registry import register_entity
+
         register_entity(sym, sym)
     except Exception:
         pass
 
-    _emit(96, "Finalizing vectorless PageIndex index...", total_pages, total_pages)
+    _emit(96, "Refreshing PageIndex retriever cache...", total_pages, total_pages)
     from rag.retriever_openkb import invalidate_openkb_cache
+
     invalidate_openkb_cache(str(wiki_root))
 
     _best_effort_mysql_sync(
@@ -449,24 +805,25 @@ def ingest_via_openkb_pageindex(
         pages_count=total_pages,
     )
 
-    try:
-        staged_path.unlink(missing_ok=True)
-    except Exception:
-        pass
+    for tmp_f in (staged_path, out_json_path):
+        try:
+            tmp_f.unlink(missing_ok=True)
+        except Exception:
+            pass
 
-    mode = (
-        "openkb_skipped"
-        if skipped
-        else ("openkb_pageindex" if (openkb_long_doc or had_pageindex_row) else "openkb_short_with_tree")
-    )
-    _emit(100, "Completed & indexed via OpenKB + PageIndex", total_pages, total_pages)
-    return OpenKBIngestResult(
+    chars_indexed = sum(len(str(p.get("content") or "")) for p in pages)
+    _emit(100, f"Completed & indexed via PageIndex ({mode})", total_pages, total_pages)
+    return PageIndexIngestResult(
         doc_name=doc_name,
         symbol=sym,
         doc_type=doc_type,
         summary_path=str(summary_md),
         pages_processed=total_pages,
         total_pages=total_pages,
-        chars_indexed=len(summary_text),
+        chars_indexed=chars_indexed,
         mode=mode,
     )
+
+
+# Backward-compatible alias so existing server/test callers keep working cleanly
+ingest_via_openkb_pageindex = ingest_via_pageindex

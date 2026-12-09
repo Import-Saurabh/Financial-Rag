@@ -310,7 +310,6 @@ class EntityRegistry:
         self._isin_to_symbol: Dict[str, str] = {}
 
         backend_dir = Path(__file__).resolve().parent.parent
-        self.wiki_entities_path = str(backend_dir / "data" / "openkb_wiki" / "wiki" / "entities")
         self.wiki_summaries_path = str(backend_dir / "data" / "openkb_wiki" / "wiki" / "summaries")
         self.equity_master_path = backend_dir / "data" / "cache" / "equity_master.json"
 
@@ -331,8 +330,7 @@ class EntityRegistry:
         # 1. Hydrate full multi-sector NSE/BSE universe from disk cache (<40ms)
         self._load_equity_master()
 
-        # 2. Scan OpenKB entity & summary docs (marks ingested wiki_symbols)
-        self._scan_wiki_entities()
+        # 2. Scan PageIndex summary docs (marks ingested wiki_symbols)
         self._scan_wiki_summaries()
 
         # 3. Non-blocking remote refresh
@@ -505,37 +503,6 @@ class EntityRegistry:
                     self._add_entity(sym, sym, from_wiki=True, overwrite_name=False)
             except Exception as e:
                 log.debug(f"[EntityRegistry] Error reading wiki summary {file}: {e}")
-
-    def _scan_wiki_entities(self) -> None:
-        if not os.path.exists(self.wiki_entities_path):
-            return
-        for file in os.listdir(self.wiki_entities_path):
-            if not file.endswith(".md"):
-                continue
-            path = os.path.join(self.wiki_entities_path, file)
-            try:
-                with open(path, "r", encoding="utf-8") as f:
-                    content = f.read()
-                symbol = None
-                name = None
-                description = ""
-                for line in content.splitlines():
-                    line_strip = line.strip()
-                    if line_strip.startswith("description:"):
-                        description = line_strip.split("description:", 1)[1].strip(" \"'")
-                    elif "NSE Symbol:" in line:
-                        symbol = line.split("NSE Symbol:", 1)[1].split(";")[0].split()[0].strip()
-                    elif line_strip.startswith("# ") and not name:
-                        name = line_strip[2:].strip()
-
-                if not symbol and file == "apollo_micro_systems_limited.md":
-                    symbol = "APOLLO"
-                    name = name or "Apollo Micro Systems Limited"
-
-                if symbol and name and not name.startswith("#"):
-                    self._add_entity(symbol, name, description, from_wiki=True, overwrite_name=True)
-            except Exception as e:
-                log.debug(f"[EntityRegistry] Error reading wiki entity {file}: {e}")
 
     def _display_name(self, sym: str) -> str:
         ent = self.entities.get(sym)
