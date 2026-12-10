@@ -1,6 +1,21 @@
 {
   "events": [
     {
+      "id": "EVT-AUTO-DPSCLTD-NSE-c223b20a",
+      "symbol": "DPSCLTD",
+      "company_name": "DPSC Limited",
+      "event_type": "Annual Reports",
+      "fiscal_period": "Upcoming",
+      "scheduled_date": "2026-12-08",
+      "scheduled_time": "Exchange Notification",
+      "meeting_status": "Conducted",
+      "announcement_date": "2026-12-08",
+      "published_status": "Results Filed",
+      "report_type": "annual_report",
+      "dial_in_info": "Filing URL: https://nsearchives.nseindia.com/annual_reports/AR_32266_DPSCLTD_2025_2026_A_4823983_04122026140556.pdf",
+      "notes": "AS ON DATE : 04-DEC-26"
+    },
+    {
       "id": "EVT-HAL-001",
       "symbol": "HAL",
       "company_name": "Hindustan Aeronautics Limited",
@@ -28,7 +43,7 @@
       "published_status": "Annual Report Published",
       "report_type": "annual_report",
       "dial_in_info": "BSE Filing Ref: 541154",
-      "notes": "Annual report filed with BSE/NSE. All-time high turnover of ₹29,810 Cr."
+      "notes": "Annual report filed with BSE/NSE. All-time high turnover of \u20b929,810 Cr."
     },
     {
       "id": "EVT-APOLLO-001",
@@ -58,7 +73,7 @@
       "published_status": "Transcript Published",
       "report_type": "concall",
       "dial_in_info": "Transcript archived in OpenKB wiki",
-      "notes": "Concall conducted and transcript published. Strong order book of ₹800+ Cr highlighted."
+      "notes": "Concall conducted and transcript published. Strong order book of \u20b9800+ Cr highlighted."
     },
     {
       "id": "EVT-BEL-001",
