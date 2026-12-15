@@ -9,7 +9,7 @@
 
 An institutional-grade Indian equity research and financial intelligence platform powered by **pure vectorless PageIndex tree reasoning** and **deterministic quantitative SQL**. It pairs audited financial statement metrics (via serverless AWS Lambda + Cloud MySQL APIs) with qualitative disclosures from annual reports, exchange filings, and earnings concall transcripts — with exact `[SRC-n]` / `[SQL-n]` page-level citations and zero vector databases or embedding models.
 
-![Financial-Rag Platform Preview](demo.png)
+![Financial-Rag Platform Preview](demo1.png)
 
 ---
 
