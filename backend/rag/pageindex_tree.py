@@ -21,7 +21,6 @@ import sqlite3
 import time
 import uuid
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from rag.retriever_openkb import (
@@ -490,6 +489,7 @@ class PageIndexTreeReasoner:
             GROQ_MODEL = "openai/gpt-oss-20b"
         self.groq_api_key = GROQ_API_KEY
         self.model = GROQ_MODEL
+        self._groq_client = None
 
     def _load_matching_docs(
         self, symbol_filter: Optional[Sequence[str]], doc_type_filter: str = "both"
@@ -602,11 +602,12 @@ class PageIndexTreeReasoner:
                 'Return strict JSON only: {"node_keys": ["D0:0001"], "thinking": "concise 1-sentence reason"}'
             )
 
-            client = Groq(api_key=self.groq_api_key, timeout=6.0)
+            if self._groq_client is None:
+                self._groq_client = Groq(api_key=self.groq_api_key, timeout=6.0)
             extra_kwargs: Dict[str, Any] = {}
             if "gpt-oss" in self.model.lower():
                 extra_kwargs["reasoning_effort"] = "low"
-            resp = client.chat.completions.create(
+            resp = self._groq_client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": "You are a PageIndex tree-navigation engine. Return valid JSON only."},

@@ -7,7 +7,8 @@ import threading
 import time
 import uuid
 from contextlib import asynccontextmanager
-from typing import Optional, List, Dict, Any, Union
+from datetime import date
+from typing import Optional, List, Dict, Any
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Header, Query
@@ -15,16 +16,14 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 import json
+import re
 from pydantic import BaseModel
-
-
-
-
 
 
 class ChatMessage(BaseModel):
     role: str
     content: str
+
 
 class ChatCompletionRequest(BaseModel):
     model: str = "openkb"
@@ -34,17 +33,6 @@ class ChatCompletionRequest(BaseModel):
     doc_type: str = "both"
     year: Optional[int] = None
 
-
-
-
-
-
-
-
-try:
-    import httpx as _httpx  # optional, used only by /providers/validate
-except ImportError:
-    _httpx = None  # type: ignore
 
 # ── Make sure project root is on path ────────────────────────────────────────
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -218,31 +206,30 @@ _SLOW_PROVIDERS: set[str] = {"nvidia"}
 # Query text pre-processing
 # ─────────────────────────────────────────────────────────────────────────────
 
-import re as _re
+def _current_completed_fy() -> int:
+    today = date.today()
+    return today.year if today.month >= 4 else today.year - 1
 
-# BUG-FIX: "from FY23 onward" / "since FY22" / "FY23 onwards" resolved to only
-# the anchor year by the retriever's year extractor, missing subsequent years.
-# We rewrite such phrases to explicit ranges before the query hits the pipeline.
-_CURRENT_FY = 2025  # update each year
 
 def _expand_onward_years(query: str) -> str:
     """
     Rewrite 'from FY23 onward/onwards/forward/to present/to date/since FY23'
-    to 'FY23, FY24, FY25' so the retriever year extractor sees all years.
-    Only rewrites when the anchor year is ≤ _CURRENT_FY.
+    to 'FY23, FY24, ...' up to the latest completed Indian FY.
     """
-    pattern = _re.compile(
+    max_fy = _current_completed_fy()
+    pattern = re.compile(
         r'\b(?:from\s+)?(?:FY|fy)?(\d{2,4})\s*'
         r'(?:onward(?:s)?|forward|to\s+(?:present|date|now)|onwards?)'
         r'|\bsince\s+(?:FY|fy)?(\d{2,4})\b',
-        _re.IGNORECASE,
+        re.IGNORECASE,
     )
-    def _replace(m: _re.Match) -> str:
+
+    def _replace(m: re.Match) -> str:
         raw = m.group(1) or m.group(2)
-        yr  = int(raw) if int(raw) > 100 else 2000 + int(raw)
-        if yr > _CURRENT_FY:
-            return m.group(0)  # future year — leave as-is
-        years = list(range(yr, _CURRENT_FY + 1))
+        yr = int(raw) if int(raw) > 100 else 2000 + int(raw)
+        if yr > max_fy:
+            return m.group(0)
+        years = list(range(yr, max_fy + 1))
         fy_list = ", ".join(f"FY{y}" for y in years)
         log.info(f"[server] year-expand: '{m.group(0)}' → '{fy_list}'")
         return fy_list
@@ -443,14 +430,26 @@ async def _run_query(req: QueryRequest) -> dict:
         final_message = result_state["messages"][-1].content
 
         from rag.rag_engine import _count_citations, _build_sources_list
-        sources = _build_sources_list([], symbol=req.symbol)
+        used_sql = any(
+            getattr(m, "name", "") in {
+                "get_financial_summary", "get_profit_loss", "get_balance_sheet",
+                "get_cash_flow", "get_quarterly_results", "get_growth_metrics", "get_shareholding",
+            }
+            for m in result_state.get("messages", [])
+        )
+        eff_sym = req.symbol
+        if not eff_sym:
+            from agent.entity_registry import resolve_entity
+            resolved = resolve_entity(req.query)
+            eff_sym = resolved[0] if resolved else None
+        sources = _build_sources_list([], symbol=eff_sym, has_sql=used_sql)
         citations = _count_citations(final_message, sources)
 
         return {
             "answer":        final_message,
             "model_used":    "openai/gpt-oss-120b (ReAct Agent)",
             "chunks_used":   0,
-            "sql_rows":      0,
+            "sql_rows":      1 if used_sql else 0,
             "insights":      0,
             "latency_sec":   0,
             "pipeline_mode": "react_agent",
@@ -475,7 +474,7 @@ async def _run_query(req: QueryRequest) -> dict:
 
         symbol_list = [req.symbol] if req.symbol else None
         chunks = PageIndexTreeReasoner().retrieve(
-            query=req.query, symbol_filter=symbol_list, top_k=12
+            query=req.query, symbol_filter=symbol_list, doc_type=req.doc_type, top_k=12
         ).chunks
 
         response = generate_answer(
@@ -523,33 +522,22 @@ async def providers_endpoint():
 
 @app.get("/providers/validate")
 async def providers_validate():
-    """
-    Validate all providers by checking their model slugs are still live.
-    Returns a dict of provider_id → {ok, error}.
-    Useful for debugging 'all providers failed' errors without running a full query.
-    """
+    """Validate configured LLM providers live and refresh the server cache."""
+    healthy = await _validate_all_providers_async()
+    healthy_ids = {p["id"] for p in healthy}
     try:
         from rag.rag_engine import build_provider_catalogue
         cat = build_provider_catalogue()
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Cannot load catalogue: {e}")
 
-    if _httpx is None:
-        raise HTTPException(status_code=501, detail="pip install httpx to use this endpoint")
-
-    import httpx
-    results = {}
-    async with httpx.AsyncClient(timeout=10) as client:
-        for entry in cat:
-            pid = entry.id
-            if pid.startswith("ollama"):
-                results[pid] = {"ok": None, "note": "skipped (local)"}
-                continue
-            if pid in _SLOW_PROVIDERS:
-                results[pid] = {"ok": None, "note": "skipped (slow, validate manually)"}
-                continue
-            results[pid] = {"ok": True, "note": "not validated (extend this endpoint)"}
-    return results
+    return {
+        e.id: {
+            "ok": None if e.id in _SLOW_PROVIDERS else (e.id in healthy_ids),
+            "label": e.label,
+        }
+        for e in cat
+    }
 
 
 @app.get("/health")

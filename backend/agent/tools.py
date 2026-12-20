@@ -339,10 +339,13 @@ def _extract_fy_years_from_query(query: str) -> Optional[List[int]]:
     return sorted(years) if years else None
 
 
-def _format_dict_table(title: str, rows: List[Dict[str, Any]], max_cols: int = 12) -> str:
+def _format_dict_table(title: str, rows: List[Dict[str, Any]], max_cols: int = 20) -> str:
     if not rows:
         return ""
     keys: List[str] = []
+    for priority_key in ("fiscal_year", "period_end", "as_of_date", "action_date"):
+        if any(priority_key in r for r in rows):
+            keys.append(priority_key)
     for r in rows:
         for k in r.keys():
             if k not in keys and k not in {"symbol", "is_consolidated", "period_type"}:

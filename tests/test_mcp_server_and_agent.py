@@ -263,7 +263,7 @@ class TestAgentWiredToMCP(unittest.TestCase):
 
     def test_legacy_atomic_decomposer_removed_and_rag_engine_fallback_works(self) -> None:
         import importlib
-        for legacy_pkg in ("decomposer", "synthesis", "fusion"):
+        for legacy_pkg in ("decomposer", "synthesis", "fusion", "rag.agentic_retriever", "rag.section_router", "utils.query_metrics"):
             with self.assertRaises(ModuleNotFoundError):
                 importlib.import_module(legacy_pkg)
 
@@ -298,6 +298,43 @@ class TestAgentWiredToMCP(unittest.TestCase):
         self.assertEqual(resp.pipeline_mode, "mcp_fallback")
         self.assertEqual(resp.sql_rows, 1)
         self.assertIn("218.0", resp.answer)
+
+    def test_format_dict_table_keeps_eps_and_all_columns(self) -> None:
+        row = {
+            "period_end": "2026-03-31", "fiscal_year": "FY2026", "sales": 904, "expenses": 686,
+            "operating_profit": 218, "opm_pct": 24, "other_income": 6, "interest": 47,
+            "depreciation": 22, "profit_before_tax": 155, "tax_pct": 31, "net_profit": 107,
+            "eps": 3.16, "dividend_payout_pct": 8,
+        }
+        md = agent_tools._format_dict_table("P&L", [row])
+        self.assertIn("eps", md)
+        self.assertIn("3.16", md)
+        self.assertIn("dividend_payout_pct", md)
+
+
+class TestFastPipelineWiring(unittest.IsolatedAsyncioTestCase):
+    async def test_fast_pipeline_forwards_doc_type_and_year_async(self) -> None:
+        from unittest.mock import AsyncMock
+        from rag.fast_pipeline import FastRAGPipeline
+        from rag.pageindex_tree import TreeReasoningResult
+
+        pipe = FastRAGPipeline()
+        fake_sql_tool = MagicMock()
+        fake_sql_tool.ainvoke = AsyncMock(return_value="## APOLLO\nEBITDA: 218")
+        with patch.object(pipe.reasoner, "retrieve", return_value=TreeReasoningResult()) as mock_ret, \
+             patch("rag.fast_pipeline.get_financial_data", fake_sql_tool):
+            ctx = await pipe._prepare_query_context(
+                query="What was EBITDA and order book?",
+                symbol="APOLLO",
+                doc_type="concall",
+                year=2026,
+            )
+
+        mock_ret.assert_called_once_with(query="What was EBITDA and order book?", symbol_filter=["APOLLO"], doc_type="concall", top_k=8)
+        fake_sql_tool.ainvoke.assert_awaited_once()
+        sql_args = fake_sql_tool.ainvoke.await_args.args[0]
+        self.assertIn("FY2026", sql_args["metric_query"])
+        self.assertEqual(ctx["sources"][0]["year"], "FY2026")
 
 
 if __name__ == "__main__":

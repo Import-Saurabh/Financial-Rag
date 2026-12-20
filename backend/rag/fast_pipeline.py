@@ -14,8 +14,6 @@ from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
 from agent.entity_registry import aresolve_entity
 from agent.tools import get_financial_data, get_live_price
-from config.settings import GROQ_API_KEY
-from groq import AsyncGroq
 from rag.rag_engine import _count_citations, stream_provider_tokens
 from rag.pageindex_tree import PageIndexTreeReasoner
 from rag.retriever_openkb import RetrievedChunk
@@ -25,17 +23,17 @@ log = logging.getLogger(__name__)
 # System prompt optimized for clear, grounded, and trust-building financial synthesis
 _FAST_SYSTEM_PROMPT = """\
 You are an institutional Indian Equity Research Analyst.
-Your task is to answer the user's financial query using the verified data provided below.
+Your task is to answer the user's financial query using ONLY the verified data provided below.
 
 Guidelines:
-1. Grounding & Trust: Rely strictly on the provided financial metrics and document excerpts. Never hallucinate or assume metrics.
-2. Exact Citations: You MUST cite your sources using strict ASCII square brackets like [SRC-1], [SRC-2], or [SQL-1] (never 【SRC-1】) immediately next to key claims, guidance, and metrics (e.g., "Management projects 20% revenue growth in FY25 [SRC-1]"). This allows the user to click and inspect the exact page in the side drawer.
+1. Grounding & Strict Non-Speculation: Rely strictly on the provided `[SQL-N]` metrics and `[SRC-N]` document excerpts. NEVER hallucinate metrics or bring in outside product/program names, contract names, or guidance from memory.
+2. Exact Citations: Cite your sources using strict ASCII square brackets like `[SRC-1]`, `[SRC-2]`, or `[SQL-1]` (never 【SRC-1】) immediately next to claims and numbers so users can inspect the exact page.
 3. Structure & Readability:
    - Lead directly with the executive answer — NEVER output internal planning notes, preambles, or "Let's craft..." commentary.
    - Use **bold** for key metrics, tickers, and financial ratios.
    - Use bullet points and clean GitHub-Flavored Markdown tables for comparisons.
-   - Provide a distinct section for "Guidance & Forward Outlook" when qualitative commentary is available.
-4. Transparency: If a specific year or breakdown is missing from the data, explicitly state it.
+   - Include a "Guidance & Forward Outlook" section ONLY when the provided `[SRC-N]` excerpts actually contain qualitative guidance; otherwise omit it or state briefly that no guidance was found in the retrieved excerpts.
+4. Transparency: If a specific year, ratio, or qualitative detail is missing from the provided data, explicitly state it.
 """
 
 _pipeline_instance: Optional[FastRAGPipeline] = None
@@ -76,7 +74,6 @@ def _extract_charts_from_answer(final_answer: str, ticker: Optional[str]) -> Lis
 
 class FastRAGPipeline:
     def __init__(self) -> None:
-        self.groq_client = AsyncGroq(api_key=GROQ_API_KEY) if GROQ_API_KEY else None
         self.model = "openai/gpt-oss-120b"
         self.reasoner = PageIndexTreeReasoner()
 
@@ -84,11 +81,13 @@ class FastRAGPipeline:
         self,
         ticker_list: List[str],
         query: str,
+        doc_type: str = "both",
     ) -> Tuple[str, List[RetrievedChunk]]:
         try:
             tree_res = self.reasoner.retrieve(
                 query=query,
                 symbol_filter=ticker_list if ticker_list else None,
+                doc_type=doc_type,
                 top_k=8,
             )
             chunks = tree_res.chunks
@@ -137,34 +136,59 @@ class FastRAGPipeline:
                 log.warning(f"[fast_pipeline] Entity resolution error: {exc}")
 
         q_lower = query.lower()
-        is_price_query = any(w in q_lower for w in ["price", "cmp", "trading at", "quote", "52 week", "high", "low"])
-        is_doc_only = any(w in q_lower for w in ["risk", "guidance", "management", "concall", "transcript", "strategy", "who is", "chairman"])
-        is_sql_only = (
-            any(w in q_lower for w in ["ebitda", "pe ratio", "balance sheet", "cash flow", "roe", "roce"])
-            and not is_doc_only
+        is_price_query = bool(re.search(r"\b(?:price|cmp|trading at|quote|52[\s\-]?week|52w|day high|day low)\b", q_lower))
+        has_qual_kw = any(
+            w in q_lower
+            for w in (
+                "risk", "guidance", "outlook", "management", "concall", "transcript",
+                "strategy", "order book", "backlog", "segment", "who is", "chairman",
+                "why", "explain", "driver", "overview", "business",
+            )
         )
+        has_quant_kw = any(
+            w in q_lower
+            for w in (
+                "revenue", "sales", "profit", "pat", "ebitda", "ebit", "margin", "opm",
+                "roe", "roce", "eps", "pe ratio", "balance sheet", "cash flow", "fcf",
+                "debt", "borrowings", "cagr", "dividend", "shareholding", "quarter",
+            )
+        )
+        is_doc_only = has_qual_kw and not has_quant_kw
+        is_sql_only = has_quant_kw and not has_qual_kw and doc_type == "both"
 
         tasks = []
         task_names = []
 
-        def timed_call(fn, name: str):
+        async def _timed_docs() -> Tuple[str, List[RetrievedChunk]]:
             t_sub = time.perf_counter()
-            res = fn()
+            res = await loop.run_in_executor(
+                None,
+                lambda: self._fetch_docs_and_chunks(tickers_to_query, query, doc_type=doc_type),
+            )
+            log.info(f"[fast_pipeline] Sub-task 'docs' completed in {time.perf_counter() - t_sub:.2f}s")
+            return res
+
+        async def _timed_coro(coro, name: str):
+            t_sub = time.perf_counter()
+            res = await coro
             log.info(f"[fast_pipeline] Sub-task '{name}' completed in {time.perf_counter() - t_sub:.2f}s")
             return res
 
         tickers_to_query = [ticker] if ticker else []
 
         if not is_sql_only:
-            tasks.append(loop.run_in_executor(None, lambda: timed_call(lambda: self._fetch_docs_and_chunks(tickers_to_query, query), "docs")))
+            tasks.append(_timed_docs())
             task_names.append("docs")
 
         if not is_doc_only and ticker:
-            tasks.append(loop.run_in_executor(None, lambda: timed_call(lambda: get_financial_data.invoke({"symbols": [ticker], "metric_query": query}), "sql")))
+            sql_query = query
+            if year and str(year) not in query and f"fy{str(year)[-2:]}" not in q_lower:
+                sql_query = f"{query} FY{year}"
+            tasks.append(_timed_coro(get_financial_data.ainvoke({"symbols": [ticker], "metric_query": sql_query}), "sql"))
             task_names.append("sql")
 
-        if (is_price_query or "price" in q_lower) and ticker:
-            tasks.append(loop.run_in_executor(None, lambda: timed_call(lambda: get_live_price.invoke({"symbols": [ticker]}), "price")))
+        if is_price_query and ticker:
+            tasks.append(_timed_coro(get_live_price.ainvoke({"symbols": [ticker]}), "price"))
             task_names.append("price")
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -212,7 +236,7 @@ class FastRAGPipeline:
             sources.append({
                 "id": "SQL-1",
                 "symbol": ticker or "NIFTY",
-                "year": "FY24-FY25",
+                "year": f"FY{year}" if year else "Multi-Year",
                 "doc_type": "sql_data",
                 "doc_label": "Audited Financial Database (BSE/NSE)",
                 "file_name": f"{ticker or 'Equity'}_Audited_Filings.csv",

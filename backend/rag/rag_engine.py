@@ -8,7 +8,7 @@ import httpx
 import requests
 
 from config.settings import (
-    GROQ_API_KEY, GROQ_MODEL, GROQ_FALLBACK_MODEL,
+    GROQ_API_KEY,
     GROQ_MAX_TOKENS, GROQ_TEMPERATURE,
 )
 from rag.retriever_openkb import RetrievedChunk
@@ -17,17 +17,15 @@ from utils.logger import get_logger
 log = get_logger(__name__)
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Validation result cache  (populated by validate_provider / validate_all)
+# Validation result cache  (populated by validate_all_providers)
 # ─────────────────────────────────────────────────────────────────────────────
 _HEALTHY_PROVIDERS: List["ProviderEntry"] = []
-_VALIDATION_TS: float = 0.0
 
 # ─────────────────────────────────────────────────────────────────────────────
 # API endpoints
 # ─────────────────────────────────────────────────────────────────────────────
 GROQ_API_URL       = "https://api.groq.com/openai/v1/chat/completions"
 OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
-NVIDIA_API_URL     = "https://integrate.api.nvidia.com/v1/chat/completions"
 GEMINI_API_URL     = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -376,7 +374,7 @@ def validate_all_providers(catalogue: Optional[List["ProviderEntry"]] = None) ->
     Updates the module-level _HEALTHY_PROVIDERS cache and returns healthy list.
     Skips NVIDIA NIM (known slow — validated separately).
     """
-    global _HEALTHY_PROVIDERS, _VALIDATION_TS
+    global _HEALTHY_PROVIDERS
 
     if catalogue is None:
         catalogue = build_provider_catalogue()
@@ -397,16 +395,8 @@ def validate_all_providers(catalogue: Optional[List["ProviderEntry"]] = None) ->
             log.warning(f"[validate] {entry.id}: X unhealthy — {err}")
 
     _HEALTHY_PROVIDERS = healthy
-    _VALIDATION_TS     = time.time()
     log.info(f"[validate] {len(healthy)}/{len(catalogue)} providers healthy")
     return healthy
-
-
-def get_healthy_providers() -> List["ProviderEntry"]:
-    """Return cached healthy providers; rebuild if cache is empty."""
-    if _HEALTHY_PROVIDERS:
-        return _HEALTHY_PROVIDERS
-    return validate_all_providers()
 
 
 
@@ -463,7 +453,8 @@ def get_provider(
             "  ollama serve && ollama pull qwen2.5:7b\n"
         )
     if provider_id:
-        matches = [e for e in catalogue if e.id == provider_id]
+        req_id = _PROVIDER_ID_ALIASES.get(provider_id.strip().lower(), provider_id.strip())
+        matches = [e for e in catalogue if e.id == req_id]
         if not matches:
             valid = ", ".join(e.id for e in catalogue)
             raise ValueError(f"Provider '{provider_id}' not found. Available: {valid}")
