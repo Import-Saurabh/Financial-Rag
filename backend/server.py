@@ -139,27 +139,6 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         log.warning(f"[server] FastRAGPipeline pre-warm failed: {e}")
 
-    # Warm the synthesis pipeline (decomposer + MySQL SchemaBridge + fusion).
-    # This is the atomic/SQL pipeline. It's optional at runtime (rag_engine.py
-    # degrades to vector-only if it's unavailable), but we still probe it here
-    # so a MySQL problem shows up as a clear WARNING in the startup log instead
-    # of silently degrading every query to vector-only with no visible signal.
-    try:
-        from rag.rag_engine import _get_synthesis_pipeline
-        loop = asyncio.get_event_loop()
-        pipeline = await loop.run_in_executor(None, _get_synthesis_pipeline)
-        if pipeline is not None:
-            log.info("[server] SynthesisPipeline (MySQL atomic pipeline) warm OK")
-        else:
-            log.warning(
-                "[server] SynthesisPipeline unavailable at startup — queries will "
-                "run vector-only until it self-heals (retries every "
-                "30s once a query calls it again). Check MySQL is reachable "
-                "(DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD)."
-            )
-    except Exception as e:
-        log.warning(f"[server] SynthesisPipeline warm check failed: {e}")
-
     elapsed = time.perf_counter() - t0
     log.info(f"[server] All models warm in {elapsed:.1f}s — ready for queries")
 
@@ -469,7 +448,7 @@ async def _run_query(req: QueryRequest) -> dict:
 
         return {
             "answer":        final_message,
-            "model_used":    "llama-3.1-8b-instant (ReAct Agent)",
+            "model_used":    "openai/gpt-oss-120b (ReAct Agent)",
             "chunks_used":   0,
             "sql_rows":      0,
             "insights":      0,
@@ -580,17 +559,18 @@ async def health():
     
     status_details = {}
     
-    # 1. Schema Bridge API reachability
+    # 1. Financial SQL API (MCP backend) reachability
     bridge_ok = False
     try:
         import httpx
-        bridge_url = os.getenv("SCHEMA_BRIDGE_URL", "http://localhost:8000")
+        from config.settings import FINRAG_API_BASE
+        api_base = os.getenv("FINRAG_API_BASE", FINRAG_API_BASE).rstrip("/")
         async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.get(f"{bridge_url}/api/stocks")
+            resp = await client.get(f"{api_base}/api/v1/health")
             bridge_ok = resp.status_code == 200
-    except Exception as e:
+    except Exception:
         bridge_ok = False
-    status_details["schema_bridge"] = "ok" if bridge_ok else "unreachable"
+    status_details["financial_api"] = "ok" if bridge_ok else "unreachable"
     
     # 2. OpenKB wiki directory check
     wiki_path = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki", "wiki", "summaries")

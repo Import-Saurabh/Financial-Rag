@@ -924,43 +924,6 @@ def _call_with_retry(system_prompt: str, user_prompt: str,
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# [SYNTHESIS] Lazy-init pipeline singleton
-# One instance is shared for the process lifetime (stateless + thread-safe).
-#
-# Retry-with-cooldown instead of a permanent "unavailable" sentinel: server.py
-# is a long-running process (that's the whole point — see its docstring), so
-# if construction fails once (e.g. MySQL container still starting up when the
-# first query lands), we don't want that to disable the synthesis pipeline
-# until someone manually restarts the server. Retry after a short cooldown
-# instead, so it self-heals once the dependency actually comes up.
-# ─────────────────────────────────────────────────────────────────────────────
-_synthesis_pipeline = None
-_synthesis_pipeline_failed_at: float = 0.0
-_SYNTHESIS_RETRY_COOLDOWN_SEC = 30.0
-
-def _get_synthesis_pipeline():
-    global _synthesis_pipeline, _synthesis_pipeline_failed_at
-    if _synthesis_pipeline is None:
-        now = time.time()
-        if now - _synthesis_pipeline_failed_at < _SYNTHESIS_RETRY_COOLDOWN_SEC:
-            # Still in cooldown from a recent failure — don't hammer a down
-            # dependency on every single query.
-            return None
-        try:
-            from synthesis.pipeline import SynthesisPipeline
-            _synthesis_pipeline = SynthesisPipeline()
-            log.info("[rag_engine] SynthesisPipeline initialised")
-        except Exception as exc:
-            log.warning(
-                f"[rag_engine] SynthesisPipeline unavailable: {exc} — using legacy path "
-                f"(will retry in {_SYNTHESIS_RETRY_COOLDOWN_SEC:.0f}s)"
-            )
-            _synthesis_pipeline_failed_at = now
-            return None
-    return _synthesis_pipeline
-
-
-# ─────────────────────────────────────────────────────────────────────────────
 # RAGResponse
 # ─────────────────────────────────────────────────────────────────────────────
 @dataclass
@@ -1099,61 +1062,33 @@ def _build_user_prompt_legacy(
 # ─────────────────────────────────────────────────────────────────────────────
 def _build_sources_list(
     chunks: List[RetrievedChunk],
-    synthesis_result=None,
     symbol: Optional[str] = None,
+    has_sql: bool = False,
 ) -> List[dict]:
     """
     Build a deduplicated sources list.
 
     Priority order:
-      1. SQL-derived sources (from SynthesisResult atoms / bridge results)
+      1. SQL-derived source (from MCP financial summary when available)
       2. Vector chunks that match the resolved symbol
       3. Remaining vector chunks (only if nothing else matched)
 
     This prevents the user seeing "APOLLO Concall FY2026" when querying HAL.
     """
     sources: List[dict] = []
-    seen = set()  # (symbol, year, doc_type) dedup key
+    seen = set()  # (symbol, year, doc_type, section, page) dedup key
 
     resolved_sym = (symbol or "").upper().strip()
 
-    # --- 1. SQL-derived sources (most authoritative) ---
-    if synthesis_result is not None:
-        sr = synthesis_result
-        sql_rows_used = getattr(sr, "sql_rows", 0) or 0
-        atoms = getattr(sr, "atoms", []) or []
-        if sql_rows_used > 0 and atoms:
-            for atom in atoms:
-                a_sym = getattr(atom, "symbol", "") or resolved_sym
-                a_years = getattr(atom, "years", []) or []
-                sub_type = getattr(atom, "sub_type", "")
-                # Determine doc_type from sub_type
-                if sub_type in ("shareholding", "shareholding_pattern", "ownership"):
-                    a_doc = "shareholding"
-                else:
-                    a_doc = "sql_data"
-                for yr in (a_years or [0]):
-                    key = (a_sym.upper(), yr, a_doc)
-                    if key not in seen:
-                        seen.add(key)
-                        sources.append({
-                            "symbol": a_sym.upper(),
-                            "year": yr,
-                            "doc_type": a_doc,
-                            "section": f"SQL: {sub_type}",
-                            "page": "",
-                            "score": 1.0,
-                        })
-        # If we have SQL but no atoms with years, add a generic SQL source
-        if sql_rows_used > 0 and not sources and resolved_sym:
-            sources.append({
-                "symbol": resolved_sym,
-                "year": "",
-                "doc_type": "sql_data",
-                "section": "Structured Database",
-                "page": "",
-                "score": 1.0,
-            })
+    if has_sql and resolved_sym:
+        sources.append({
+            "symbol": resolved_sym,
+            "year": "",
+            "doc_type": "sql_data",
+            "section": "Structured Database (MCP)",
+            "page": "",
+            "score": 1.0,
+        })
 
     # --- 2. Vector chunks (prefer matching symbol) ---
     matching_chunks = []
@@ -1185,7 +1120,6 @@ def _build_sources_list(
             })
 
     # Only add non-matching chunks if we have ZERO sources at all (complete fallback)
-    # This prevents showing "APOLLO Concall FY2026" when the user asked about HAL
     if not sources:
         for c in other_chunks:
             sym = getattr(c, "symbol", "").upper()
@@ -1217,8 +1151,31 @@ def _count_citations(answer_text: str, sources: list) -> int:
     return max(len(sources), inline_count)
 
 
+def _fetch_mcp_sql_fallback(query: str, symbol: Optional[str]) -> tuple[str, Optional[str]]:
+    """Fetch structured financial data via MCP-backed tools without AtomicDecomposer."""
+    eff_symbol = symbol.upper().strip() if symbol else None
+    if not eff_symbol:
+        try:
+            from agent.entity_registry import resolve_entity
+            resolved = resolve_entity(query)
+            if resolved:
+                eff_symbol = resolved[0].upper()
+        except Exception:
+            pass
+    if not eff_symbol:
+        return "", None
+    try:
+        from agent.tools import get_financial_data
+        out = str(get_financial_data.invoke({"symbols": [eff_symbol], "metric_query": query}))
+        if out.strip() and "No structured financial data" not in out and "Error retrieving" not in out:
+            return out.strip(), eff_symbol
+    except Exception as exc:
+        log.warning(f"[rag_engine] MCP fallback fetch failed: {exc}")
+    return "", eff_symbol
+
+
 # ─────────────────────────────────────────────────────────────────────────────
-# Main entry point  [SYNTHESIS-PATCHED]
+# Main entry point (MCP + PageIndex fallback path)
 # ─────────────────────────────────────────────────────────────────────────────
 def generate_answer(
     query:          str,
@@ -1230,20 +1187,11 @@ def generate_answer(
     years:          Optional[List[int]] = None,   # legacy alias
     provider_id:    Optional[str]       = None,
     auto:           bool                = False,
-    symbol:         Optional[str]       = None,   # NEW: forwarded to pipeline
+    symbol:         Optional[str]       = None,
 ) -> RAGResponse:
     """
-    Generate a cited answer using the full synthesis pipeline.
-
-    New parameters vs previous version
-    ────────────────────────────────────
-    symbol   — company ticker, forwarded to SynthesisPipeline so the
-               decomposer can inject it onto atoms whose symbol could
-               not be inferred from the query text alone.
-
-    All other parameters are unchanged from the previous version.
+    Generate a cited answer using MCP structured financials + PageIndex chunks.
     """
-    # Back-compat aliases
     if resolved_years is None and years is not None:
         resolved_years = years
     catalogue = build_provider_catalogue()
@@ -1251,10 +1199,9 @@ def generate_answer(
     t0        = time.time()
     last_err  = None
 
-    # Check if pipeline is available to try SQL resolution
-    pipeline = _get_synthesis_pipeline()
+    sql_context, eff_symbol = _fetch_mcp_sql_fallback(query, symbol)
 
-    if not chunks and pipeline is None:
+    if not chunks and not sql_context:
         return RAGResponse(
             answer=(
                 "No relevant documents found for this query.\n"
@@ -1267,73 +1214,31 @@ def generate_answer(
             sources=[], tokens_used=0, latency_sec=0.0,
         )
 
-
-
     for entry in entries:
         log.info(f"  → {entry.label}")
 
-        # ── [SYNTHESIS] Build (system, user) via the pipeline ─────────────────
-        pipeline = _get_synthesis_pipeline()
-        charts   = []
-        sr       = None
+        system_prompt = {
+            "annual_report": ANNUAL_SYSTEM_PROMPT,
+            "concall":       CONCALL_SYSTEM_PROMPT,
+        }.get(doc_type, COMBINED_SYSTEM_PROMPT)
 
-        if pipeline is not None:
-            try:
-                sr = pipeline.run(
-                    query          = query,
-                    chunks         = chunks,
-                    symbol         = symbol,
-                    resolved_years = resolved_years,
-                    explicit_years = explicit_years,
-                    doc_type       = doc_type,
-                    model          = entry.model,
-                )
-                system_prompt = sr.system_prompt
-                user_prompt   = sr.user_prompt
-                pipeline_mode = sr.pipeline_mode
-                sql_rows      = sr.sql_rows
-                n_insights    = sr.insights
-                charts        = getattr(sr, "charts", [])
-                safe_chunks   = chunks   # pipeline manages its own budget
-
-                if sr.warnings:
-                    for w in sr.warnings:
-                        log.warning(f"  [synthesis] {w}")
-
-                log.info(
-                    f"  [synthesis] mode={pipeline_mode} | "
-                    f"sql_rows={sql_rows} insights={n_insights} "
-                    f"chunks_used={sr.chunks_used} charts={len(charts)}"
-                )
-
-            except Exception as exc:
-                log.warning(
-                    f"  [synthesis] pipeline raised unexpectedly: {exc} "
-                    f"— falling back to legacy prompts"
-                )
-                pipeline = None   # trigger legacy path below
-
-        # ── Legacy path (synthesis unavailable or crashed) ────────────────────
-        if pipeline is None:
-            legacy_system = {
-                "annual_report": ANNUAL_SYSTEM_PROMPT,
-                "concall":       CONCALL_SYSTEM_PROMPT,
-            }.get(doc_type, COMBINED_SYSTEM_PROMPT)
-
-            safe_chunks = _trim_chunks_to_budget(
-                chunks, legacy_system,
-                _build_user_prompt_legacy(query, "", doc_type, resolved_years, explicit_years),
-                entry,
-            )
-            context       = _build_context_legacy(safe_chunks)
-            system_prompt = legacy_system
-            user_prompt   = _build_user_prompt_legacy(
-                query, context, doc_type, resolved_years, explicit_years,
-            )
-            pipeline_mode = "vector_only"
-            sql_rows      = 0
-            n_insights    = 0
-            charts        = []
+        safe_chunks = _trim_chunks_to_budget(
+            chunks, system_prompt,
+            _build_user_prompt_legacy(query, sql_context, doc_type, resolved_years, explicit_years),
+            entry,
+        )
+        doc_context = _build_context_legacy(safe_chunks)
+        combined_parts = []
+        if sql_context:
+            combined_parts.append(f"=== AUDITED FINANCIAL DATA (SQL / MCP) ===\n{sql_context}")
+        if doc_context:
+            combined_parts.append(doc_context)
+        context = "\n\n".join(combined_parts)
+        user_prompt = _build_user_prompt_legacy(
+            query, context, doc_type, resolved_years, explicit_years,
+        )
+        pipeline_mode = "mcp_fallback" if sql_context else "vector_only"
+        sql_rows      = 1 if sql_context else 0
 
         # ── LLM call ──────────────────────────────────────────────────────────
         try:
@@ -1344,14 +1249,13 @@ def generate_answer(
             answer  = msg.get("content") or msg.get("reasoning") or ""
             usage   = result.get("usage", {})
 
-
             log.info(
                 f"  LLM OK [{entry.label}]: "
                 f"{usage.get('completion_tokens', 0)} tokens | "
                 f"{latency:.1f}s | {len(safe_chunks)}/{len(chunks)} chunks"
             )
 
-            sources_list = _build_sources_list(safe_chunks, sr, symbol)
+            sources_list = _build_sources_list(safe_chunks, eff_symbol, has_sql=bool(sql_context))
             resp_obj = RAGResponse(
                 answer        = answer,
                 model_used    = entry.label,
@@ -1360,13 +1264,11 @@ def generate_answer(
                 tokens_used   = usage.get("total_tokens", 0),
                 latency_sec   = round(latency, 2),
                 sql_rows      = sql_rows,
-                insights      = n_insights,
+                insights      = 0,
                 pipeline_mode = pipeline_mode,
-                charts        = charts,
+                charts        = [],
                 citations     = _count_citations(answer, sources_list),
             )
-
-
             return resp_obj
 
 

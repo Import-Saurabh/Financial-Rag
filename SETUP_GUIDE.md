@@ -48,10 +48,9 @@ Financial-Rag/
 │   ├── mcp_server.py          # FastMCP server for IDEs / Claude / Cursor
 │   ├── auth.py                # RBAC authentication & user manager
 │   ├── config/settings.py     # Central runtime configuration & model routing
-│   ├── rag/                   # Hybrid retrieval engine, OpenKB wiki retriever
-│   ├── decomposer/            # Temporal resolver & query decomposition
-│   ├── fusion/                # Concall-to-SQL reconciliation & contradiction detector
-│   ├── schema_bridge/         # Quantitative HTTP client to serverless SQL Lambda
+│   ├── rag/                   # PageIndex tree-reasoning retriever & FastRAGPipeline
+│   ├── agent/                 # EntityRegistry & LangGraph MCP-backed ReAct agent
+│   ├── schema_bridge/         # Deterministic financial ratio computation (metric_computer.py)
 │   └── data/openkb_wiki/      # Hierarchical structured knowledge store (BSE filings, entities)
 ├── frontend-app/              # Modern React 19 + Vite + Tailwind CSS UI
 │   ├── src/                   # Components (ChatView, AdminDashboard, Watchlist, Auth)
@@ -256,16 +255,18 @@ python backend/server.py
 ---
 
 ### Option C: Model Context Protocol (MCP) Server
-*Exposes 18+ financial analysis tools to MCP-compatible AI environments (Claude Desktop, Cursor IDE, Antigravity).*
+*Exposes 28 financial analysis, ratio computation, entity resolution, and PageIndex RAG search tools to MCP-compatible AI environments (Claude Desktop, Cursor IDE, Antigravity).*
 
 #### Running over Standard I/O (Default):
 ```bash
 python backend/mcp_server.py
 ```
 
-#### Running over SSE (Server-Sent Events) on Port 8100:
+#### Running over SSE or Streamable HTTP on Port 8100:
 ```bash
 python backend/mcp_server.py --sse
+# or
+python backend/mcp_server.py --http
 ```
 
 #### Adding to Claude Desktop or Cursor Configuration:

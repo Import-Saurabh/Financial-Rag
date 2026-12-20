@@ -205,26 +205,6 @@ def _print_plan(data: Dict[str, Any]) -> None:
     print(f"  Retrieval plan       : {_g(data, 'plan')}")
 
 
-def _print_atoms(data: Dict[str, Any]) -> None:
-    print("\n" + _hr())
-    print("ATOMIC DECOMPOSITION")
-    print(_hr())
-    atoms = _g(data, "atoms")
-    if atoms == _NA or not isinstance(atoms, list):
-        print(f"  {_NA}")
-        return
-    sql_atoms    = [a for a in atoms if a.get("need_type") in
-                     ("quantitative", "comparative", "ownership", "macro", "technical")]
-    vector_atoms = [a for a in atoms if a.get("need_type") in ("qualitative", "forward_looking")]
-    print(f"  Total atoms: {len(atoms)}  (SQL-bound: {len(sql_atoms)}, vector-bound: {len(vector_atoms)})")
-    for a in atoms:
-        print(
-            f"    • [{a.get('need_type','?'):<15}] {a.get('sub_type','?'):<18} "
-            f"metric={a.get('metric','?'):<20} years={a.get('years', [])} "
-            f"conf={a.get('confidence', '?')}"
-        )
-
-
 def _print_retrieval(data: Dict[str, Any]) -> None:
     print("\n" + _hr())
     print("RETRIEVAL")
@@ -391,10 +371,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
     # ── Diagnostics flags ────────────────────────────────────────────────────
     parser.add_argument("--debug", action="store_true",
-                         help="Show full diagnostics: plan, atoms, retrieval, reranker, fusion, timing")
+                         help="Show full diagnostics: plan, retrieval, reranker, fusion, timing")
     parser.add_argument("--trace", action="store_true",
                          help="Print the raw JSON response from the server (implies --debug)")
-    parser.add_argument("--show-atoms",     action="store_true", help="Show atomic decomposition")
     parser.add_argument("--show-plan",      action="store_true", help="Show retrieval plan / intent")
     parser.add_argument("--show-retrieval", action="store_true", help="Show retrieval channel stats")
     parser.add_argument("--show-fusion",    action="store_true", help="Show fusion insights summary")
@@ -408,7 +387,7 @@ def _resolve_show_flags(args: argparse.Namespace) -> None:
     if args.trace:
         args.debug = True
     if args.debug:
-        for flag in ("show_atoms", "show_plan", "show_retrieval", "show_fusion"):
+        for flag in ("show_plan", "show_retrieval", "show_fusion"):
             setattr(args, flag, True)
 
 
@@ -516,8 +495,6 @@ def main() -> None:
     # ── Diagnostic sections (each opt-in, so a plain query stays plain) ────────
     if args.show_plan:
         _print_plan(data)
-    if args.show_atoms:
-        _print_atoms(data)
     if args.show_retrieval:
         _print_retrieval(data)
 

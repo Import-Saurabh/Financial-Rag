@@ -22,9 +22,9 @@ As of **v4.0.0**, Financial-Rag removes all vector embeddings (`SentenceTransfor
 | Challenge in Financial Documents | Vector RAG | Financial-Rag (`PageIndex` + Deterministic SQL) |
 | :--- | :--- | :--- |
 | **Multi-page Tables & Footnotes** | Arbitrary chunking cuts across rows and severs footnotes. | **Exact Node Page Ranges:** Tree nodes store `start_index..end_index` page boundaries and pull intact page content directly from `pageindex.db` / `wiki/sources/*.json`. |
-| **Quantitative Accuracy** | Embeddings blur FY24 actuals vs. FY25 guidance or misread numeric rows. | **Deterministic SQL Stream:** Financial metrics, margins, and ratios bypass text search and query structured tables via the Schema Bridge. |
+| **Quantitative Accuracy** | Embeddings blur FY24 actuals vs. FY25 guidance or misread numeric rows. | **Deterministic SQL + MCP Tools:** Financial metrics, margins, and ratios bypass text search and query structured tables via `mcp_server.py` + `metric_computer.py`. |
 | **Long Annual Reports (200+ pages)** | Top-k similarity retrieves noisy or duplicate sections. | **Two-Stage Tree Reasoning:** Stage 1 reasons over hierarchical TOC skeletons (LLM tree selection with deterministic heuristic fallback); Stage 2 drills down into only the selected nodes' pages. |
-| **Management Claims vs. Audited Numbers** | Cannot verify whether concall commentary matches reported financials. | **Fusion Reconciliation (`backend/fusion/fusion_layer.py`):** Compares transcript numeric claims against SQL actuals (`CONFIRM`, `CONTRADICT`, `FORWARD`) and deduplicates citations with `page_start` preserved. |
+| **Verified Financial Ratios** | LLMs miscalculate multi-table margins, ROE, or EBITDA across conventions. | **Python Metric Computer (`backend/schema_bridge/metric_computer.py`):** Computes EBITDA, EBIT, ROE, ROCE, margins, Debt/Equity, and FCF Margin deterministically from audited statements. |
 | **Zero-Cost Indexing Option** | Requires GPU/CPU embedding passes on every document update. | **Dual Ingestion Engines:** Index PDFs via **PageIndex Cloud API** (`PAGEINDEX_API_KEY`) or locally via **DeepSeek Flash API** / structural TOC extraction (`wiki/summaries/*.md`). |
 
 ---
@@ -33,7 +33,7 @@ As of **v4.0.0**, Financial-Rag removes all vector embeddings (`SentenceTransfor
 
 ```mermaid
 flowchart TD
-    User(["User Query (Web UI / WhatsApp / API)"]) --> API["FastAPI Server :5000"]
+    User(["User Query (Web UI / WhatsApp / MCP Client)"]) --> API["FastAPI Server :5000 / FastMCP Server :8100"]
 
     subgraph Orchestration ["Agentic & Streaming Orchestration"]
         API --> Mode{"Pipeline Mode"}
@@ -42,25 +42,22 @@ flowchart TD
         Fast & ReAct --> Registry["Multi-Sector NSE/BSE EntityRegistry"]
     end
 
-    subgraph QuantStream ["Quantitative Stream — Deterministic SQL"]
-        Registry --> Decomp["Atomic Decomposer & FY Temporal Resolver"]
-        Decomp --> Bridge["Schema Bridge HTTP Client"]
-        Bridge --> Lambda["AWS Lambda REST API"]
+    subgraph QuantStream ["Quantitative Stream — MCP Tools & SQL API"]
+        Registry --> MCP["FastMCP Financial & Ratio Tools (mcp_server.py)"]
+        MCP --> Lambda["AWS Lambda REST API"]
         Lambda --> MarketDB[("Cloud MySQL (ai_hedge_fund)")]
-        Bridge --> Metrics["Derived Metrics & Plotly Charts"]
+        MCP --> Metrics["Derived Ratios (metric_computer.py)"]
     end
 
     subgraph QualStream ["Qualitative Stream — Pure PageIndex"]
-        Registry --> SecRouter["Section & Intent Router"]
-        SecRouter --> TreeReasoner["PageIndexTreeReasoner"]
+        Registry --> TreeReasoner["PageIndexTreeReasoner"]
         TreeReasoner --> PageDB[("pageindex.db + wiki/sources/*.json")]
         PageDB --> Drill["Exact Page Range Drilldown"]
     end
 
-    subgraph Synthesis ["Fusion, Citations & Streaming"]
-        Metrics --> Fusion["Fusion Layer (Claim Extraction & Citation Dedup)"]
-        Drill --> Fusion
-        Fusion --> Providers["Multi-Provider LLM Synthesis (Groq / DeepSeek / Gemini / OpenRouter / NVIDIA / Ollama)"]
+    subgraph Synthesis ["Prompt Synthesis, Citations & Streaming"]
+        Metrics --> Providers["Multi-Provider LLM Synthesis (Groq / DeepSeek / Gemini / OpenRouter / NVIDIA / Ollama)"]
+        Drill --> Providers
         Providers --> Response["Markdown + GFM Tables + Interactive [SRC]/[SQL] Citations"]
     end
 
@@ -95,19 +92,23 @@ Indexed documents live under `backend/data/openkb_wiki/`:
 
 ## Model Context Protocol (MCP) Server
 
-`backend/mcp_server.py` exposes the quantitative and document tools via **FastMCP** (`stdio` and `SSE` transports) for Claude Desktop, Cursor, or Antigravity:
+`backend/mcp_server.py` exposes 28 financial, ratio-computation, entity-resolution, and PageIndex document-search tools via **FastMCP** (`stdio`, `SSE`, and `streamable-http` transports) for Claude Desktop, Cursor, or Antigravity, and powers the internal LangGraph ReAct agent (`backend/agent/`):
 
-- **Financial Statements:** `get_profit_loss`, `get_profit_loss_items`, `get_balance_sheet`, `get_balance_sheet_items`, `get_cash_flow`, `get_cash_flow_items`, `get_quarterly_results`, `get_quarterly_items`
+- **Entity Resolution & Unified Summary:** `resolve_stock_symbol`, `get_financial_summary` (parallel P&L, Balance Sheet, Cash Flow, Growth CAGRs, and Python-computed EBITDA, EBIT, ROE, ROCE, margins, Debt/Equity, and FCF Margin)
+- **Financial Statements (with Indian FY filtering):** `get_profit_loss`, `get_profit_loss_items`, `get_balance_sheet`, `get_balance_sheet_items`, `get_cash_flow`, `get_cash_flow_items`, `get_quarterly_results`, `get_quarterly_items`
 - **Market, Ownership & Corporate Actions:** `get_price`, `get_technicals`, `get_live_market_data`, `get_shareholding`, `get_corporate_actions`, `list_stocks`, `get_stock`
 - **Macro & Growth:** `get_growth_metrics`, `get_eps_trend`, `get_rbi_rates`, `get_market_indices`, `get_forex_commodities`, `get_macro_indicators`
-- **Documents & Telemetry:** `get_documents`, `get_health`, `get_etl_logs`, `get_quality_logs`
+- **Documents (RAG & Catalog) & Telemetry:** `search_company_documents` (PageIndex tree-reasoning search over Annual Reports & Concalls), `get_documents`, `get_health`, `get_etl_logs`, `get_quality_logs`
 
 ```bash
 # stdio transport (default for IDE / desktop clients)
 python backend/mcp_server.py
 
-# SSE transport
+# SSE transport (port 8100)
 python backend/mcp_server.py --sse
+
+# Streamable HTTP transport (port 8100)
+python backend/mcp_server.py --http
 ```
 
 ---
