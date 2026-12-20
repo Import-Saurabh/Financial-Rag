@@ -1,6 +1,3 @@
-from .schema_bridge import (
-    SchemaBridge,
-    BridgeResult,
-    SqlAtomResult,
-    VectorAtomResult,
-)
+from .metric_computer import compute_metrics
+
+__all__ = ["compute_metrics"]
