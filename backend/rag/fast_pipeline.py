@@ -135,15 +135,6 @@ class FastRAGPipeline:
                     ticker, company_name = resolved
             except Exception as exc:
                 log.warning(f"[fast_pipeline] Entity resolution error: {exc}")
-        if not ticker:
-            try:
-                from decomposer.atomic_decomposer import _extract_symbol_fallback
-                fb_sym = _extract_symbol_fallback(query)
-                if fb_sym:
-                    ticker = fb_sym.upper()
-                    company_name = ticker
-            except Exception as exc:
-                log.debug(f"[fast_pipeline] Fallback symbol extraction error: {exc}")
 
         q_lower = query.lower()
         is_price_query = any(w in q_lower for w in ["price", "cmp", "trading at", "quote", "52 week", "high", "low"])
