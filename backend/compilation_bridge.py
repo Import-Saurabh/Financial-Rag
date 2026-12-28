@@ -1,30 +1,25 @@
 #!/usr/bin/env python3
 """
-ingest.py  —  Production ETL orchestration CLI v2
+compilation_bridge.py  —  Production ETL orchestration CLI
 
 MinIO PDFs (annual reports / concalls)
-  -> OpenKB compile (PageIndex + Groq/Llama3)
-  -> MySQL (Ingestion Logs & metadata)
-
-PDFs live in MinIO across two doc-type-specific buckets:
-
-  annual-reports/{symbol_lower}/{filename}.pdf
-  concall-transcripts/{symbol_lower}/{filename}.pdf
+  -> Direct PageIndex ingestion (pageindex.db + wiki/sources + wiki/summaries)
+  -> MySQL (Ingestion logs & metadata)
 
 The stored `minio_key` in MySQL is the full "{bucket}/{key}" path.
 
 Usage:
-    python ingest.py --symbol HAL
-    python ingest.py --symbol HAL --type annual
-    python ingest.py --symbol HAL --type concall
-    python ingest.py --all
-    python ingest.py --all --year 2020
-    python ingest.py --all --batch-size 10
-    python ingest.py --all --dry-run
-    python ingest.py --file annual-reports/bel/2025_Financial_Year_2025_from_bse.pdf
-    python ingest.py --stats
-    python ingest.py --list
-    python ingest.py --report
+    python compilation_bridge.py --symbol HAL
+    python compilation_bridge.py --symbol HAL --type annual
+    python compilation_bridge.py --symbol HAL --type concall
+    python compilation_bridge.py --all
+    python compilation_bridge.py --all --year 2020
+    python compilation_bridge.py --all --batch-size 10
+    python compilation_bridge.py --all --dry-run
+    python compilation_bridge.py --file annual_report/bel/2025_Financial_Year_2025_from_bse.pdf
+    python compilation_bridge.py --stats
+    python compilation_bridge.py --list
+    python compilation_bridge.py --report
 """
 
 from __future__ import annotations
@@ -35,13 +30,11 @@ import json
 import os
 import re
 import sys
-import os
-os.environ['LITELLM_REQUEST_TIMEOUT'] = '60'
 import time
 import traceback
 import tqdm
 
-GLOBAL_PBAR = None
+os.environ["LITELLM_REQUEST_TIMEOUT"] = "60"
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field, asdict
 from datetime import datetime
@@ -84,7 +77,6 @@ except ImportError:
 # ─────────────────────────────────────────────
 # Doc-type -> bucket mapping
 # ─────────────────────────────────────────────
-import os
 MINIO_BUCKET = os.getenv("MINIO_BUCKET", "quantbucket-saurabhh")
 DOC_TYPE_PREFIXES = {
     "annual_report": "annual_report",
@@ -93,45 +85,6 @@ DOC_TYPE_PREFIXES = {
 
 _YEAR_RE = re.compile(r"^(\d{4})")
 _VALID_SYMBOL_RE = re.compile(r"^[A-Z0-9&\-]{2,20}$")
-
-# Matches litellm/Groq's "Request too large" TPM error, e.g.:
-#   "Request too large for model `openai/gpt-oss-20b` ... on tokens per
-#    minute (TPM): Limit 8000, Requested 19874, please reduce your message
-#    size and try again."
-# This is a STRUCTURAL failure (the single request exceeds the provider's
-# per-minute budget on its own) — unlike a plain "Rate limit reached"
-# frequency error, sleeping and retrying the identical request will never
-# succeed. It must be handled by shrinking the request, not waiting it out.
-_REQUEST_TOO_LARGE_RE = re.compile(
-    r"Request too large.*?Limit[:\s]+(\d+).*?Requested[:\s]+(\d+)", re.IGNORECASE
-)
-
-# Matches a plain (non-oversized) frequency rate limit, e.g.:
-#   "Rate limit reached for model ... Used 6931, Requested 1347.
-#    Please try again in 2.085s."
-# Unlike _REQUEST_TOO_LARGE_RE, this is a genuinely TRANSIENT limit — the
-# request itself fits fine, the rolling per-minute window is just nearly
-# exhausted. The provider tells us exactly how long to wait; openkb's
-# internal retry ignores that and sleeps a flat 60s regardless, which is
-# correct but wasteful. We intercept it to honor the actual suggested wait.
-_RATE_LIMIT_WAIT_RE = re.compile(
-    r"Rate limit reached.*?Please try again in ([\d.]+)(ms|s)\b", re.IGNORECASE
-)
-
-
-class ChunkTooLargeError(Exception):
-    """Raised when a single openkb/PageIndex LLM call for a chunk exceeded
-    the provider's per-minute token budget in one shot. Signals the caller
-    to split the chunk further and retry the pieces — retrying the same
-    chunk unmodified will fail identically every time."""
-
-    def __init__(self, limit: int, requested: int):
-        self.limit = limit
-        self.requested = requested
-        super().__init__(
-            f"Single LLM call requested {requested} tokens, but provider TPM "
-            f"limit is {limit} tokens — request must be split, not retried as-is."
-        )
 
 # ─────────────────────────────────────────────
 # Sidecar state
@@ -340,9 +293,6 @@ class RunReport:
     duplicates_skipped: int = 0
     validation_failed:  int = 0
     pages_compiled:     int = 0
-    lint_warnings:      int = 0
-    lint_mode:          str = "batch"
-    batch_lint_sec:     Optional[float] = None
     failures:           List[Dict[str, str]] = field(default_factory=list)
     warnings:           List[str] = field(default_factory=list)
     per_doc_timing:     List[Dict[str, Any]] = field(default_factory=list)
@@ -363,10 +313,6 @@ class RunReport:
         print(f"    of which duplicates : {self.duplicates_skipped}")
         print(f"    of which invalid    : {self.validation_failed}")
         print(f"  Pages compiled        : {self.pages_compiled}")
-        print(f"  Lint mode             : {self.lint_mode}")
-        if self.batch_lint_sec is not None:
-            print(f"  Batch lint time       : {self.batch_lint_sec:.2f}s")
-        print(f"  Lint warnings         : {self.lint_warnings}")
         print(f"  Failures              : {len(self.failures)}")
         print(f"  Warnings              : {len(self.warnings)}")
         if self.total_duration_sec is not None:
@@ -424,9 +370,6 @@ def ingest_pdf(
     report:   Optional[RunReport] = None,
     dry_run:  bool = False,
     llm_model: Optional[str] = None,
-    retry_buffer_sec: float = 3.0,
-    chunk_cooldown_sec: float = 8.0,
-    lint_per_doc: bool = False,
 ) -> str:
     """
     Ingest one PDF end-to-end. Returns one of:
@@ -540,7 +483,7 @@ def ingest_pdf(
         log.info("[2/3] Indexing PDF directly via PageIndex...")
         t_step = time.time()
         try:
-            from rag.openkb_pipeline import ingest_via_pageindex
+            from rag.pageindex_pipeline import ingest_via_pageindex
 
             res = ingest_via_pageindex(
                 filename=compile_path.name,
@@ -554,18 +497,16 @@ def ingest_pdf(
             timing["pageindex_sec"] = round(time.time() - t_step, 2)
             timing["pages_processed"] = res.pages_processed
             timing["mode"] = res.mode
-            lint_warnings = 0
+            pages_compiled = res.pages_processed
             log.info(
                 f"  -> PageIndex completed in {timing['pageindex_sec']}s "
                 f"| mode={res.mode} | pages={res.pages_processed}"
             )
         except Exception as e:
             raise ValueError(f"PageIndex ingestion failed: {e}")
-            
-        
+
         duration = time.time() - t0
-        pages_compiled = 1 # Assuming 1 document compiled
-        
+
         mark_document_ingested(doc_id, pages_compiled, pages_compiled)
         log_ingestion(
             symbol         = symbol,
@@ -575,7 +516,7 @@ def ingest_pdf(
             chunks_created = pages_compiled,
             duration_sec   = duration,
         )
-        log.info(f"  OK Done in {duration:.1f}s | compiled successfully | "
+        log.info(f"  OK Done in {duration:.1f}s | {pages_compiled} page(s) indexed | "
                   f"peak RSS {_peak_rss_mb() or 'n/a'} MB")
 
         # Update sidecar state
@@ -587,7 +528,6 @@ def ingest_pdf(
         if report is not None:
             report.documents_processed += 1
             report.pages_compiled += pages_compiled
-            report.lint_warnings += lint_warnings
             report.per_doc_timing.append({
                 "minio_key": minio_key, "duration_sec": round(duration, 2),
                 **timing, "peak_rss_mb": _peak_rss_mb(),
@@ -634,9 +574,6 @@ def _ingest_worker(
     force: bool,
     dry_run: bool,
     llm_model: Optional[str] = None,
-    retry_buffer_sec: float = 3.0,
-    chunk_cooldown_sec: float = 8.0,
-    lint_per_doc: bool = False,
 ) -> Dict[str, Any]:
     """Runs in a separate process. Returns a plain dict (must be picklable)."""
     worker_client = _minio_client()
@@ -647,16 +584,13 @@ def _ingest_worker(
     status = ingest_pdf(
         pdf_info, force=force, client=worker_client,
         state=worker_state, report=worker_report, dry_run=dry_run,
-        llm_model=llm_model, retry_buffer_sec=retry_buffer_sec,
-        chunk_cooldown_sec=chunk_cooldown_sec,
-        lint_per_doc=lint_per_doc,
+        llm_model=llm_model,
     )
     return {
         "minio_key":        pdf_info["minio_key"],
         "status":           status,
         "elapsed_sec":      round(time.time() - t0, 2),
         "pages_compiled":   worker_report.pages_compiled,
-        "lint_warnings":    worker_report.lint_warnings,
         "warnings":         worker_report.warnings,
         "failures":         worker_report.failures,
     }
@@ -666,18 +600,11 @@ def _run_batch_parallel(
     pdfs: List[dict], force: bool, dry_run: bool,
     workers: int, report: RunReport, total: int,
     llm_model: Optional[str] = None,
-    retry_buffer_sec: float = 3.0,
-    chunk_cooldown_sec: float = 8.0,
-    lint_per_doc: bool = False,
 ) -> None:
     done = 0
     with ProcessPoolExecutor(max_workers=workers) as pool:
         futures = {
-            pool.submit(
-                _ingest_worker, p, force, dry_run,
-                llm_model, retry_buffer_sec, chunk_cooldown_sec,
-                lint_per_doc,
-            ): p
+            pool.submit(_ingest_worker, p, force, dry_run, llm_model): p
             for p in pdfs
         }
         for fut in as_completed(futures):
@@ -687,7 +614,7 @@ def _run_batch_parallel(
             except Exception as e:
                 result = {
                     "minio_key": pdf_info["minio_key"], "status": "failed",
-                    "elapsed_sec": 0.0, "pages_compiled": 0, "lint_warnings": 0,
+                    "elapsed_sec": 0.0, "pages_compiled": 0,
                     "warnings": [], "failures": [{"minio_key": pdf_info["minio_key"],
                                                     "error": f"{type(e).__name__}: {e}"}],
                 }
@@ -705,7 +632,6 @@ def _run_batch_parallel(
                     report.validation_failed += 1
 
             report.pages_compiled += result["pages_compiled"]
-            report.lint_warnings  += result["lint_warnings"]
             report.warnings.extend(result["warnings"])
             report.failures.extend(result["failures"])
             report.per_doc_timing.append({
@@ -721,7 +647,7 @@ def _run_batch_parallel(
 # CLI
 # ─────────────────────────────────────────────
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Financial RAG — Ingestion Pipeline (MinIO -> Qdrant) v2")
+    ap = argparse.ArgumentParser(description="Financial RAG — Ingestion Pipeline (MinIO -> PageIndex)")
     ap.add_argument("--symbol", "-s",  help="Company symbol (e.g. HAL)")
     ap.add_argument("--type", "-t", choices=["annual", "concall"], help="Filter by document type")
     ap.add_argument("--year", "-y", type=int, help="Filter by year (e.g. 2020)")
@@ -745,24 +671,10 @@ def main() -> None:
                           "(--all/--symbol only; --file always runs single-process). "
                           "2 is a sane ceiling on a 16GB laptop. Default: 1 (sequential).")
     ap.add_argument("--llm-model", type=str, default=None,
-                     help="Override the LLM model used by OpenKB (e.g. nvidia_nim/nvidia/nemotron-4-340b-instruct)")
-    ap.add_argument("--retry-buffer-sec", type=float, default=3.0,
-                     help="Extra buffer (seconds) added on top of the provider's own "
-                          "suggested wait when a transient TPM rate limit is hit, scaled "
-                          "up on repeated collisions within the same chunk. Default: 3.0")
-    ap.add_argument("--chunk-cooldown-sec", type=float, default=8.0,
-                     help="Pause (seconds) before starting each new chunk's compile, "
-                          "when the previous chunk made real LLM calls — gives the "
-                          "provider's rolling TPM window headroom instead of firing the "
-                          "next chunk's first call immediately. Set to 0 to disable. "
-                          "Default: 8.0")
-    ap.add_argument("--lint-mode", choices=["batch", "per-doc", "none"], default="batch",
-                     help="When to run 'openkb lint': 'batch' runs once at end of run "
-                          "(default, cuts ~35-45%% redundant calls), 'per-doc' runs after "
-                          "every PDF, 'none' skips linting.")
+                     help="Override the LLM model used by PageIndex (e.g. deepseek/deepseek-flash)")
     ap.add_argument("--export-batch-jsonl", type=str, default=None, metavar="PATH",
                      help="Export DeepSeek-cache-ordered Batch API JSONL "
-                          "requests to PATH instead of running synchronous OpenKB compilation.")
+                          "requests to PATH instead of running synchronous PageIndex ingestion.")
     args = ap.parse_args()
 
     if args.report:
@@ -863,8 +775,7 @@ def main() -> None:
         return
 
     state  = _load_state()
-    lint_per_doc = args.lint_mode == "per-doc"
-    report = RunReport(documents_found=len(pdfs), lint_mode=args.lint_mode)
+    report = RunReport(documents_found=len(pdfs))
     run_t0 = time.time()
 
     batch_size = max(1, args.batch_size)
@@ -873,40 +784,32 @@ def main() -> None:
     use_parallel = workers > 1 and total > 1
     print(f"\n> Processing {total} document(s) in batches of {batch_size}"
           f"{f' with {workers} parallel workers' if use_parallel else ''}"
-          f" | lint={args.lint_mode}"
           f"{' [DRY RUN]' if args.dry_run else ''}\n")
 
-    global GLOBAL_PBAR
-    GLOBAL_PBAR = tqdm.tqdm(total=total, desc="Ingesting", unit="doc", dynamic_ncols=True)
+    pbar = tqdm.tqdm(total=total, desc="Ingesting", unit="doc", dynamic_ncols=True)
     if use_parallel:
         _run_batch_parallel(
             pdfs, args.force, args.dry_run, workers, report, total,
             llm_model=args.llm_model,
-            retry_buffer_sec=args.retry_buffer_sec,
-            chunk_cooldown_sec=args.chunk_cooldown_sec,
-            lint_per_doc=lint_per_doc,
         )
     else:
         for batch_start in range(0, total, batch_size):
             batch = pdfs[batch_start:batch_start + batch_size]
-            for idx_in_batch, pdf_info in enumerate(batch):
-                global_idx = batch_start + idx_in_batch + 1
+            for pdf_info in batch:
                 doc_t0 = time.time()
                 status = ingest_pdf(
                     pdf_info, force=args.force, client=client,
                     state=state, report=report, dry_run=args.dry_run, llm_model=args.llm_model,
-                    retry_buffer_sec=args.retry_buffer_sec, chunk_cooldown_sec=args.chunk_cooldown_sec,
-                    lint_per_doc=lint_per_doc,
                 )
                 doc_elapsed = time.time() - doc_t0
-                GLOBAL_PBAR.update(1)
+                pbar.update(1)
                 tqdm.tqdm.write(f"  [DONE] {status:<26} {pdf_info['minio_key']}  ({doc_elapsed:.1f}s)")
 
             _save_state(state)
             log.info(f"Batch {batch_start // batch_size + 1} complete "
                      f"({min(batch_start + batch_size, total)}/{total} documents)")
 
-    if GLOBAL_PBAR: GLOBAL_PBAR.close()
+    pbar.close()
 
     report.finish(time.time() - run_t0)
     report.print_summary()

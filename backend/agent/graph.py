@@ -27,8 +27,8 @@ Tool Selection Guide:
 
 Rules:
 - ALWAYS pass canonical NSE tickers (e.g., `HAL`, `APOLLO`, `RELIANCE`).
-- You can call multiple tools in parallel (e.g., `get_financial_summary` + `search_company_documents`) for comprehensive answers.
-- Rely strictly on tool outputs; never invent numbers. Use markdown tables, bullet points, and clear headings.
+- You can call multiple tools in parallel (e.g., `search_company_documents` + `get_financial_summary`) for comprehensive answers.
+- Rely strictly on company documents & tool outputs; never invent numbers. Use markdown tables, bullet points, and clear headings.
 - If a tool returns an error or no data, clearly note that the specific data is unavailable and answer using the verified data you do have.
 """
 

@@ -14,7 +14,6 @@ Replaces the legacy ``openkb add`` + ``compile_long_doc`` pipeline with direct
 
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import importlib.util
 import json
@@ -22,7 +21,6 @@ import logging
 import os
 import re
 import shutil
-import sqlite3
 import subprocess
 import sys
 import threading
@@ -48,10 +46,7 @@ class PageIndexIngestResult:
     total_pages: int
     chars_indexed: int
     mode: str  # "pageindex_cloud" | "pageindex_local" | "pageindex_cached"
-
-
-# Backward-compatible alias for callers importing OpenKBIngestResult
-OpenKBIngestResult = PageIndexIngestResult
+    ingest_model: str = ""
 
 
 def resolve_pageindex_python() -> str:
@@ -133,6 +128,12 @@ def _load_pageindex_settings(wiki_dir: Path) -> Dict[str, Any]:
 
 
 def _build_subprocess_env(wiki_dir: Path, model: str) -> Dict[str, str]:
+    try:
+        from config.provider_settings import apply_provider_settings_to_env
+        apply_provider_settings_to_env()
+    except Exception:
+        pass
+
     env = dict(os.environ)
     backend_dir = wiki_dir.parent.parent
     repo_root = backend_dir.parent
@@ -145,7 +146,18 @@ def _build_subprocess_env(wiki_dir: Path, model: str) -> Dict[str, str]:
             env[k] = v
 
     low_model = (model or "").lower()
-    if "deepseek" in low_model:
+    if low_model.startswith("openrouter/"):
+        ok = env.get("OPENROUTER_API_KEY") or merged_env.get("OPENROUTER_API_KEY", "")
+        if ok:
+            env["OPENROUTER_API_KEY"] = ok
+            env["LLM_API_KEY"] = ok
+    elif low_model.startswith("nvidia_nim/"):
+        nk = env.get("NVIDIA_API_KEY") or merged_env.get("NVIDIA_API_KEY", "")
+        if nk:
+            env["NVIDIA_NIM_API_KEY"] = nk
+            env["NVIDIA_API_KEY"] = nk
+            env["LLM_API_KEY"] = nk
+    elif "deepseek" in low_model:
         dk = env.get("DEEPSEEK_API_KEY") or merged_env.get("DEEPSEEK_API_KEY", "")
         if dk:
             env["DEEPSEEK_API_KEY"] = dk
@@ -155,11 +167,16 @@ def _build_subprocess_env(wiki_dir: Path, model: str) -> Dict[str, str]:
         if gk:
             env["GEMINI_API_KEY"] = gk
             env["LLM_API_KEY"] = gk
-    elif "groq" in low_model:
+    elif "groq" in low_model or low_model.startswith("groq/"):
         gk = env.get("GROQ_API_KEY") or merged_env.get("GROQ_API_KEY", "")
         if gk:
             env["GROQ_API_KEY"] = gk
             env["LLM_API_KEY"] = gk
+    elif low_model.startswith("openai/") and env.get("CUSTOM_LLM_API_KEY"):
+        env["OPENAI_API_KEY"] = env["CUSTOM_LLM_API_KEY"]
+        if env.get("CUSTOM_LLM_BASE_URL"):
+            env["OPENAI_API_BASE"] = env["CUSTOM_LLM_BASE_URL"]
+        env["LLM_API_KEY"] = env["CUSTOM_LLM_API_KEY"]
 
     env["PYTHONIOENCODING"] = "utf-8"
     env["PYTHONUTF8"] = "1"
@@ -348,16 +365,8 @@ def _persist_pageindex_artifacts(
 ) -> Path:
     """Normalize ``pageindex.db`` entry and write ``wiki/sources`` & ``wiki/summaries``."""
     sym = (symbol or "GENERAL").upper()
-    openkb_dir = wiki_root / ".openkb"
-    sources_dir = wiki_root / "wiki" / "sources"
     summaries_dir = wiki_root / "wiki" / "summaries"
-    openkb_dir.mkdir(parents=True, exist_ok=True)
-    sources_dir.mkdir(parents=True, exist_ok=True)
     summaries_dir.mkdir(parents=True, exist_ok=True)
-
-    # Save canonical per-page JSON for PageIndexTreeReasoner fallback & viewer
-    src_json = sources_dir / f"{doc_name}.json"
-    src_json.write_text(json.dumps(pages, ensure_ascii=False), encoding="utf-8")
 
     tagged_desc = doc_description.strip()
     if f"[SYMBOL: {sym}]" not in tagged_desc:
@@ -367,56 +376,24 @@ def _persist_pageindex_artifacts(
             else f"[SYMBOL: {sym}] {doc_name} ({doc_type.replace('_', ' ')}, {len(pages)} pages)"
         )
 
-    db_path = openkb_dir / "pageindex.db"
-    from rag.pageindex_tree import _ensure_pageindex_schema
+    from rag.pageindex_tree import upsert_pageindex_document
 
     file_bytes = staged_path.read_bytes() if staged_path.exists() else json.dumps(pages).encode("utf-8")
     file_hash = hashlib.sha256(file_bytes).hexdigest()
 
-    with contextlib.closing(sqlite3.connect(str(db_path))) as conn:
-        _ensure_pageindex_schema(conn)
-        row = conn.execute(
-            "SELECT doc_id FROM documents WHERE doc_id = ? OR doc_name IN (?, ?, ?)",
-            (doc_id, doc_name, staged_path.name, f"{doc_name}.pdf"),
-        ).fetchone()
-        target_id = row[0] if row else (doc_id or str(uuid.uuid4()))
-
-        if row:
-            conn.execute(
-                """
-                UPDATE documents
-                SET doc_name = ?, doc_description = ?, structure = ?, pages = ?
-                WHERE doc_id = ?
-                """,
-                (
-                    doc_name,
-                    tagged_desc,
-                    json.dumps(structure, ensure_ascii=False),
-                    json.dumps(pages, ensure_ascii=False),
-                    target_id,
-                ),
-            )
-        else:
-            conn.execute(
-                """
-                INSERT INTO documents
-                (doc_id, collection_name, doc_name, doc_description, file_path, file_hash, doc_type, structure, pages, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    target_id,
-                    "default",
-                    doc_name,
-                    tagged_desc,
-                    str(src_json),
-                    file_hash,
-                    staged_path.suffix.lstrip(".") or "pdf",
-                    json.dumps(structure, ensure_ascii=False),
-                    json.dumps(pages, ensure_ascii=False),
-                    time.strftime("%Y-%m-%d %H:%M:%S"),
-                ),
-            )
-        conn.commit()
+    upsert_pageindex_document(
+        wiki_root=wiki_root,
+        doc_name=doc_name,
+        doc_description=tagged_desc,
+        structure=structure,
+        pages=pages,
+        file_hash=file_hash,
+        doc_type=staged_path.suffix.lstrip(".") or "pdf",
+        doc_id=doc_id,
+        match_filenames=(staged_path.name, f"{doc_name}.pdf"),
+        symbol=sym,
+        filing_type=doc_type,
+    )
 
     summary_md = summaries_dir / f"{doc_name}.md"
     summary_text = _render_tree_outline_md(
@@ -495,13 +472,21 @@ mode = "pageindex_cloud" if api_key else "pageindex_local"
 
 print(f"[pageindex] mode={mode} model={model} pages={total_pages}", flush=True)
 
+extra_llm_params = None
+if os.getenv("PAGEINDEX_DISABLE_THINKING", "0").strip() == "1":
+    extra_llm_params = {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}
+
+toc_pages_env = int(os.getenv("PAGEINDEX_TOC_CHECK_PAGES", "20") or "20")
+
 index_cfg = IndexConfig(
     model=model,
+    toc_check_page_num=toc_pages_env,
     if_add_node_id=True,
     if_add_node_text=False,
     if_add_node_summary=add_summary,
     if_add_doc_description=add_desc,
     max_concurrency=max_concurrency,
+    llm_params=extra_llm_params,
 )
 
 client = PageIndexClient(
@@ -624,16 +609,47 @@ def ingest_via_pageindex(
         if progress_cb:
             progress_cb(pct, stage, proc_pages, tot_pages)
 
+    try:
+        from config.provider_settings import apply_provider_settings_to_env
+        apply_provider_settings_to_env()
+    except Exception:
+        pass
+
     engine = (ingest_engine or "auto").strip().lower()
-    if engine not in ("auto", "pageindex_api", "cloud", "pageindex", "deepseek_api", "deepseek", "local"):
+    supported_engines = (
+        "auto", "pageindex_api", "cloud", "pageindex",
+        "deepseek_api", "deepseek", "local",
+        "groq", "openrouter", "nvidia", "gemini", "custom",
+    )
+    if engine not in supported_engines:
         raise ValueError(
             f"Unsupported ingest_engine '{ingest_engine}'. "
-            "Use 'pageindex_api', 'deepseek_api', or 'auto'."
+            "Use 'deepseek_api', 'pageindex_api', 'groq', 'openrouter', 'nvidia', 'gemini', 'custom', or 'auto'."
         )
 
     cfg = _load_pageindex_settings(wiki_root)
     if engine in ("deepseek_api", "deepseek") and not model:
-        eff_model = os.getenv("DEEPSEEK_INGEST_MODEL", "").strip() or "deepseek/deepseek-flash"
+        ds_cfg_model = os.getenv("DEEPSEEK_INGEST_MODEL", "").strip()
+        if ds_cfg_model and "/" not in ds_cfg_model:
+            ds_cfg_model = f"deepseek/{ds_cfg_model}"
+        eff_model = ds_cfg_model or "deepseek/deepseek-flash"
+    elif engine == "groq" and not model:
+        gm = os.getenv("GROQ_MODEL", "").strip() or "openai/gpt-oss-120b"
+        eff_model = gm if gm.startswith("groq/") else f"groq/{gm}"
+    elif engine == "openrouter" and not model:
+        om = os.getenv("OPENROUTER_MODEL", "").strip() or "deepseek/deepseek-chat"
+        eff_model = om if om.startswith("openrouter/") else f"openrouter/{om}"
+    elif engine == "nvidia" and not model:
+        nm = os.getenv("NVIDIA_MODEL", "").strip() or "nvidia/nemotron-3.5-lightning-30b-a3b"
+        eff_model = nm if nm.startswith("nvidia_nim/") else f"nvidia_nim/{nm}"
+    elif engine == "gemini" and not model:
+        gem = os.getenv("GEMINI_MODEL", "").strip() or "gemini-2.5-flash"
+        eff_model = gem if gem.startswith("gemini/") else f"gemini/{gem}"
+    elif engine == "custom" and not model:
+        cm = os.getenv("CUSTOM_LLM_MODEL", "").strip()
+        if not cm:
+            raise ValueError("CUSTOM_LLM_MODEL is not configured for Custom PageIndex ingestion.")
+        eff_model = cm if "/" in cm else f"openai/{cm}"
     else:
         eff_model = (
             model
@@ -677,18 +693,52 @@ def ingest_via_pageindex(
     sub_env = _build_subprocess_env(wiki_root, eff_model)
     if engine in ("pageindex_api", "cloud", "pageindex"):
         if not sub_env.get("PAGEINDEX_API_KEY", "").strip():
-            raise ValueError("PAGEINDEX_API_KEY is not configured in .env for PageIndex Cloud ingestion.")
+            raise ValueError("PAGEINDEX_API_KEY is not configured for PageIndex Cloud ingestion.")
         using_cloud = True
     elif engine in ("deepseek_api", "deepseek", "local"):
         sub_env["PAGEINDEX_API_KEY"] = ""
         if "deepseek" in eff_model.lower() and not sub_env.get("DEEPSEEK_API_KEY", "").strip():
-            raise ValueError("DEEPSEEK_API_KEY is not configured in .env for DeepSeek ingestion.")
+            raise ValueError("DEEPSEEK_API_KEY is not configured for DeepSeek ingestion.")
+        using_cloud = False
+    elif engine == "groq":
+        sub_env["PAGEINDEX_API_KEY"] = ""
+        if not sub_env.get("GROQ_API_KEY", "").strip():
+            raise ValueError("GROQ_API_KEY is not configured for Groq ingestion.")
+        using_cloud = False
+    elif engine == "openrouter":
+        sub_env["PAGEINDEX_API_KEY"] = ""
+        if not sub_env.get("OPENROUTER_API_KEY", "").strip():
+            raise ValueError("OPENROUTER_API_KEY is not configured for OpenRouter ingestion.")
+        using_cloud = False
+    elif engine == "nvidia":
+        sub_env["PAGEINDEX_API_KEY"] = ""
+        if not sub_env.get("NVIDIA_API_KEY", "").strip():
+            raise ValueError("NVIDIA_API_KEY is not configured for NVIDIA NIM ingestion.")
+        using_cloud = False
+    elif engine == "gemini":
+        sub_env["PAGEINDEX_API_KEY"] = ""
+        if not sub_env.get("GEMINI_API_KEY", "").strip():
+            raise ValueError("GEMINI_API_KEY is not configured for Gemini ingestion.")
+        using_cloud = False
+    elif engine == "custom":
+        sub_env["PAGEINDEX_API_KEY"] = ""
+        if not sub_env.get("CUSTOM_LLM_API_KEY", "").strip():
+            raise ValueError("CUSTOM_LLM_API_KEY is not configured for Custom ingestion.")
         using_cloud = False
     else:
         using_cloud = bool(sub_env.get("PAGEINDEX_API_KEY", "").strip())
 
-    if "litellm" in cfg and isinstance(cfg["litellm"], dict) and cfg["litellm"].get("timeout"):
+    if not using_cloud:
+        sub_env.setdefault("PAGEINDEX_LLM_TIMEOUT", "45")
+    elif "litellm" in cfg and isinstance(cfg["litellm"], dict) and cfg["litellm"].get("timeout"):
         sub_env.setdefault("PAGEINDEX_LLM_TIMEOUT", str(cfg["litellm"]["timeout"]))
+
+    if eff_model.lower().startswith("nvidia_nim/") or "nemotron" in eff_model.lower():
+        sub_env.setdefault("PAGEINDEX_DISABLE_THINKING", "1")
+    if (doc_type or "").lower() == "concall":
+        sub_env.setdefault("PAGEINDEX_TOC_CHECK_PAGES", "3")
+    if engine in ("nvidia", "groq", "openrouter", "gemini"):
+        eff_concurrency = min(eff_concurrency, 4)
 
     out_json_path = staged_path.with_suffix(".pageindex_out.json")
     cmd = _build_pageindex_command(
@@ -706,10 +756,18 @@ def ingest_via_pageindex(
     )
 
     mode_label = "PageIndex Cloud" if using_cloud else f"PageIndex ({eff_model})"
+    log.info(
+        f"[pageindex_pipeline] Starting {doc_name} | engine={engine} | "
+        f"mode={'pageindex_cloud' if using_cloud else 'pageindex_local'} | model={eff_model} | pages={total_pages}"
+    )
     _emit(10, f"Starting {mode_label} on {total_pages} page(s)...", 0, total_pages)
 
     output_lines: list[str] = []
-    with _PAGEINDEX_RUN_LOCK:
+    if not _PAGEINDEX_RUN_LOCK.acquire(timeout=10):
+        raise RuntimeError(
+            "Another PageIndex ingestion is already running; please wait for it to finish or retry."
+        )
+    try:
         proc = subprocess.Popen(
             cmd,
             cwd=str(wiki_root),
@@ -721,37 +779,53 @@ def ingest_via_pageindex(
             errors="replace",
             bufsize=1,
         )
-        t_start = time.time()
-        assert proc.stdout is not None
-        for raw_line in proc.stdout:
-            line = raw_line.rstrip("\r\n")
-            if not line.strip():
-                continue
-            output_lines.append(line)
-            low = line.lower()
+        timed_out = False
 
-            if "parsing pdf" in low:
-                _emit(18, "PageIndex parsing PDF pages...", total_pages // 6, total_pages)
-            elif "find_toc_pages" in low:
-                _emit(26, "PageIndex scanning document TOC pages...", total_pages // 3, total_pages)
-            elif "generate_toc_init" in low or "generate_toc_continue" in low:
-                _emit(38, "PageIndex building hierarchical section tree...", total_pages // 2, total_pages)
-            elif "verify_toc" in low:
-                _emit(56, "PageIndex verifying section page boundaries...", int(total_pages * 0.65), total_pages)
-            elif "fix_incorrect_toc" in low:
-                _emit(68, "PageIndex refining section page boundaries...", int(total_pages * 0.75), total_pages)
-            elif "large node:" in low:
-                _emit(74, "PageIndex expanding large document sections...", int(total_pages * 0.8), total_pages)
-            elif "[pageindex] doc_id=" in low:
-                _emit(84, "PageIndex tree built; syncing local store...", total_pages, total_pages)
-            elif "[pageindex] complete" in low:
-                _emit(88, "PageIndex indexing complete", total_pages, total_pages)
-
-            if time.time() - t_start > timeout_sec:
+        def _kill_on_timeout() -> None:
+            nonlocal timed_out
+            timed_out = True
+            try:
                 proc.kill()
-                raise TimeoutError(f"PageIndex exceeded {timeout_sec}s for {doc_name}")
+            except Exception:
+                pass
 
-        rc = proc.wait(timeout=30)
+        watchdog = threading.Timer(timeout_sec, _kill_on_timeout)
+        watchdog.daemon = True
+        watchdog.start()
+        try:
+            assert proc.stdout is not None
+            for raw_line in proc.stdout:
+                line = raw_line.rstrip("\r\n")
+                if not line.strip():
+                    continue
+                output_lines.append(line)
+                low = line.lower()
+
+                if "parsing pdf" in low:
+                    _emit(18, "PageIndex parsing PDF pages...", total_pages // 6, total_pages)
+                elif "find_toc_pages" in low:
+                    _emit(26, "PageIndex scanning document TOC pages...", total_pages // 3, total_pages)
+                elif "generate_toc_init" in low or "generate_toc_continue" in low:
+                    _emit(38, "PageIndex building hierarchical section tree...", total_pages // 2, total_pages)
+                elif "verify_toc" in low:
+                    _emit(56, "PageIndex verifying section page boundaries...", int(total_pages * 0.65), total_pages)
+                elif "fix_incorrect_toc" in low:
+                    _emit(68, "PageIndex refining section page boundaries...", int(total_pages * 0.75), total_pages)
+                elif "large node:" in low:
+                    _emit(74, "PageIndex expanding large document sections...", int(total_pages * 0.8), total_pages)
+                elif "[pageindex] doc_id=" in low:
+                    _emit(84, "PageIndex tree built; syncing local store...", total_pages, total_pages)
+                elif "[pageindex] complete" in low:
+                    _emit(88, "PageIndex indexing complete", total_pages, total_pages)
+
+            rc = proc.wait(timeout=30)
+        finally:
+            watchdog.cancel()
+
+        if timed_out:
+            raise TimeoutError(f"PageIndex exceeded {timeout_sec}s for {doc_name}")
+    finally:
+        _PAGEINDEX_RUN_LOCK.release()
 
     if rc != 0:
         tail = "\n".join(output_lines[-15:])
@@ -792,10 +866,7 @@ def ingest_via_pageindex(
     except Exception:
         pass
 
-    _emit(96, "Refreshing PageIndex retriever cache...", total_pages, total_pages)
-    from rag.retriever_openkb import invalidate_openkb_cache
-
-    invalidate_openkb_cache(str(wiki_root))
+    _emit(96, "Syncing PageIndex tree metadata...", total_pages, total_pages)
 
     _best_effort_mysql_sync(
         minio_key=minio_key,
@@ -812,7 +883,12 @@ def ingest_via_pageindex(
             pass
 
     chars_indexed = sum(len(str(p.get("content") or "")) for p in pages)
-    _emit(100, f"Completed & indexed via PageIndex ({mode})", total_pages, total_pages)
+    resolved_model = "pageindex_cloud" if mode == "pageindex_cloud" else eff_model
+    log.info(
+        f"[pageindex_pipeline] Completed {doc_name} | mode={mode} | model={resolved_model} | "
+        f"pages={total_pages} | chars={chars_indexed}"
+    )
+    _emit(100, f"Completed & indexed via PageIndex ({mode} • {resolved_model})", total_pages, total_pages)
     return PageIndexIngestResult(
         doc_name=doc_name,
         symbol=sym,
@@ -822,8 +898,5 @@ def ingest_via_pageindex(
         total_pages=total_pages,
         chars_indexed=chars_indexed,
         mode=mode,
+        ingest_model=resolved_model,
     )
-
-
-# Backward-compatible alias so existing server/test callers keep working cleanly
-ingest_via_openkb_pageindex = ingest_via_pageindex

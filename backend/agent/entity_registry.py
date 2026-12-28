@@ -114,6 +114,7 @@ _DEFAULT_ACRONYMS: Dict[str, str] = {
     "sbicard": "SBICARD",
     "hdfcamc": "HDFCAMC",
     "hdfclife": "HDFCLIFE",
+    "hfcl": "HFCL",
     "sbilife": "SBILIFE",
     "shriramfin": "SHRIRAMFIN",
     "cholafin": "CHOLAFIN",

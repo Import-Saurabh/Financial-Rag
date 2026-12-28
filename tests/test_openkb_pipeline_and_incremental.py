@@ -15,11 +15,10 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from rag.openkb_pipeline import (  # noqa: E402
+from rag.pageindex_pipeline import (  # noqa: E402
     _build_pageindex_command,
     _build_subprocess_env,
     build_doc_name,
-    ingest_via_openkb_pageindex,
     ingest_via_pageindex,
 )
 
@@ -117,8 +116,8 @@ class TestDirectPageIndexPipeline(unittest.TestCase):
             md_bytes = b"# Solar Industries Q2 FY27 Transcript\n\nDefence revenue expanded sharply.\n"
 
             with (
-                patch("rag.openkb_pipeline.resolve_pageindex_python", return_value=sys.executable),
-                patch("rag.openkb_pipeline.subprocess.Popen", side_effect=_fake_popen),
+                patch("rag.pageindex_pipeline.resolve_pageindex_python", return_value=sys.executable),
+                patch("rag.pageindex_pipeline.subprocess.Popen", side_effect=_fake_popen),
             ):
                 res = ingest_via_pageindex(
                     filename="2026_Nov_2026_Transcript.md",
@@ -132,7 +131,6 @@ class TestDirectPageIndexPipeline(unittest.TestCase):
 
             self.assertEqual(res.doc_name, "SOLARINDS_2026_Nov_2026_Transcript")
             self.assertEqual(res.mode, "pageindex_local")
-            self.assertIs(ingest_via_openkb_pageindex, ingest_via_pageindex)
 
             summary_md = kb / "wiki" / "summaries" / "SOLARINDS_2026_Nov_2026_Transcript.md"
             src_json = kb / "wiki" / "sources" / "SOLARINDS_2026_Nov_2026_Transcript.json"
@@ -184,8 +182,8 @@ class TestDirectPageIndexPipeline(unittest.TestCase):
                 return proc
 
             with (
-                patch("rag.openkb_pipeline.resolve_pageindex_python", return_value=sys.executable),
-                patch("rag.openkb_pipeline.subprocess.Popen", side_effect=_fake_popen),
+                patch("rag.pageindex_pipeline.resolve_pageindex_python", return_value=sys.executable),
+                patch("rag.pageindex_pipeline.subprocess.Popen", side_effect=_fake_popen),
                 patch.dict("os.environ", {"PAGEINDEX_API_KEY": "pi-key-123", "DEEPSEEK_API_KEY": "ds-key-456"}, clear=False),
             ):
                 res_ds = ingest_via_pageindex(
