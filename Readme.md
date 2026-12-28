@@ -23,9 +23,9 @@ As of **v4.0.0**, Financial-Rag removes all vector embeddings (`SentenceTransfor
 | :--- | :--- | :--- |
 | **Multi-page Tables & Footnotes** | Arbitrary chunking cuts across rows and severs footnotes. | **Exact Node Page Ranges:** Tree nodes store `start_index..end_index` page boundaries and pull intact page content directly from `pageindex.db` / `wiki/sources/*.json`. |
 | **Quantitative Accuracy** | Embeddings blur FY24 actuals vs. FY25 guidance or misread numeric rows. | **Deterministic SQL + MCP Tools:** Financial metrics, margins, and ratios bypass text search and query structured tables via `mcp_server.py` + `metric_computer.py`. |
-| **Long Annual Reports (200+ pages)** | Top-k similarity retrieves noisy or duplicate sections. | **Two-Stage Tree Reasoning:** Stage 1 reasons over hierarchical TOC skeletons (LLM tree selection with deterministic heuristic fallback); Stage 2 drills down into only the selected nodes' pages. |
+| **Long Annual Reports (200+ pages)** | Top-k similarity retrieves noisy or duplicate sections. | **3-Stage Tree Reasoning:** Stage 0 routes by `(symbol, filing_type, FY, quarter)`; Stage 1 pre-filters via SQLite FTS5 BM25 (`tree_nodes_fts`); Stage 2 runs conditional LLM tree selection only on pruned annual-report candidates and drills down into exact `start_index..end_index` pages. |
 | **Verified Financial Ratios** | LLMs miscalculate multi-table margins, ROE, or EBITDA across conventions. | **Python Metric Computer (`backend/schema_bridge/metric_computer.py`):** Computes EBITDA, EBIT, ROE, ROCE, margins, Debt/Equity, and FCF Margin deterministically from audited statements. |
-| **Zero-Cost Indexing Option** | Requires GPU/CPU embedding passes on every document update. | **Dual Ingestion Engines:** Index PDFs via **PageIndex Cloud API** (`PAGEINDEX_API_KEY`) or locally via **DeepSeek Flash API** / structural TOC extraction (`wiki/summaries/*.md`). |
+| **Zero-Cost Indexing & Multi-Provider Choice** | Requires GPU/CPU embedding passes on every document update. | **Flexible Ingestion Engines:** Index PDFs via **DeepSeek** (default), **NVIDIA NIM**, **Groq**, **OpenRouter**, **Gemini**, **Custom OpenAI-Compat**, or **PageIndex Cloud API**, plus `$0` deterministic structural TOC extraction (`build_pageindex_structure`). |
 
 ---
 
@@ -49,14 +49,15 @@ flowchart TD
         MCP --> Metrics["Derived Ratios (metric_computer.py)"]
     end
 
-    subgraph QualStream ["Qualitative Stream — Pure PageIndex"]
-        Registry --> TreeReasoner["PageIndexTreeReasoner"]
-        TreeReasoner --> PageDB[("pageindex.db + wiki/sources/*.json")]
-        PageDB --> Drill["Exact Page Range Drilldown"]
+    subgraph QualStream ["Qualitative Stream — Partitioned PageIndex + FTS5"]
+        Registry --> TreeReasoner["PageIndexTreeReasoner (Stage 0 → 1 → 2)"]
+        TreeReasoner --> FTS["SQLite Route Index + tree_nodes_fts (BM25)"]
+        FTS --> TreeFiles["wiki/trees/{SYMBOL}/{type}/FY{year}/*.tree.json"]
+        TreeFiles --> Drill["Lazy Page Drilldown (wiki/sources/*.json)"]
     end
 
     subgraph Synthesis ["Prompt Synthesis, Citations & Streaming"]
-        Metrics --> Providers["Multi-Provider LLM Synthesis (Groq / DeepSeek / Gemini / OpenRouter / NVIDIA / Ollama)"]
+        Metrics --> Providers["Multi-Provider LLM Synthesis (DeepSeek Primary / Groq / NVIDIA NIM / OpenRouter / Gemini / Custom)"]
         Drill --> Providers
         Providers --> Response["Markdown + GFM Tables + Interactive [SRC]/[SQL] Citations"]
     end
@@ -66,22 +67,47 @@ flowchart TD
 
 ### Corpus & Knowledge Layout
 Indexed documents live under `backend/data/openkb_wiki/`:
-- `backend/data/openkb_wiki/.openkb/pageindex.db` — SQLite store containing hierarchical document tree structures and page-level content.
-- `backend/data/openkb_wiki/wiki/sources/*.json` — Structured PageIndex JSON trees and page text (including `SOLARINDS`, `HFCL`, `RADICO`, `HAL`, `APOLLO`, and annual report parts).
+- `backend/data/openkb_wiki/.openkb/pageindex.db` — SQLite store with indexed `(symbol, filing_type, fiscal_year, quarter)` columns (`idx_docs_route`), `tree_nodes_fts` FTS5 BM25 node index, and document trees.
+- `backend/data/openkb_wiki/.openkb/screener_ingested.json` — Persistent URL-hash & `doc_name` tracker for Screener.in scraped filings.
+- `backend/data/openkb_wiki/wiki/trees/{SYMBOL}/{annual_reports|concalls}/FY{year}/[Q#/]*.tree.json` — Partitioned folder-of-trees skeletons (excluding heavy page text).
+- `backend/data/openkb_wiki/wiki/sources/*.json` — Cold page-level JSON content lazy-loaded only for winning sections.
 - `backend/data/openkb_wiki/wiki/summaries/*.md` — Deterministic Markdown tree outlines used by `EntityRegistry`, the Admin Dashboard, and the side-drawer document viewer.
+
+---
+
+## Scalability, Cost Optimization & Big-O Analysis
+
+As a corpus scales from ~10 filings to **5,000+ NSE/BSE companies and 50,000+ filings**, naive monolithic tree retrieval breaks down in two ways:
+1. **Linear I/O & Memory Bloat — $O(N \cdot \bar{P})$:** Scanning an unindexed `documents` table and loading every document's `pages` JSON blob into Python memory before filtering degrades latency and RAM linearly with total documents $N$ and average pages $\bar{P}$.
+2. **Prompt Truncation & Token Waste:** Dumping all flattened tree nodes into an LLM prompt hits the `14,000`-character truncation cap, silently dropping older filings while wasting ~3,500–4,000 input tokens per query (plus an extra sequential LLM call even for short concalls).
+
+### How We Optimized Retrieval & Ingestion (Big-O Complexity)
+
+Let $N$ = total documents in corpus, $\bar{P}$ = average pages per document, $M$ = nodes per document, $K$ = documents matching a `(symbol, type, period)` partition, $C$ = top candidate nodes ($C \le 28$), and $V$ = FTS5 vocabulary size.
+
+| Pipeline Stage | Legacy Bottleneck | Optimized Design | Complexity & Cost Impact |
+| :--- | :--- | :--- | :--- |
+| **Partition & Period Routing (Stage 0)** | Full table scan + Python filtering across all rows | Indexed SQLite composite B-tree `idx_docs_route(symbol, filing_type, fiscal_year DESC, quarter)` + default recency budget (`1` AR + `3` Concalls when period omitted) | **$O(\log N + K)$** with recency-capped $K \le 4 = O(1)$ for default queries; **$0$ LLM tokens** |
+| **Tree Parsing & Flattening** | `json.loads()` + recursive flatten on every query | In-memory `_TREE_CACHE` keyed by `(db_path, doc_name, file_hash)` | **$O(1)$** amortized on cache hit (vs. $O(K \cdot M)$ per query) |
+| **Node Pre-Filtering (Stage 1)** | Sent up to $80$ nodes/doc into a `14k`-char truncated LLM prompt | SQLite FTS5 BM25 (`tree_nodes_fts`) with multi-sector `_SYNONYMS` (BFSI, IT, Pharma, Auto, Metals/Mining, Energy, Retail, Defence) & ingestion-time `is_boilerplate` exclusion (`AGM Notice`, `Proxy Form`, `e-Voting`) | **$O(Q \cdot \log V + C)$** inverted-index lookup ($C \le 28$); **$0$ LLM tokens**; fixes `14k` truncation & enables cross-company search (`symbol_filter=None`) in **$O(\log V)$** |
+| **Conditional LLM Tree Reasoning (Stage 2)** | Unconditional extra Groq call on every doc query | Skipped completely for concall-only queries (FTS5 BM25 selects exact remarks/Q&A directly); for Annual Reports, inspects only $C \le 28$ pruned candidates | **$O(1)$** bounded prompt (~400–800 tokens for ARs; **$0$ tokens & 0 extra round-trips** for concalls) |
+| **Page Loading & Drilldown** | Loaded every document's full `pages` JSON into memory (`O(N · P̄)`) + unweighted set intersection | Lazy-loads `wiki/sources/<doc>.json` **only** for the $\le 4$ winning docs; ranks wide sections ($>3$ pages) with BM25 (`_bm25_rank_pages`) | **$O(m \cdot p)$** ($m \le 4$ nodes, returning $\le 3$ pages/node $\Rightarrow O(1)$ I/O) instead of **$O(N \cdot \bar{P})$** |
+| **Ingestion Cost & Speed (`pageindex_pipeline.py`)** | `20`-page sequential `find_toc_pages` scans + unthrottled thinking tokens + `120s` stalls | `toc_check_page_num=3` for concalls, `PAGEINDEX_DISABLE_THINKING=1` (`enable_thinking: False` for NVIDIA NIM / Nemotron), free-tier concurrency cap ($\le 4$), `45s` local timeout, `10s` lock fail-fast + `threading.Timer` watchdog | **~85% fewer** TOC-scan calls on concalls ($20 \to 3$); up to **26× faster** NIM calls (`44.4s` $\to$ `1.67s` measured on `nemotron-3.5-lightning-30b-a3b`) |
 
 ---
 
 ## Key Features
 
-- **Direct PageIndex Ingestion (`backend/rag/openkb_pipeline.py`):**
-  - Supports **PageIndex Cloud API** (`pageindex_api`) when `PAGEINDEX_API_KEY` is configured and **DeepSeek Flash API** (`deepseek_api`) for local tree building.
-  - Streams live ingestion progress (queued, page count, tree building, indexing) to the Admin Dashboard and syncs with MinIO object storage.
-- **Multi-Provider LLM Synthesis (`backend/rag/rag_engine.py`):**
-  - Supports **Groq**, **DeepSeek**, **Google Gemini**, **OpenRouter**, **NVIDIA NIM**, and local **Ollama** autodiscovery with token-budgeted prompting and SSE streaming (`/query/stream`).
+- **Direct PageIndex Ingestion (`backend/rag/pageindex_pipeline.py`):**
+  - Replaces legacy OpenKB CLI compilation with direct `pageindex.PageIndexClient` execution, streaming live progress stages (`0–100%`) and recording the exact `ingest_mode` & `ingest_model` in job logs and `screener_ingested.json`.
+  - Supports **DeepSeek** (default primary), **NVIDIA NIM**, **Groq**, **OpenRouter**, **Google Gemini**, **Custom OpenAI-Compatible**, and **PageIndex Cloud API** (`PAGEINDEX_API_KEY`).
+- **Screener.in Fallback Scraper & Tracker (`backend/rag/screener_scraper.py`):**
+  - When Lambda/MinIO lacks filings for a symbol (`mode=auto`), or via direct symbol/company search in the Admin Panel, scrapes Screener.in (`#documents`) for Annual Reports, Concall Transcripts, and PPTs (skipping `.mp3` audio), downloads validated `%PDF` bytes with BSE/NSE `Referer` headers, and tracks ingested URLs persistently in `.openkb/screener_ingested.json`.
+- **Runtime Admin LLM Provider & Key Manager (`backend/config/provider_settings.py`, `backend/rag/rag_engine.py`):**
+  - Manage API keys, model slugs, custom OpenAI-compatible Base URLs, and primary-provider ordering (`deepseek` primary by default) live from the **LLM Providers & Keys** tab in `AdminDashboard.jsx` (stored in gitignored `backend/data/provider_settings.json` with masked previews and live `/api/admin/providers/test` validation).
 - **Modern React 19 + Vite UI (`frontend-app/`):**
   - **ChatView:** Real-time streaming responses with GitHub-Flavored Markdown tables (`react-markdown`, `remark-gfm`), provider selector, and clickable `[SRC-n]` / `[SQL-n]` citation drawers.
-  - **AdminDashboard:** Pending MinIO document queue, PDF/Markdown upload, **PageIndex API vs DeepSeek API** engine toggle, live job progress bars, corporate calendar sync, and WhatsApp user quota management.
+  - **AdminDashboard:** Scrollable (`max-h-[420px]`) catalog tables with inline search, Screener.in Fallback & Document Scraper, PDF/Markdown upload, live job progress bars with exact model badges, corporate calendar sync, WhatsApp quotas, and runtime LLM Provider & Key configuration.
   - **WatchlistModal & Exchange Alerts:** Live NSE/BSE corporate announcements (`backend/alerts/`) and force-refresh watchlist alerts.
 - **RBAC Auth & MySQL User Persistence (`backend/db/user_db.py`, `backend/auth.py`):**
   - Dedicated `nifty_rag_users` MySQL database storing user accounts, JWT revocation (`jti`), chat histories, watchlists, and WhatsApp subscriber quotas (with JSON fallback when local MySQL is absent).
@@ -187,7 +213,8 @@ npm run dev
 
 ## Release History
 
-- **`v4.0.0` (Latest):** Pure vectorless **PageIndex-based RAG**, direct PageIndex Cloud & DeepSeek ingestion pipeline, Admin UI engine selector, and PageIndex corpus/test suites.
+- **`v4.1.0` (Latest):** Partitioned `wiki/trees/` hierarchy with SQLite FTS5 BM25 routing (`O(log N)` metadata lookup + `O(1)` lazy page drilldown), multi-sector synonyms, Screener.in fallback scraper & tracker, runtime Admin LLM Provider/Key manager (DeepSeek primary + NVIDIA NIM / Groq / OpenRouter / Gemini / Custom), and concall TOC/thinking cost optimizations.
+- **`v4.0.0`:** Pure vectorless **PageIndex-based RAG**, direct PageIndex Cloud & DeepSeek ingestion pipeline, Admin UI engine selector, and PageIndex corpus/test suites.
 - **`v3.0.0` (`e5a885f`):** Final **Hybrid RAG** milestone (vector + keyword/fusion retrieval, MySQL user persistence, WhatsApp portfolio, and citation dedup).
 - **`v2.0.0`:** Initial OpenKB + PageIndex architecture release.
 
