@@ -76,6 +76,8 @@ COMMON_FINANCIAL_TOKENS: Set[str] = {
     "market", "equity", "equities", "asian", "bharat", "hindustan", "tata",
     "adani", "bajaj", "mahindra", "apollo", "reliance", "birla", "godrej",
     "kotak", "icici", "hdfc",
+    "defence", "defense", "tractor", "tractors", "electric", "vehicle", "vehicles",
+    "compare", "comparison", "versus",
 }
 
 _UPPER_STOPWORDS: Set[str] = {
@@ -176,10 +178,12 @@ _DEFAULT_ACRONYMS: Dict[str, str] = {
     "tmcv": "TMCV",
     "tmpv": "TMPV",
     "m&m": "M&M",
+    "mahindra": "M&M",
     "eichermot": "EICHERMOT",
     "heromotoco": "HEROMOTOCO",
     "bajajauto": "BAJAJ-AUTO",
     "tvsmotor": "TVSMOTOR",
+    "tvs": "TVSMOTOR",
     "motherson": "MOTHERSON",
     "bharatforg": "BHARATFORG",
     # Pharma & Healthcare
@@ -253,6 +257,8 @@ _MULTIWORD_ALIASES: Dict[str, str] = {
     "maruti suzuki": "MARUTI",
     "mahindra mahindra": "M&M",
     "mahindra and mahindra": "M&M",
+    "tvs motor": "TVSMOTOR",
+    "tvs motors": "TVSMOTOR",
     "sun pharma": "SUNPHARMA",
     "sun pharmaceutical": "SUNPHARMA",
     "dr reddy": "DRREDDY",
@@ -277,6 +283,9 @@ _MULTIWORD_ALIASES: Dict[str, str] = {
     "solar industries": "SOLARINDS",
     "solar industries india": "SOLARINDS",
     "data patterns": "DATAPATTNS",
+    "paras defence": "PARAS",
+    "paras defense": "PARAS",
+    "paras defence and space": "PARAS",
     "mazagon dock": "MAZDOCK",
     "cochin shipyard": "COCHINSHIP",
     "bharat dynamics": "BDL",
@@ -629,6 +638,105 @@ class EntityRegistry:
             return clean_sym, (company or clean_sym)
         return None
 
+    def _resolve_all_fuzzy(self, query: str, max_entities: int = 5) -> List[Tuple[str, str]]:
+        """Extract all distinct company entities mentioned in a query in left-to-right order."""
+        if not query or not query.strip():
+            return []
+
+        hits: List[Tuple[int, str, str]] = []
+        consumed_spans: List[Tuple[int, int]] = []
+
+        def _overlaps(s: int, e: int) -> bool:
+            return any(not (e <= cs or s >= ce) for cs, ce in consumed_spans)
+
+        def _record(pos: int, end: int, sym: str) -> None:
+            hits.append((pos, sym, self._display_name(sym)))
+            consumed_spans.append((pos, end))
+
+        with self._update_lock:
+            # 0. ISIN & BSE scrip codes
+            for m in _ISIN_RE.finditer(query.upper()):
+                sym = self._isin_to_symbol.get(m.group(1))
+                if sym:
+                    _record(m.start(), m.end(), sym)
+
+            for m in _BSE_SCRIP_RE.finditer(query):
+                sym = self._scrip_to_symbol.get(m.group(1))
+                if sym:
+                    _record(m.start(), m.end(), sym)
+
+            # 1. Longest non-overlapping multi-word phrases with character spans
+            word_spans: List[Tuple[str, int, int]] = []
+            for m in re.finditer(r"[A-Za-z0-9]+", query):
+                w = m.group(0).lower()
+                if _LEGAL_SUFFIX_RE.fullmatch(w):
+                    continue
+                word_spans.append((w, m.start(), m.end()))
+
+            consumed_word_idxs: Set[int] = set()
+            if len(word_spans) >= 2:
+                max_n = min(6, len(word_spans))
+                for n in range(max_n, 1, -1):
+                    for i in range(0, len(word_spans) - n + 1):
+                        if any((i + k) in consumed_word_idxs for k in range(n)):
+                            continue
+                        gram = " ".join(word_spans[i + k][0] for k in range(n))
+                        sym = self._phrase_to_symbol.get(gram)
+                        if sym:
+                            s_pos = word_spans[i][1]
+                            e_pos = word_spans[i + n - 1][2]
+                            if not _overlaps(s_pos, e_pos):
+                                _record(s_pos, e_pos, sym)
+                                consumed_word_idxs.update(range(i, i + n))
+
+            # 2. Explicit uppercase tickers & &-tickers (e.g., M&M, L&T, HAL, BEL)
+            for m in _UPPER_TICKER_RE.finditer(query):
+                if _overlaps(m.start(), m.end()):
+                    continue
+                cand = m.group(0)
+                if cand in _UPPER_STOPWORDS:
+                    continue
+                if cand.lower() in self.acronyms:
+                    _record(m.start(), m.end(), self.acronyms[cand.lower()])
+                elif cand in self.entities:
+                    _record(m.start(), m.end(), cand)
+
+            # 3. Single-token acronyms & exact >=5-char tickers
+            for m in re.finditer(r"[A-Za-z0-9&-]+", query):
+                if _overlaps(m.start(), m.end()):
+                    continue
+                tok = m.group(0).lower()
+                if tok in self.acronyms:
+                    _record(m.start(), m.end(), self.acronyms[tok])
+                elif len(tok) >= 5 and tok.upper() in self.entities and tok not in COMMON_FINANCIAL_TOKENS:
+                    _record(m.start(), m.end(), tok.upper())
+
+            # 4. Clause-level fuzzy fallback for multi-company comparisons (e.g. "A vs B")
+            clause_splits = list(
+                re.finditer(r"(?:^|(?:\b(?:vs\.?|versus|compared\s+(?:with|to)|and|or|with)\b|[,;]))", query, re.I)
+            )
+            if len(clause_splits) > 1 or not hits:
+                boundaries = [m.end() for m in clause_splits] + [len(query)]
+                starts = [0] + [m.end() for m in clause_splits[1:]]
+                for cs, ce in zip(starts, boundaries):
+                    clause = query[cs:ce].strip()
+                    if not clause or any(cs <= p < ce for p, _, _ in hits):
+                        continue
+                    sub_res = self._fuzzy_resolve(clause)
+                    if sub_res:
+                        hits.append((cs, sub_res[0], sub_res[1]))
+
+        hits.sort(key=lambda item: item[0])
+        deduped: List[Tuple[str, str]] = []
+        seen_syms: Set[str] = set()
+        for _, sym, name in hits:
+            if sym not in seen_syms:
+                seen_syms.add(sym)
+                deduped.append((sym, name))
+                if len(deduped) >= max_entities:
+                    break
+        return deduped
+
     async def aresolve(self, query: str) -> Optional[Tuple[str, str]]:
         """Resolve entity deterministically first (<1ms), falling back to Groq LLM."""
         res = self._fuzzy_resolve(query)
@@ -668,6 +776,59 @@ class EntityRegistry:
 
         return None
 
+    async def aresolve_all(self, query: str, max_entities: int = 5) -> List[Tuple[str, str]]:
+        """Asynchronously resolve all companies mentioned in a query, with LLM fallback if none found."""
+        found = self._resolve_all_fuzzy(query, max_entities=max_entities)
+        if found:
+            return found
+
+        if self.groq_api_key:
+            try:
+                from groq import AsyncGroq
+
+                client = AsyncGroq(api_key=self.groq_api_key)
+                prompt = (
+                    f"User query: '{query}'\n"
+                    "Identify ALL Indian listed companies (NSE/BSE) referenced in this query, if any.\n"
+                    'Respond ONLY with valid JSON: {"entities": [{"symbol": "NSE_TICKER", "company": "FULL_NAME"}]}'
+                )
+                resp = await client.chat.completions.create(
+                    model="openai/gpt-oss-20b",
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": "You are a financial entity resolver for Indian equities across all sectors. Return strict JSON only.",
+                        },
+                        {"role": "user", "content": prompt},
+                    ],
+                    temperature=0.0,
+                    max_tokens=160,
+                )
+                raw_text = (resp.choices[0].message.content or "").strip()
+                raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text)
+                parsed = json.loads(raw_text)
+                out: List[Tuple[str, str]] = []
+                seen: Set[str] = set()
+                for item in parsed.get("entities") or []:
+                    if not isinstance(item, dict):
+                        continue
+                    canon = self._canonicalize_llm_result(item.get("symbol"), item.get("company"))
+                    if canon and canon[0] not in seen:
+                        seen.add(canon[0])
+                        out.append(canon)
+                        if len(out) >= max_entities:
+                            break
+                if out:
+                    return out
+            except Exception as e:
+                log.debug(f"[EntityRegistry] Multi-entity LLM fallback note: {e}")
+
+        return []
+
+    def resolve_all(self, query: str, max_entities: int = 5) -> List[Tuple[str, str]]:
+        """Synchronous wrapper for multi-entity resolution."""
+        return self._resolve_all_fuzzy(query, max_entities=max_entities)
+
     def resolve(self, query: str) -> Optional[Tuple[str, str]]:
         """Synchronous wrapper for entity resolution."""
         return self._fuzzy_resolve(query)
@@ -687,6 +848,11 @@ def resolve_entity(query: str) -> Optional[Tuple[str, str]]:
     return _registry.resolve(query)
 
 
+def resolve_entities(query: str, max_entities: int = 5) -> List[Tuple[str, str]]:
+    """Returns [(ticker, company_name), ...] for all companies referenced in query."""
+    return _registry.resolve_all(query, max_entities=max_entities)
+
+
 def register_entity(symbol: str, name: str = "") -> None:
     """Register a symbol in the process-wide EntityRegistry."""
     _registry.register_entity(symbol, name)
@@ -695,3 +861,8 @@ def register_entity(symbol: str, name: str = "") -> None:
 async def aresolve_entity(query: str) -> Optional[Tuple[str, str]]:
     """Asynchronously resolves (ticker, company_name) or None with LLM fallback."""
     return await _registry.aresolve(query)
+
+
+async def aresolve_entities(query: str, max_entities: int = 5) -> List[Tuple[str, str]]:
+    """Asynchronously resolves all [(ticker, company_name), ...] referenced in query."""
+    return await _registry.aresolve_all(query, max_entities=max_entities)

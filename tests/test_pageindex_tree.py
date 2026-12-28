@@ -23,6 +23,7 @@ from rag.pageindex_tree import (  # noqa: E402
     backfill_missing_pageindex_trees,
     build_and_store_pageindex,
     build_pageindex_structure,
+    upsert_pageindex_document,
 )
 
 
@@ -404,6 +405,149 @@ class TestPageIndexTreeReasoning(unittest.TestCase):
             mine_hits = reasoner.retrieve("mine expansion", symbol_filter=["COALINDIA"], use_llm=False).chunks
             self.assertEqual(mine_hits[0].symbol, "COALINDIA")
             self.assertIn("Mining Operations", mine_hits[0].heading)
+
+    def test_concall_with_empty_summaries_indexes_page_text_and_runs_llm_reasoning(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            kb_dir = Path(tmp) / "kb"
+            (kb_dir / "wiki" / "sources").mkdir(parents=True)
+            (kb_dir / ".openkb").mkdir(parents=True)
+
+            pages = [
+                {"page": 1, "content": "Disclosure under Regulation 30 - Transcript of M&M Q2 FY27 Analyst Meet"},
+                {"page": 2, "content": "Management Participants: Divya Gulati, Anish Shah, Rajesh Jejurikar"},
+                {"page": 3, "content": "Anish Shah opening remarks on overall Mahindra group momentum."},
+                {"page": 4, "content": "Q&A session: Question on hospitality."},
+                {"page": 5, "content": "Q&A session: Tractor demand surged 22% YoY with strong FES EBITDA margin."},
+            ]
+            # Simulate fast-ingested speaker-only concall tree with summary="" on every node
+            structure = [
+                {"node_id": "0000", "title": "Disclosure under Regulation 30", "start_index": 1, "end_index": 1, "summary": "", "nodes": []},
+                {"node_id": "0001", "title": "Management Participants", "start_index": 2, "end_index": 2, "summary": "", "nodes": []},
+                {"node_id": "0002", "title": "Anish Shah", "start_index": 3, "end_index": 3, "summary": "", "nodes": []},
+                {"node_id": "0003", "title": "Q&A session", "start_index": 4, "end_index": 5, "summary": "", "nodes": []},
+            ]
+            upsert_pageindex_document(
+                wiki_root=kb_dir,
+                doc_id="mm-concall-01",
+                doc_name="M&M_Nov_2026_Transcript",
+                doc_description="[SYMBOL: M&M] Q2 FY27 Concall",
+                structure=structure,
+                pages=pages,
+                file_hash="h-mm-1",
+                symbol="M&M",
+                filing_type="concall",
+                fiscal_year=2027,
+                quarter="Q2",
+            )
+
+            reasoner = PageIndexTreeReasoner(wiki_dir=str(kb_dir))
+
+            # 1. Even with summary="" and use_llm=False, FTS5 now matches Q&A page-text topics ("tractor margin")
+            res_fts = reasoner.retrieve(
+                "How did tractor demand and FES margin perform?",
+                symbol_filter=["M&M"],
+                doc_type="concall",
+                use_llm=False,
+            )
+            self.assertEqual(res_fts.chunks[0].heading, "Q&A session")
+            self.assertEqual(res_fts.chunks[0].page_start, 5)
+
+            # 2. With use_llm=True on multi-node concalls, _llm_select runs and outline includes page preview text
+            reasoner.groq_api_key = "dummy-key"
+            captured_prompts: List[str] = []
+
+            def _fake_create(**kwargs):
+                captured_prompts.append(kwargs["messages"][1]["content"])
+                resp = MagicMock()
+                resp.choices = [
+                    MagicMock(
+                        message=MagicMock(
+                            content=json.dumps({
+                                "thinking": "Node 0003 Q&A covers tractor demand and FES margin.",
+                                "node_keys": ["D0:0003"],
+                            })
+                        )
+                    )
+                ]
+                return resp
+
+            mock_client = MagicMock()
+            mock_client.chat.completions.create.side_effect = _fake_create
+            with patch("groq.Groq", return_value=mock_client):
+                res_llm = reasoner.retrieve(
+                    "give me the highlights and tractor margin commentary",
+                    symbol_filter=["M&M"],
+                    doc_type="concall",
+                    use_llm=True,
+                )
+
+            self.assertEqual(res_llm.mode, "llm_tree")
+            self.assertEqual(res_llm.chunks[0].page_start, 5)
+            # Confirm node outline gave the LLM page-level previews instead of blank summaries
+            self.assertTrue(captured_prompts and "Mahindra group momentum" in captured_prompts[0])
+
+    def test_multi_company_comparison_balances_chunks_across_symbols(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            kb_dir = Path(tmp) / "kb"
+            (kb_dir / "wiki" / "sources").mkdir(parents=True)
+            (kb_dir / ".openkb").mkdir(parents=True)
+
+            # Give M&M 8 slides heavily matching "EV margin growth", and TVSMOTOR 2 nodes matching "EV margin growth"
+            mm_pages = [
+                {"page": i, "content": f"M&M EV SUV growth and margin slide {i}"}
+                for i in range(1, 9)
+            ]
+            mm_struct = [
+                {"node_id": f"{i:04d}", "title": f"M&M EV Margin {i}", "start_index": i, "end_index": i, "summary": "", "nodes": []}
+                for i in range(1, 9)
+            ]
+            upsert_pageindex_document(
+                wiki_root=kb_dir,
+                doc_id="mm-ppt",
+                doc_name="M&M_PPT_FY27",
+                doc_description="[SYMBOL: M&M] Q2 FY27 PPT",
+                structure=mm_struct,
+                pages=mm_pages,
+                file_hash="h-mm",
+                symbol="M&M",
+                filing_type="concall",
+                fiscal_year=2027,
+                quarter="Q2",
+            )
+
+            tvs_pages = [
+                {"page": 1, "content": "TVS Motor 2W EV sales grew 129% with improved EBITDA margin."},
+                {"page": 2, "content": "TVS Motor export outlook and EV margin trajectory."},
+            ]
+            tvs_struct = [
+                {"node_id": "0001", "title": "TVS EV Performance", "start_index": 1, "end_index": 2, "summary": "", "nodes": []}
+            ]
+            upsert_pageindex_document(
+                wiki_root=kb_dir,
+                doc_id="tvs-concall",
+                doc_name="TVSMOTOR_Concall_FY27",
+                doc_description="[SYMBOL: TVSMOTOR] Q2 FY27 Concall",
+                structure=tvs_struct,
+                pages=tvs_pages,
+                file_hash="h-tvs",
+                symbol="TVSMOTOR",
+                filing_type="concall",
+                fiscal_year=2027,
+                quarter="Q2",
+            )
+
+            res = PageIndexTreeReasoner(wiki_dir=str(kb_dir)).retrieve(
+                "Compare TVS Motor and M&M EV margin and growth",
+                symbol_filter=["TVSMOTOR", "M&M"],
+                doc_type="concall",
+                top_k=6,
+                use_llm=False,
+            )
+            syms = [c.symbol for c in res.chunks]
+            self.assertIn("TVSMOTOR", syms)
+            self.assertIn("M&M", syms)
+            self.assertGreaterEqual(syms.count("TVSMOTOR"), 2)
+            self.assertGreaterEqual(syms.count("M&M"), 2)
 
 
 if __name__ == "__main__":

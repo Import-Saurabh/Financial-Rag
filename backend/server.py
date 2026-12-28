@@ -6,9 +6,10 @@ import asyncio
 import threading
 import time
 import uuid
+import contextlib
 from contextlib import asynccontextmanager
 from datetime import date
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Sequence
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Header, Query
@@ -1432,14 +1433,253 @@ async def start_screener_ingest(req: ScreenerIngestRequest):
 
 # ---------------------------------------------------------
 # ---------------------------------------------------------
+def _resolve_wiki_document_assets(
+    wiki_dir: str,
+    ref: str = "",
+    doc_id: str = "",
+    symbol: str = "",
+) -> Dict[str, Any]:
+    """
+    Resolve a document's PDF path, pageindex DB metadata, JSON pages, and markdown/source path.
+    Shared by /api/documents/view, /api/documents/content, and /api/documents/page-image.
+    """
+    import glob
+    import sqlite3
+    from pathlib import Path
+
+    wiki_root = Path(wiki_dir)
+    db_path = wiki_root / ".openkb" / "pageindex.db"
+    files_default_dir = wiki_root / ".openkb" / "files" / "default"
+    sources_dir = wiki_root / "wiki" / "sources"
+    summaries_dir = wiki_root / "wiki" / "summaries"
+    raw_dir = wiki_root / "raw"
+
+    clean_ref = os.path.basename((ref or "").strip())
+    stem = os.path.splitext(clean_ref)[0]
+
+    resolved_doc_id = (doc_id or "").strip()
+    doc_name = stem
+    db_file_path = ""
+    structure_nodes: List[Dict[str, Any]] = []
+
+    if db_path.exists():
+        try:
+            with contextlib.closing(sqlite3.connect(str(db_path))) as conn:
+                conn.row_factory = sqlite3.Row
+                row = None
+                if resolved_doc_id:
+                    row = conn.execute(
+                        "SELECT doc_id, doc_name, file_path, structure FROM documents WHERE doc_id = ? LIMIT 1",
+                        (resolved_doc_id,),
+                    ).fetchone()
+                if row is None and stem:
+                    row = conn.execute(
+                        "SELECT doc_id, doc_name, file_path, structure FROM documents WHERE doc_name = ? LIMIT 1",
+                        (stem,),
+                    ).fetchone()
+                if row is None and stem:
+                    row = conn.execute(
+                        "SELECT doc_id, doc_name, file_path, structure FROM documents WHERE lower(doc_name) LIKE ? ORDER BY fiscal_year DESC, created_at DESC LIMIT 1",
+                        (f"%{stem.lower()}%",),
+                    ).fetchone()
+                if row is None and symbol and not stem:
+                    row = conn.execute(
+                        "SELECT doc_id, doc_name, file_path, structure FROM documents WHERE upper(symbol) = ? ORDER BY fiscal_year DESC, created_at DESC LIMIT 1",
+                        (symbol.upper(),),
+                    ).fetchone()
+                if row is not None:
+                    resolved_doc_id = str(row["doc_id"] or resolved_doc_id)
+                    doc_name = str(row["doc_name"] or doc_name)
+                    db_file_path = str(row["file_path"] or "")
+                    try:
+                        structure_nodes = json.loads(row["structure"] or "[]") or []
+                    except Exception:
+                        structure_nodes = []
+        except Exception:
+            pass
+
+    # Locate PDF on disk
+    pdf_candidates: List[Path] = []
+    if resolved_doc_id:
+        pdf_candidates.append(files_default_dir / f"{resolved_doc_id}.pdf")
+    if db_file_path and db_file_path.lower().endswith(".pdf"):
+        pdf_candidates.append(Path(db_file_path))
+    if clean_ref and clean_ref.lower().endswith(".pdf"):
+        pdf_candidates.append(raw_dir / clean_ref)
+    if stem:
+        pdf_candidates.append(raw_dir / f"{stem}.pdf")
+    if doc_name:
+        pdf_candidates.append(raw_dir / f"{doc_name}.pdf")
+
+    pdf_path: Optional[Path] = next((p for p in pdf_candidates if p.exists() and p.is_file()), None)
+    if pdf_path is None and stem and raw_dir.exists():
+        for match in raw_dir.glob(f"*{stem}*.pdf"):
+            if match.is_file():
+                pdf_path = match
+                break
+
+    # Locate pages JSON (wiki/sources/<doc_name>.json or DB fallback)
+    pages_list: List[Dict[str, Any]] = []
+    json_candidates = []
+    for cand_name in filter(None, dict.fromkeys([doc_name, stem])):
+        json_candidates.append(sources_dir / f"{cand_name}.json")
+    json_path = next((p for p in json_candidates if p.exists() and p.is_file()), None)
+    if json_path is not None:
+        try:
+            loaded = json.loads(json_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, list):
+                pages_list = loaded
+        except Exception:
+            pages_list = []
+    elif db_path.exists() and (resolved_doc_id or doc_name):
+        try:
+            with contextlib.closing(sqlite3.connect(str(db_path))) as conn:
+                if resolved_doc_id:
+                    prow = conn.execute("SELECT pages FROM documents WHERE doc_id = ?", (resolved_doc_id,)).fetchone()
+                else:
+                    prow = conn.execute("SELECT pages FROM documents WHERE doc_name = ?", (doc_name,)).fetchone()
+                if prow and prow[0]:
+                    loaded = json.loads(prow[0])
+                    if isinstance(loaded, list):
+                        pages_list = loaded
+        except Exception:
+            pages_list = []
+
+    # Locate markdown/text fallback
+    text_path: Optional[Path] = None
+    for cand_name in filter(None, dict.fromkeys([doc_name, stem])):
+        for folder in (summaries_dir, sources_dir, raw_dir):
+            for ext in (".md", ".txt", ".json"):
+                p = folder / f"{cand_name}{ext}"
+                if p.exists() and p.is_file():
+                    text_path = p
+                    break
+            if text_path:
+                break
+        if text_path:
+            break
+
+    if text_path is None and stem:
+        for folder in (summaries_dir, sources_dir):
+            for f in glob.glob(str(folder / "*.*")):
+                bn = os.path.splitext(os.path.basename(f))[0].lower()
+                if stem.lower() in bn or bn in stem.lower():
+                    text_path = Path(f)
+                    break
+            if text_path:
+                break
+
+    if text_path is None and symbol and not stem:
+        sym_upper = symbol.upper()
+        for folder in (summaries_dir, sources_dir):
+            for f in glob.glob(str(folder / "*.md")):
+                if sym_upper in os.path.basename(f).upper():
+                    text_path = Path(f)
+                    break
+            if text_path:
+                break
+
+    return {
+        "doc_id": resolved_doc_id,
+        "doc_name": doc_name or stem,
+        "pdf_path": str(pdf_path) if pdf_path else None,
+        "pages": pages_list,
+        "structure": structure_nodes,
+        "text_path": str(text_path) if text_path else None,
+        "files_default_dir": str(files_default_dir),
+    }
+
+
+def _list_extracted_images_for_page(
+    wiki_dir: str,
+    doc_id: str,
+    page_num: int,
+    pages_list: Sequence[Dict[str, Any]] = (),
+) -> List[Dict[str, Any]]:
+    """Return sorted extracted image metadata + API URLs for a given doc_id and 1-based page."""
+    from pathlib import Path
+    from urllib.parse import quote
+
+    if not doc_id or not re.fullmatch(r"[A-Za-z0-9_-]+", doc_id):
+        return []
+
+    img_dir = Path(wiki_dir) / ".openkb" / "files" / "default" / doc_id / "images"
+    meta_by_name: Dict[str, Dict[str, Any]] = {}
+    for p in pages_list:
+        if int(p.get("page") or 0) == page_num:
+            for im in p.get("images") or []:
+                raw_p = str(im.get("path") or "")
+                if raw_p:
+                    meta_by_name[os.path.basename(raw_p)] = im
+            break
+
+    found_files: Dict[str, Path] = {}
+    if img_dir.exists() and img_dir.is_dir():
+        for ext in ("png", "jpg", "jpeg", "webp"):
+            for fp in img_dir.glob(f"p{page_num}_img*.{ext}"):
+                if fp.is_file():
+                    found_files[fp.name] = fp
+
+    results: List[Dict[str, Any]] = []
+    for fname, fp in found_files.items():
+        m = meta_by_name.get(fname, {})
+        w = int(m.get("width") or 0)
+        h = int(m.get("height") or 0)
+        results.append({
+            "filename": fname,
+            "width": w,
+            "height": h,
+            "area": w * h,
+            "url": f"/api/documents/extracted-image?doc_id={quote(doc_id)}&filename={quote(fname)}",
+        })
+
+    non_tiny = [r for r in results if r["area"] == 0 or (r["width"] >= 48 and r["height"] >= 48)]
+    chosen = non_tiny if non_tiny else results
+    chosen.sort(key=lambda r: (r["area"], r["filename"]), reverse=True)
+    return chosen
+
+
+def _clean_page_markdown_text(text: str) -> str:
+    """Strip broken local absolute-path image tags inserted by local PDF extractors."""
+    if not text:
+        return ""
+    cleaned = re.sub(r"!\[[^\]]*\]\([^\)]*(?:images[\\/]|\\Users\\|/home/|[A-Za-z]:\\)[^\)]*\)", "", text)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+    return cleaned
+
+
+def _find_heading_for_page(structure: Sequence[Dict[str, Any]], page_num: int) -> str:
+    """Find deepest section title covering page_num in a PageIndex tree."""
+    best = ""
+    best_span = 10**9
+
+    def _walk(nodes: Sequence[Dict[str, Any]], trail: List[str]) -> None:
+        nonlocal best, best_span
+        for n in nodes or []:
+            title = str(n.get("title") or "").strip()
+            s_idx = int(n.get("start_index") or 0)
+            e_idx = int(n.get("end_index") or s_idx or 0)
+            next_trail = [*trail, title] if title else trail
+            if s_idx and s_idx <= page_num <= max(s_idx, e_idx):
+                span = max(1, e_idx - s_idx + 1)
+                if span <= best_span and next_trail:
+                    best_span = span
+                    best = " > ".join(next_trail[-2:])
+            if n.get("nodes"):
+                _walk(n["nodes"], next_trail)
+
+    _walk(structure, [])
+    return best
+
+
 # Standalone Document Viewer in New Tab
 # ---------------------------------------------------------
 @app.get("/api/documents/view")
-def view_document_in_tab(name: str, minio_key: Optional[str] = None):
+def view_document_in_tab(name: str = "", doc_id: Optional[str] = None, minio_key: Optional[str] = None):
     """
-    Renders or serves any document available in the knowledge base, summaries,
-    raw folders, or MinIO directly in a clean browser tab.
-    If PDF, returns inline FileResponse / PDF stream.
+    Renders or serves any document available in the knowledge base, PageIndex PDF store,
+    summaries, raw folders, or MinIO directly in a clean browser tab.
+    If PDF, returns inline FileResponse / PDF stream (supporting browser #page=N).
     If Markdown / Text / JSON, renders a modern dark-themed HTML viewer.
     """
     from fastapi.responses import HTMLResponse, FileResponse, Response
@@ -1464,48 +1704,55 @@ def view_document_in_tab(name: str, minio_key: Optional[str] = None):
             )
         except Exception as m_err:
             raise HTTPException(status_code=404, detail=f"MinIO document '{minio_key}' could not be loaded: {m_err}")
-    
+
     clean_name = os.path.basename(name.strip())
     wiki_dir = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki")
-    
-    search_paths = [
-        os.path.join(wiki_dir, "raw", clean_name),
-        os.path.join(wiki_dir, "wiki", "summaries", clean_name),
-        os.path.join(wiki_dir, "wiki", "sources", clean_name),
-    ]
-    
-    stem = os.path.splitext(clean_name)[0]
-    search_paths.extend([
-        os.path.join(wiki_dir, "raw", stem + ".pdf"),
-        os.path.join(wiki_dir, "raw", stem + ".md"),
-        os.path.join(wiki_dir, "wiki", "summaries", stem + ".md"),
-        os.path.join(wiki_dir, "wiki", "sources", stem + ".md"),
-        os.path.join(wiki_dir, "wiki", "sources", stem + ".json"),
-    ])
-    
-    target_file = None
-    for p in search_paths:
-        if os.path.exists(p) and os.path.isfile(p):
-            target_file = p
-            break
-            
+
+    assets = _resolve_wiki_document_assets(wiki_dir, ref=clean_name, doc_id=doc_id or "")
+    target_file = assets.get("pdf_path")
+
     if not target_file:
-        for folder in ["raw", "wiki/summaries", "wiki/sources"]:
-            candidates = glob.glob(os.path.join(wiki_dir, folder, f"*{stem}*"))
-            if candidates:
-                target_file = candidates[0]
+        search_paths = [
+            os.path.join(wiki_dir, "raw", clean_name),
+            os.path.join(wiki_dir, "wiki", "summaries", clean_name),
+            os.path.join(wiki_dir, "wiki", "sources", clean_name),
+        ]
+        stem = os.path.splitext(clean_name)[0]
+        if stem:
+            search_paths.extend([
+                os.path.join(wiki_dir, "raw", stem + ".pdf"),
+                os.path.join(wiki_dir, "raw", stem + ".md"),
+                os.path.join(wiki_dir, "wiki", "summaries", stem + ".md"),
+                os.path.join(wiki_dir, "wiki", "sources", stem + ".md"),
+                os.path.join(wiki_dir, "wiki", "sources", stem + ".json"),
+            ])
+        for p in search_paths:
+            if os.path.exists(p) and os.path.isfile(p):
+                target_file = p
                 break
 
+    if not target_file:
+        target_file = assets.get("text_path")
+
+    if not target_file:
+        stem = os.path.splitext(clean_name)[0]
+        if stem:
+            for folder in ["raw", "wiki/summaries", "wiki/sources"]:
+                candidates = glob.glob(os.path.join(wiki_dir, folder, f"*{stem}*"))
+                if candidates:
+                    target_file = candidates[0]
+                    break
+
     if not target_file or not os.path.exists(target_file):
-        raise HTTPException(status_code=404, detail=f"Document '{name}' not found in OpenKB repository")
-        
+        raise HTTPException(status_code=404, detail=f"Document '{name or doc_id}' not found in OpenKB repository")
+
     ext = os.path.splitext(target_file)[1].lower()
-    
     if ext == ".pdf":
+        dl_name = f"{assets['doc_name']}.pdf" if assets.get("doc_name") else os.path.basename(target_file)
         return FileResponse(
             target_file,
             media_type="application/pdf",
-            headers={"Content-Disposition": f'inline; filename="{os.path.basename(target_file)}"'}
+            headers={"Content-Disposition": f'inline; filename="{dl_name}"'},
         )
         
     with open(target_file, "r", encoding="utf-8", errors="replace") as f:
@@ -1633,86 +1880,221 @@ def view_document_in_tab(name: str, minio_key: Optional[str] = None):
 
 # Admin WhatsApp Watchlists & Corporate Calendar Endpoints
 # ---------------------------------------------------------
+@app.get("/api/documents/extracted-image")
+def get_extracted_document_image(doc_id: str, filename: str):
+    """Serve an extracted PDF image stored under .openkb/files/default/<doc_id>/images/."""
+    from fastapi.responses import FileResponse
+    from pathlib import Path
+
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", doc_id or ""):
+        raise HTTPException(status_code=400, detail="Invalid doc_id")
+    safe_name = Path(filename or "").name
+    if safe_name != filename or not re.fullmatch(r"[A-Za-z0-9_.-]+\.(?:png|jpg|jpeg|webp)", safe_name, re.I):
+        raise HTTPException(status_code=400, detail="Invalid image filename")
+
+    base_dir = (Path(__file__).resolve().parent / "data" / "openkb_wiki" / ".openkb" / "files" / "default" / doc_id / "images").resolve()
+    target = (base_dir / safe_name).resolve()
+    try:
+        if not target.is_relative_to(base_dir):
+            raise HTTPException(status_code=403, detail="Forbidden path")
+    except AttributeError:
+        if str(target).find(str(base_dir)) != 0:
+            raise HTTPException(status_code=403, detail="Forbidden path")
+
+    if not target.exists() or not target.is_file():
+        raise HTTPException(status_code=404, detail="Extracted image not found")
+
+    ext = target.suffix.lower()
+    media = "image/png" if ext == ".png" else ("image/webp" if ext == ".webp" else "image/jpeg")
+    return FileResponse(str(target), media_type=media, headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/api/documents/page-image")
+def get_document_page_image(
+    section: Optional[str] = None,
+    file_name: Optional[str] = None,
+    doc_id: Optional[str] = None,
+    symbol: Optional[str] = None,
+    page: int = 1,
+    dpi: int = 144,
+):
+    """
+    Render the exact requested PDF page as a cached PNG image (via PyMuPDF) or
+    fall back to the primary extracted image for that page if no PDF binary exists.
+    """
+    from fastapi.responses import FileResponse
+    from pathlib import Path
+    import hashlib
+
+    wiki_dir = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki")
+    ref = section or file_name or ""
+    assets = _resolve_wiki_document_assets(wiki_dir, ref=ref, doc_id=doc_id or "", symbol=symbol or "")
+    eff_doc_id = assets.get("doc_id") or ""
+    pdf_path = assets.get("pdf_path")
+    req_page = max(1, int(page or 1))
+    eff_dpi = max(72, min(int(dpi or 144), 220))
+
+    if pdf_path and os.path.exists(pdf_path):
+        try:
+            import pymupdf  # PyMuPDF
+        except ImportError:
+            import fitz as pymupdf  # type: ignore
+
+        cache_dir = Path(wiki_dir) / ".openkb" / "cache" / "page_renders"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_id = eff_doc_id or hashlib.sha1(pdf_path.encode("utf-8")).hexdigest()[:16]
+        cache_file = cache_dir / f"{cache_id}_p{req_page}_d{eff_dpi}.png"
+
+        try:
+            pdf_mtime = os.path.getmtime(pdf_path)
+            if cache_file.exists() and cache_file.stat().st_mtime >= pdf_mtime:
+                return FileResponse(str(cache_file), media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+
+            with pymupdf.open(pdf_path) as doc:
+                if len(doc) == 0:
+                    raise HTTPException(status_code=404, detail="PDF has 0 pages")
+                clamped_page = max(1, min(req_page, len(doc)))
+                if clamped_page != req_page:
+                    cache_file = cache_dir / f"{cache_id}_p{clamped_page}_d{eff_dpi}.png"
+                    if cache_file.exists() and cache_file.stat().st_mtime >= pdf_mtime:
+                        return FileResponse(str(cache_file), media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+                pix = doc[clamped_page - 1].get_pixmap(dpi=eff_dpi, alpha=False)
+                pix.save(str(cache_file))
+            return FileResponse(str(cache_file), media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+        except HTTPException:
+            raise
+        except Exception as render_err:
+            log.warning(f"[page-image] PyMuPDF render failed for {pdf_path} p{req_page}: {render_err}")
+
+    extracted = _list_extracted_images_for_page(wiki_dir, eff_doc_id, req_page, assets.get("pages") or ())
+    if extracted:
+        img_file = Path(wiki_dir) / ".openkb" / "files" / "default" / eff_doc_id / "images" / extracted[0]["filename"]
+        if img_file.exists():
+            return FileResponse(str(img_file), media_type="image/png", headers={"Cache-Control": "public, max-age=3600"})
+
+    raise HTTPException(status_code=404, detail=f"No PDF or rendered page image found for '{ref or eff_doc_id}' page {req_page}")
+
+
+# Side-Drawer Full Document Content Endpoint
+# ---------------------------------------------------------
 @app.get("/api/documents/content")
 def get_document_content(
     section: Optional[str] = None,
     file_name: Optional[str] = None,
+    doc_id: Optional[str] = None,
     page: Optional[int] = None,
     heading: Optional[str] = None,
     symbol: Optional[str] = None,
 ):
     """
-    Fetch exact verbatim page and document content for side drawer source inspection.
-    Searches wiki/sources, wiki/summaries, and raw documents.
+    Fetch exact verbatim page and document content + PDF & page-image URLs for side drawer inspection.
     """
-    import glob
+    from urllib.parse import quote
+
     wiki_dir = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki")
-    
     ref = section or file_name or ""
     clean_ref = os.path.splitext(os.path.basename(ref))[0]
-    
-    sources_dir = os.path.join(wiki_dir, "wiki", "sources")
-    summaries_dir = os.path.join(wiki_dir, "wiki", "summaries")
-    
-    target_path = None
-    if clean_ref:
-        candidates = glob.glob(os.path.join(sources_dir, clean_ref + ".*")) + glob.glob(os.path.join(summaries_dir, clean_ref + ".*"))
-        if candidates:
-            target_path = candidates[0]
-        else:
-            for f in glob.glob(os.path.join(sources_dir, "*.*")) + glob.glob(os.path.join(summaries_dir, "*.*")):
-                bn = os.path.splitext(os.path.basename(f))[0].lower()
-                if clean_ref.lower() in bn or bn in clean_ref.lower():
-                    target_path = f
-                    break
 
-    if not target_path and symbol:
-        sym_upper = symbol.upper()
-        for f in glob.glob(os.path.join(summaries_dir, "*.md")) + glob.glob(os.path.join(sources_dir, "*.md")):
-            if sym_upper in os.path.basename(f).upper():
-                target_path = f
-                break
+    assets = _resolve_wiki_document_assets(wiki_dir, ref=ref, doc_id=doc_id or "", symbol=symbol or "")
+    eff_doc_id = assets.get("doc_id") or ""
+    doc_name = assets.get("doc_name") or clean_ref or "Regulatory Filing"
+    pdf_path = assets.get("pdf_path")
+    pages_list: List[Dict[str, Any]] = assets.get("pages") or []
+    structure = assets.get("structure") or []
+    text_path = assets.get("text_path")
 
-    if not target_path or not os.path.exists(target_path):
-        return {
-            "found": False,
-            "file_name": ref or "Regulatory Document.pdf",
-            "title": clean_ref or "Regulatory Filing",
-            "page": page or 1,
-            "heading": heading or "General Disclosure",
-            "content": f"Verbatim regulatory filing extract for {clean_ref or symbol or 'Company'}. Grounded against official BSE/NSE corporate disclosures in the Nifty Financial Rag PageIndex archive.",
-            "source_type": "Regulatory Archive"
-        }
-
-    try:
-        with open(target_path, "r", encoding="utf-8", errors="replace") as rf:
-            full_text = rf.read()
-    except Exception as e:
-        full_text = f"Error reading document: {e}"
-
-    extracted_section = full_text
-    actual_heading = heading or os.path.splitext(os.path.basename(target_path))[0]
-    
-    if heading and heading.lower() in full_text.lower():
+    req_page = max(1, int(page or 1))
+    total_pages = len(pages_list) if pages_list else 0
+    if pdf_path and os.path.exists(pdf_path):
         try:
-            head_idx = full_text.lower().find(heading.lower())
-            if head_idx != -1:
-                extracted_section = full_text[head_idx:head_idx + 6000]
+            import pymupdf
+            with pymupdf.open(pdf_path) as pdf_doc:
+                total_pages = max(total_pages, len(pdf_doc))
         except Exception:
             pass
+    if total_pages > 0:
+        req_page = min(req_page, total_pages)
+    else:
+        total_pages = req_page
 
-    if len(extracted_section) > 8000:
-        extracted_section = extracted_section[:8000] + "\n\n... [Continued in complete regulatory archive] ..."
+    extracted_images = _list_extracted_images_for_page(wiki_dir, eff_doc_id, req_page, pages_list)
+    has_pdf = bool(pdf_path and os.path.exists(pdf_path))
+    has_visual = has_pdf or bool(extracted_images)
+
+    display_file_name = f"{doc_name}.pdf" if (has_pdf or doc_name) else (os.path.basename(text_path) if text_path else (ref or "Regulatory Document.pdf"))
+    pdf_url = None
+    if has_pdf or text_path:
+        view_name = display_file_name if has_pdf else os.path.basename(text_path)
+        pdf_url = f"/api/documents/view?name={quote(view_name)}" + (f"&doc_id={quote(eff_doc_id)}" if eff_doc_id else "")
+
+    page_image_url = None
+    if has_visual:
+        img_qs = f"section={quote(doc_name)}&page={req_page}"
+        if eff_doc_id:
+            img_qs += f"&doc_id={quote(eff_doc_id)}"
+        page_image_url = f"/api/documents/page-image?{img_qs}"
+
+    page_text = ""
+    total_chars = 0
+    if pages_list:
+        for idx, p in enumerate(pages_list, 1):
+            total_chars += len(str(p.get("content") or ""))
+            if int(p.get("page") or idx) == req_page:
+                page_text = _clean_page_markdown_text(str(p.get("content") or ""))
+
+    actual_heading = heading or _find_heading_for_page(structure, req_page) or doc_name
+
+    if not page_text and text_path and os.path.exists(text_path):
+        try:
+            with open(text_path, "r", encoding="utf-8", errors="replace") as rf:
+                raw_txt = rf.read()
+            total_chars = max(total_chars, len(raw_txt))
+            if text_path.lower().endswith(".md"):
+                page_text = _clean_page_markdown_text(raw_txt)
+                if heading and heading.lower() in page_text.lower():
+                    head_idx = page_text.lower().find(heading.lower())
+                    if head_idx != -1:
+                        page_text = page_text[head_idx:head_idx + 6000]
+        except Exception as e:
+            page_text = f"Error reading document: {e}"
+
+    if not page_text and not has_pdf and not pages_list and not text_path:
+        return {
+            "found": False,
+            "doc_id": eff_doc_id,
+            "file_name": ref or "Regulatory Document.pdf",
+            "title": clean_ref or "Regulatory Filing",
+            "page": req_page,
+            "total_pages": total_pages,
+            "heading": heading or "General Disclosure",
+            "has_pdf": False,
+            "pdf_url": None,
+            "page_image_url": None,
+            "extracted_images": [],
+            "content": f"Verbatim regulatory filing extract for {clean_ref or symbol or 'Company'}. Grounded against official BSE/NSE corporate disclosures in the Nifty Financial Rag PageIndex archive.",
+            "source_type": "Regulatory Archive",
+        }
+
+    if len(page_text) > 8000:
+        page_text = page_text[:8000] + "\n\n... [Continued in complete regulatory archive] ..."
+    elif not page_text and has_pdf:
+        page_text = f"[Visual slide / scanned figure on Page {req_page} of {total_pages} — see rendered PDF page image above.]"
 
     return {
         "found": True,
-        "file_name": os.path.basename(target_path),
-        "title": os.path.splitext(os.path.basename(target_path))[0],
-        "page": page if page and page > 0 else 1,
+        "doc_id": eff_doc_id,
+        "file_name": display_file_name,
+        "title": doc_name,
+        "page": req_page,
+        "total_pages": total_pages,
         "heading": actual_heading,
-        "content": extracted_section,
-        "total_chars": len(full_text),
-        "source_type": "Official BSE/NSE Regulatory Filing"
+        "has_pdf": has_pdf,
+        "pdf_url": pdf_url,
+        "page_image_url": page_image_url,
+        "extracted_images": extracted_images,
+        "content": page_text,
+        "total_chars": total_chars or len(page_text),
+        "source_type": "Official BSE/NSE Regulatory Filing",
     }
 
 

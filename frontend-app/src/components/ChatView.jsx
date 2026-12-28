@@ -1,5 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import MarkdownRenderer from './MarkdownRenderer';
+import SourcePreviewPopover from './SourcePreviewPopover';
+import { groupSourcesByDocument } from '../utils/sourceUtils';
 import { 
   Send, 
   Sparkles, 
@@ -7,6 +9,8 @@ import {
   Layers, 
   Database, 
   ChevronRight, 
+  ChevronUp,
+  ChevronDown,
   BookOpen, 
   FileText, 
   BarChart3,
@@ -33,6 +37,7 @@ export default function ChatView({
 }) {
   const [inputQuery, setInputQuery] = useState('');
   const [copiedId, setCopiedId] = useState(null);
+  const [collapsedSources, setCollapsedSources] = useState({});
   const [providers, setProviders] = useState([
     { id: 'groq-llama', label: 'Groq - GPT OSS 120B' },
     { id: 'deepseek', label: 'DeepSeek - Chat Direct' },
@@ -318,43 +323,99 @@ export default function ChatView({
                   </div>
                 )}
 
-                {/* Attached Sources Shelf (Click opens left side drawer) */}
-                {msg.sources && msg.sources.length > 0 && (
-                  <div className="mt-4 pt-3 border-t border-white/5">
-                    <span className="text-[10px] font-mono font-bold text-gray-400 uppercase tracking-wider block mb-2">
-                      Sources ({msg.sources.length}) — Click to view original page:
-                    </span>
-                    <div className="flex flex-wrap gap-2">
-                      {msg.sources.map((src, idx) => {
-                        const pageStr = src.page && src.page !== -1 && src.page !== '-1' 
-                          ? `Page ${src.page}` 
-                          : (src.doc_type === 'sql_data' ? 'Audited DB' : 'Section');
-                        const docStr = src.doc_label || (src.doc_type === 'annual_report' ? 'Annual Report' : 'Concall');
+                {/* Attached Sources Shelf (Grouped by Document + Hover Preview + Page Pills) */}
+                {msg.sources && msg.sources.length > 0 && (() => {
+                  const docGroups = groupSourcesByDocument(msg.sources);
+                  const isCollapsed = !!collapsedSources[msg.id];
+                  return (
+                    <div className="mt-4 pt-3 border-t border-white/10">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCollapsedSources((prev) => ({ ...prev, [msg.id]: !prev[msg.id] }))
+                        }
+                        className="w-full flex items-center justify-between text-left mb-2.5 group cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-semibold text-gray-200">Sources</span>
+                          <span className="text-[11px] font-mono text-gray-400">
+                            {msg.sources.length} {msg.sources.length === 1 ? 'reference' : 'references'} • {docGroups.length} {docGroups.length === 1 ? 'document' : 'documents'}
+                          </span>
+                        </div>
+                        {isCollapsed ? (
+                          <ChevronDown className="w-3.5 h-3.5 text-gray-400 group-hover:text-white" />
+                        ) : (
+                          <ChevronUp className="w-3.5 h-3.5 text-gray-400 group-hover:text-white" />
+                        )}
+                      </button>
 
-                        return (
-                          <button
-                            key={idx}
-                            onClick={() => onSelectSource(src)}
-                            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#050508] hover:bg-orange-500/10 border border-orange-500/20 hover:border-orange-500/60 text-left transition-all group shadow-sm"
-                          >
-                            <FileText className="w-3.5 h-3.5 text-[#ff6600] group-hover:scale-110 transition-transform" />
-                            <div>
-                              <div className="text-xs font-semibold text-gray-200 group-hover:text-white flex items-center gap-1.5">
-                                <span className="text-[#ff6600] font-mono">[{src.id || `SRC-${idx+1}`}]</span>
-                                <span>{src.symbol}</span>
-                                <span className="text-gray-400 font-normal">({docStr})</span>
+                      {!isCollapsed && (
+                        <div className="space-y-1.5">
+                          {docGroups.map((grp, gIdx) => (
+                            <div
+                              key={grp.key}
+                              className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#07080e] border border-white/10 hover:border-orange-500/30 transition-colors"
+                            >
+                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                <span className="text-[11px] font-mono text-gray-500 w-4">
+                                  {gIdx + 1}.
+                                </span>
+                                {grp.isSql ? (
+                                  <Database className="w-3.5 h-3.5 text-sky-400 flex-shrink-0" />
+                                ) : (
+                                  <FileText className="w-3.5 h-3.5 text-[#ff6600] flex-shrink-0" />
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectSource(grp.primarySource)}
+                                  className="text-xs font-medium text-gray-200 hover:text-white truncate max-w-[260px] cursor-pointer"
+                                  title={`${grp.fileName} (${grp.docLabel})`}
+                                >
+                                  {grp.fileName}
+                                </button>
+
+                                <div className="flex flex-wrap items-center gap-1.5 ml-1">
+                                  {grp.refs.map((ref) => {
+                                    const pillText = grp.isSql
+                                      ? 'Audited DB'
+                                      : ref.page
+                                      ? `p.${ref.page}`
+                                      : 'Section';
+                                    const pill = (
+                                      <button
+                                        key={`${grp.key}-${ref.idx}`}
+                                        type="button"
+                                        onClick={() => onSelectSource(ref.source)}
+                                        className="px-1.5 py-0.5 rounded bg-white/5 hover:bg-orange-500/20 border border-white/10 hover:border-[#ff6600]/60 text-[11px] font-mono text-gray-300 hover:text-[#ff6600] underline decoration-white/25 underline-offset-2 transition-colors cursor-pointer"
+                                      >
+                                        {pillText}
+                                      </button>
+                                    );
+                                    return grp.isSql ? (
+                                      pill
+                                    ) : (
+                                      <SourcePreviewPopover
+                                        key={`${grp.key}-${ref.idx}`}
+                                        source={ref.source}
+                                        onSelectSource={onSelectSource}
+                                      >
+                                        {pill}
+                                      </SourcePreviewPopover>
+                                    );
+                                  })}
+                                </div>
                               </div>
-                              <div className="text-[10px] text-gray-400 font-mono">
-                                {pageStr} • {src.heading || src.section || 'General'}
-                              </div>
+
+                              <span className="text-[10px] font-mono text-gray-500 whitespace-nowrap">
+                                {grp.refs.length} {grp.refs.length === 1 ? 'ref' : 'refs'}
+                              </span>
                             </div>
-                            <ChevronRight className="w-3.5 h-3.5 text-gray-500 group-hover:text-[#ff6600] transition-colors ml-1" />
-                          </button>
-                        );
-                      })}
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  </div>
-                )}
+                  );
+                })()}
 
                 {/* Copy Button */}
                 {msg.role === 'assistant' && (

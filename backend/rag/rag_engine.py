@@ -528,6 +528,8 @@ def _call_openai_compat(system_prompt: str, user_prompt: str,
     # tokens that blow the context budget — disable it for RAG queries.
     if "qwen3" in entry.model.lower():
         payload["thinking"] = {"type": "disabled"}
+    elif entry.provider == "nvidia" or "nemotron" in entry.model.lower():
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
 
     resp = requests.post(
         entry.api_url,
@@ -649,8 +651,10 @@ async def _stream_openai_compat(
     }
     if "qwen3" in entry.model.lower():
         payload["thinking"] = {"type": "disabled"}
+    elif entry.provider == "nvidia" or "nemotron" in entry.model.lower():
+        payload["chat_template_kwargs"] = {"enable_thinking": False}
 
-    timeout_sec = 60.0 if entry.provider == "groq" else 90.0
+    timeout_sec = 45.0 if entry.provider == "groq" else (30.0 if entry.provider == "nvidia" else 90.0)
     async with httpx.AsyncClient(timeout=httpx.Timeout(timeout_sec, connect=15.0)) as client:
         async with client.stream("POST", entry.api_url, json=payload, headers=headers) as resp:
             if resp.status_code >= 400:
@@ -980,24 +984,43 @@ def _build_sources_list(
         else:
             other_chunks.append(c)
 
+    from urllib.parse import quote as _url_quote
+
+    def _chunk_to_source_dict(c: RetrievedChunk) -> dict:
+        full_sec = getattr(c, "section", "") or ""
+        pg = getattr(c, "page_start", "") or 1
+        file_name = f"{full_sec}.pdf" if full_sec and not full_sec.endswith(".pdf") else (full_sec or "Document.pdf")
+        doc_id = getattr(c, "doc_id", "") or ""
+        total_pages = int(getattr(c, "total_pages", 0) or 0)
+        img_qs = f"section={_url_quote(full_sec)}&page={pg}"
+        if doc_id:
+            img_qs += f"&doc_id={_url_quote(doc_id)}"
+        return {
+            "doc_id":         doc_id,
+            "symbol":         getattr(c, "symbol", ""),
+            "year":           getattr(c, "year", ""),
+            "doc_type":       getattr(c, "doc_type", ""),
+            "section":        full_sec[:80],
+            "file_name":      file_name,
+            "heading":        getattr(c, "heading", "") or "",
+            "page":           pg,
+            "total_pages":    total_pages,
+            "pdf_url":        f"/api/documents/view?name={_url_quote(file_name)}",
+            "page_image_url": f"/api/documents/page-image?{img_qs}",
+            "score":          round(getattr(c, "importance_score", 0.0), 4),
+        }
+
     # Add matching symbol chunks first
     for c in matching_chunks:
         sym = getattr(c, "symbol", "").upper()
         yr = getattr(c, "year", 0)
         dt = getattr(c, "doc_type", "")
-        sec = getattr(c, "section", "")[:50]
+        sec = getattr(c, "section", "")[:80]
         pg = getattr(c, "page_start", "")
         key = (sym, yr, dt, sec, pg)
         if key not in seen:
             seen.add(key)
-            sources.append({
-                "symbol":   getattr(c, "symbol", ""),
-                "year":     getattr(c, "year", ""),
-                "doc_type": getattr(c, "doc_type", ""),
-                "section":  sec,
-                "page":     pg,
-                "score":    round(getattr(c, "importance_score", 0.0), 4),
-            })
+            sources.append(_chunk_to_source_dict(c))
 
     # Only add non-matching chunks if we have ZERO sources at all (complete fallback)
     if not sources:
@@ -1005,19 +1028,12 @@ def _build_sources_list(
             sym = getattr(c, "symbol", "").upper()
             yr = getattr(c, "year", 0)
             dt = getattr(c, "doc_type", "")
-            sec = getattr(c, "section", "")[:50]
+            sec = getattr(c, "section", "")[:80]
             pg = getattr(c, "page_start", "")
             key = (sym, yr, dt, sec, pg)
             if key not in seen:
                 seen.add(key)
-                sources.append({
-                    "symbol":   getattr(c, "symbol", ""),
-                    "year":     getattr(c, "year", ""),
-                    "doc_type": getattr(c, "doc_type", ""),
-                    "section":  sec,
-                    "page":     pg,
-                    "score":    round(getattr(c, "importance_score", 0.0), 4),
-                })
+                sources.append(_chunk_to_source_dict(c))
 
     return sources
 

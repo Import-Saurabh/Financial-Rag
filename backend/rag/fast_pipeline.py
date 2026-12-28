@@ -12,7 +12,7 @@ import re
 import time
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
-from agent.entity_registry import aresolve_entity
+from agent.entity_registry import aresolve_entities
 from agent.tools import get_financial_data, get_live_price
 from rag.rag_engine import _count_citations, stream_provider_tokens
 from rag.pageindex_tree import PageIndexTreeReasoner, RetrievedChunk
@@ -84,11 +84,12 @@ class FastRAGPipeline:
         year: Optional[int] = None,
     ) -> Tuple[str, List[RetrievedChunk]]:
         try:
+            eff_top_k = min(12, max(8, len(ticker_list) * 4)) if len(ticker_list) >= 2 else 8
             retrieve_kwargs: Dict[str, Any] = {
                 "query": query,
                 "symbol_filter": ticker_list if ticker_list else None,
                 "doc_type": doc_type,
-                "top_k": 8,
+                "top_k": eff_top_k,
             }
             if year is not None:
                 retrieve_kwargs["year"] = year
@@ -97,15 +98,16 @@ class FastRAGPipeline:
             if not chunks:
                 return "No relevant documents found matching your query.", []
 
-            max_chars = 24000
+            max_chars = 28000 if len(ticker_list) >= 2 else 24000
             output = f"Document Search Results for {ticker_list}:\n\n"
             for i, chunk in enumerate(chunks, 1):
+                c_sym = chunk.symbol or "Unknown"
                 c_doc_type = chunk.doc_type or "Unknown"
                 c_year = chunk.year or "Unknown"
                 c_heading = chunk.heading or chunk.section_type or "Section"
                 page = chunk.page_start if chunk.page_start > 0 else 1
                 chunk_text = (
-                    f"[SRC-{i}] ({c_doc_type} - FY{c_year} - Page {page} - Heading: {c_heading}) ---\n"
+                    f"[SRC-{i}] ({c_sym} - {c_doc_type} - FY{c_year} - Page {page} - Heading: {c_heading}) ---\n"
                     f"{chunk.text}\n\n"
                 )
                 if len(output) + len(chunk_text) > max_chars:
@@ -128,22 +130,32 @@ class FastRAGPipeline:
         t0 = time.perf_counter()
         loop = asyncio.get_running_loop()
 
-        ticker = symbol.upper() if symbol else None
-        company_name = ticker or "the company"
-        if not ticker:
+        tickers: List[str] = [symbol.upper()] if symbol else []
+        company_names: List[str] = [symbol.upper()] if symbol else []
+        if not tickers:
             try:
-                resolved = await aresolve_entity(query)
-                if resolved:
-                    ticker, company_name = resolved
+                resolved_list = await aresolve_entities(query)
+                if resolved_list:
+                    tickers = [sym for sym, _ in resolved_list]
+                    company_names = [name for _, name in resolved_list]
             except Exception as exc:
                 log.warning(f"[fast_pipeline] Entity resolution error: {exc}")
+
+        ticker = tickers[0] if tickers else None
+        is_multi_company = len(tickers) >= 2
+        subject_str = (
+            " vs ".join(f"{name} ({sym})" for sym, name in zip(tickers, company_names))
+            if tickers
+            else "the company (Unknown)"
+        )
 
         q_lower = query.lower()
         is_price_query = bool(re.search(r"\b(?:price|cmp|trading at|quote|52[\s\-]?week|52w|day high|day low)\b", q_lower))
         has_qual_kw = any(
             w in q_lower
             for w in (
-                "risk", "guidance", "outlook", "management", "concall", "transcript",
+                "risk", "guidance", "outlook", "management", "managment", "commentary", "commentry",
+                "concall", "transcript", "highlight", "takeaway", "summary",
                 "strategy", "order book", "backlog", "segment", "who is", "chairman",
                 "why", "explain", "driver", "overview", "business",
             )
@@ -157,7 +169,7 @@ class FastRAGPipeline:
             )
         )
         is_doc_only = has_qual_kw and not has_quant_kw
-        is_sql_only = has_quant_kw and not has_qual_kw and doc_type == "both"
+        is_sql_only = has_quant_kw and not has_qual_kw and doc_type == "both" and not is_multi_company
 
         tasks = []
         task_names = []
@@ -177,21 +189,21 @@ class FastRAGPipeline:
             log.info(f"[fast_pipeline] Sub-task '{name}' completed in {time.perf_counter() - t_sub:.2f}s")
             return res
 
-        tickers_to_query = [ticker] if ticker else []
+        tickers_to_query = tickers
 
         if not is_sql_only:
             tasks.append(_timed_docs())
             task_names.append("docs")
 
-        if not is_doc_only and ticker:
+        if not is_doc_only and tickers:
             sql_query = query
             if year and str(year) not in query and f"fy{str(year)[-2:]}" not in q_lower:
                 sql_query = f"{query} FY{year}"
-            tasks.append(_timed_coro(get_financial_data.ainvoke({"symbols": [ticker], "metric_query": sql_query}), "sql"))
+            tasks.append(_timed_coro(get_financial_data.ainvoke({"symbols": tickers, "metric_query": sql_query}), "sql"))
             task_names.append("sql")
 
-        if is_price_query and ticker:
-            tasks.append(_timed_coro(get_live_price.ainvoke({"symbols": [ticker]}), "price"))
+        if is_price_query and tickers:
+            tasks.append(_timed_coro(get_live_price.ainvoke({"symbols": tickers}), "price"))
             task_names.append("price")
 
         results = await asyncio.gather(*tasks, return_exceptions=True)
@@ -213,7 +225,7 @@ class FastRAGPipeline:
                 price_output = str(res)
 
         fetch_time = round(time.perf_counter() - t0, 2)
-        log.info(f"[fast_pipeline] Parallel gather finished in {fetch_time:.2f}s (ticker={ticker})")
+        log.info(f"[fast_pipeline] Parallel gather finished in {fetch_time:.2f}s (tickers={tickers})")
 
         context_parts = []
         if price_output.strip() and "Error" not in price_output:
@@ -227,29 +239,37 @@ class FastRAGPipeline:
         if not context_str.strip():
             context_str = "No specific company reports or financial records were found for this query in the database."
 
+        compare_hint = (
+            " When comparing multiple companies, present a clear side-by-side comparison table and cover both financial metrics and concall/presentation takeaways for each company."
+            if is_multi_company
+            else ""
+        )
         user_content = (
             f"User Query: {query}\n"
-            f"Subject: {company_name} ({ticker if ticker else 'Unknown'})\n\n"
+            f"Subject: {subject_str}\n\n"
             f"{context_str}\n\n"
-            "Synthesize a clear, accurate, and concise institutional equity response with exact source citations:"
+            f"Synthesize a clear, accurate, and concise institutional equity response with exact source citations:{compare_hint}"
         )
 
         sources: List[Dict[str, Any]] = []
         if sql_output.strip() and "No structured financial data" not in sql_output and "Error" not in sql_output:
-            sources.append({
-                "id": "SQL-1",
-                "symbol": ticker or "NIFTY",
-                "year": f"FY{year}" if year else "Multi-Year",
-                "doc_type": "sql_data",
-                "doc_label": "Audited Financial Database (BSE/NSE)",
-                "file_name": f"{ticker or 'Equity'}_Audited_Filings.csv",
-                "section": "Financial Statements & Ratios",
-                "heading": "Audited Income Statement & Balance Sheet",
-                "page": 1,
-                "score": 1.0,
-                "snippet": sql_output[:1200],
-            })
+            sql_syms = [t for t in tickers if t in sql_output] or ([ticker] if ticker else ["NIFTY"])
+            for s_idx, s_sym in enumerate(sql_syms, 1):
+                sources.append({
+                    "id": f"SQL-{s_idx}",
+                    "symbol": s_sym,
+                    "year": f"FY{year}" if year else "Multi-Year",
+                    "doc_type": "sql_data",
+                    "doc_label": "Audited Financial Database (BSE/NSE)",
+                    "file_name": f"{s_sym}_Audited_Filings.csv",
+                    "section": "Financial Statements & Ratios",
+                    "heading": f"{s_sym} Audited Income Statement & Balance Sheet",
+                    "page": 1,
+                    "score": 1.0,
+                    "snippet": sql_output[:1600],
+                })
 
+        from urllib.parse import quote as _url_quote
         for i, chk in enumerate(retrieved_chunks, 1):
             doc_label = (
                 "Annual Report"
@@ -259,8 +279,14 @@ class FastRAGPipeline:
             heading = chk.heading or (chk.section_type or "Section").title()
             page_num = chk.page_start if (chk.page_start and chk.page_start > 0) else 1
             file_name = f"{chk.section}.pdf" if not chk.section.endswith(".pdf") else chk.section
+            doc_id = getattr(chk, "doc_id", "") or ""
+            total_pages = int(getattr(chk, "total_pages", 0) or 0)
+            img_qs = f"section={_url_quote(chk.section)}&page={page_num}"
+            if doc_id:
+                img_qs += f"&doc_id={_url_quote(doc_id)}"
             sources.append({
                 "id": f"SRC-{i}",
+                "doc_id": doc_id,
                 "symbol": chk.symbol,
                 "year": chk.year,
                 "doc_type": chk.doc_type,
@@ -269,6 +295,9 @@ class FastRAGPipeline:
                 "section": chk.section,
                 "heading": heading,
                 "page": page_num,
+                "total_pages": total_pages,
+                "pdf_url": f"/api/documents/view?name={_url_quote(file_name)}",
+                "page_image_url": f"/api/documents/page-image?{img_qs}",
                 "score": round(chk.importance_score, 3),
                 "snippet": chk.text,
             })

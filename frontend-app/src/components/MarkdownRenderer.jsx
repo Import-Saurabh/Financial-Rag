@@ -1,7 +1,9 @@
 import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, FileText } from 'lucide-react';
+import SourcePreviewPopover from './SourcePreviewPopover';
+import { getShortFileName } from '../utils/sourceUtils';
 
 /**
  * Normalize citation tags and GFM tables so citations render as interactive pills
@@ -30,7 +32,8 @@ function preprocessMarkdown(rawText) {
 
   return normalized
     .join('\n')
-    .replace(/(?:【|\[)((?:SRC|SQL)-\d+)(?:】|\])(?!\()/g, '[$1](#cite-$1)');
+    .replace(/<br\s*\/?>/gi, ' · ')
+    .replace(/(?:【|\[)((?:SRC|SQL))[-–—\u2010-\u2015](\d+)(?:】|\])(?!\()/g, '[$1-$2](#cite-$1-$2)');
 }
 
 export default function MarkdownRenderer({ content, sources = [], onSelectSource, isStreaming = false }) {
@@ -135,21 +138,44 @@ export default function MarkdownRenderer({ content, sources = [], onSelectSource
                 sources?.find((s) => s.id === tag) ||
                 (!Number.isNaN(idxNum) ? sources?.[idxNum - 1] : null);
 
-              return (
+              const hasPage =
+                matchedSource &&
+                matchedSource.doc_type !== 'sql_data' &&
+                matchedSource.page &&
+                Number(matchedSource.page) > 0;
+
+              const pillLabel = hasPage
+                ? `${getShortFileName(matchedSource, 22)} p.${matchedSource.page}`
+                : tag;
+
+              const pillBtn = (
                 <button
                   type="button"
                   onClick={() => matchedSource && onSelectSource?.(matchedSource)}
-                  className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 text-[10.5px] font-mono font-bold rounded-md bg-orange-500/15 hover:bg-orange-500/30 text-[#ff6600] border border-orange-500/35 hover:border-[#ff6600] transition-colors align-baseline cursor-pointer"
+                  className="inline-flex items-center gap-1 mx-0.5 px-2 py-0.5 text-[10.5px] font-mono font-semibold rounded-md bg-slate-800/80 hover:bg-orange-500/20 text-sky-300 hover:text-[#ff6600] border border-white/15 hover:border-[#ff6600]/60 transition-colors align-baseline cursor-pointer"
                   title={
                     matchedSource
-                      ? `Inspect ${matchedSource.heading || 'Source'} (Page ${matchedSource.page})`
+                      ? `Inspect ${matchedSource.heading || 'Source'} (Page ${matchedSource.page || 1})`
                       : `Source ${tag}`
                   }
                 >
-                  <BookOpen className="w-2.5 h-2.5 inline" />
-                  {tag}
+                  {hasPage ? (
+                    <FileText className="w-2.5 h-2.5 inline text-[#ff6600]" />
+                  ) : (
+                    <BookOpen className="w-2.5 h-2.5 inline" />
+                  )}
+                  <span>{pillLabel}</span>
                 </button>
               );
+
+              if (hasPage) {
+                return (
+                  <SourcePreviewPopover source={matchedSource} onSelectSource={onSelectSource}>
+                    {pillBtn}
+                  </SourcePreviewPopover>
+                );
+              }
+              return pillBtn;
             }
             return (
               <a

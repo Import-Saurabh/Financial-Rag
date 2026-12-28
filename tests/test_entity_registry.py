@@ -10,7 +10,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from agent.entity_registry import get_registry, resolve_entity  # noqa: E402
+from agent.entity_registry import get_registry, resolve_entities, resolve_entity  # noqa: E402
 
 
 class TestEntityRegistryMultiSector(unittest.TestCase):
@@ -81,6 +81,18 @@ class TestEntityRegistryMultiSector(unittest.TestCase):
                     resolve_entity(query),
                     f"False positive entity match for generic query: {query}",
                 )
+
+    def test_resolve_entities_multi_company_comparisons(self) -> None:
+        cases = [
+            ("compare tvs and mahindra & mahindra", ["TVSMOTOR", "M&M"]),
+            ("Compare TVS Motor vs M&M EV margins and revenue", ["TVSMOTOR", "M&M"]),
+            ("Compare Tech Mahindra vs Infosys margin", ["TECHM", "INFY"]),
+            ("Compare HAL, BEL and Paras Defence order book", ["HAL", "BEL", "PARAS"]),
+        ]
+        for query, expected_syms in cases:
+            with self.subTest(query=query):
+                got = [sym for sym, _ in resolve_entities(query)]
+                self.assertEqual(got, expected_syms, f"Query '{query}' got {got}")
 
 
 if __name__ == "__main__":
