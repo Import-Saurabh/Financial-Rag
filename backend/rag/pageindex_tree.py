@@ -1,12 +1,13 @@
 """
-True PageIndex Tree-Reasoning Builder & Retriever over OpenKB's ``pageindex.db``.
+Vectorless PageIndex Tree-Reasoning Builder & Retriever over ``pageindex.db``.
 
-Builds OpenKB-compatible hierarchical TOC trees (at $0 LLM cost using PDF
-bookmarks, printed TOC titles, and page section headers) and performs
-two-stage Tree-Reasoning Retrieval at query time:
-  1. Reason over document tree skeletons (LLM with deterministic fallback)
-     to select the most relevant sections/nodes.
-  2. Drill down into ONLY those nodes' exact ``start_index..end_index`` pages.
+Builds hierarchical TOC trees (at $0 LLM cost using PDF bookmarks, printed
+TOC titles, and page section headers) and performs 3-stage Tree-Reasoning
+Retrieval at query time:
+  0. Deterministic metadata & period routing (symbol, filing_type, FY, quarter).
+  1. SQLite FTS5 BM25 node pre-filtering (with heuristic fallback).
+  2. Conditional LLM tree reasoning over pruned candidates, drilling down into
+     ONLY the winning nodes' ``start_index..end_index`` pages.
 """
 
 from __future__ import annotations
@@ -15,24 +16,303 @@ import contextlib
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import sqlite3
+import threading
 import time
 import uuid
+from collections import Counter
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-from rag.retriever_openkb import (
-    RetrievedChunk,
-    _SYNONYMS,
-    _parse_chunk_metadata,
-    _resolve_wiki_dir,
-    _tokenize_words,
-    classify_section,
-)
-
 log = logging.getLogger(__name__)
+
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
+_YEAR_RE = re.compile(r"(?i)(?:fy\s*(?:20)?(\d{2})|(?<![0-9])(20\d{2})(?![0-9]))")
+_QUARTER_RE = re.compile(r"(?i)(?<![a-z0-9])Q([1-4])(?:\s*FY\s*(?:20)?\d{2})?(?![a-z0-9])")
+_HISTORICAL_RE = re.compile(
+    r"(?i)\b(historical|history|trend|over the years|multi[\s\-]?year|past \d+ years|last \d+ years|\d+[\s\-]?year)\b"
+)
+_SYMBOL_TAG_RE = re.compile(r"\[SYMBOL:\s*([A-Za-z0-9_-]+)\]")
+_YAML_SYMBOL_RE = re.compile(r'(?mi)^symbol:\s*["\']?([A-Za-z0-9_&-]+)["\']?\s*$')
+_PREFIX_SYM_RE = re.compile(r"^([A-Z0-9&\-]{2,15})_")
+CHUNK_TEXT_LIMIT = 2400
+
+_BOILERPLATE_TITLE_TOKENS = (
+    "agm",
+    "annual general meeting",
+    "e-voting",
+    "evoting",
+    "proxy form",
+    "attendance slip",
+    "book closure",
+    "regulatory filing notice",
+)
+_BOILERPLATE_QUERY_TOKENS = {
+    "agm", "notice", "evoting", "voting", "proxy", "record", "closure", "auditor", "audit", "dividend",
+}
+
+# In-memory cache of flattened tree nodes keyed by (db_path, doc_name, file_hash)
+_TREE_CACHE: Dict[Tuple[str, str, str], List[Dict[str, Any]]] = {}
+_TREE_CACHE_LOCK = threading.Lock()
+
+_SYNONYMS: Dict[str, List[str]] = {
+    # General corporate & financial statements
+    "business":       ["operations", "company", "segment", "products", "services", "overview", "portfolio"],
+    "customer":       ["client", "buyer", "consumer", "subscriber", "borrower", "patient"],
+    "produce":        ["manufacture", "make", "build", "develop", "fabricate", "supply", "deliver"],
+    "product":        ["products", "offering", "portfolio", "solution", "platform", "service", "brand"],
+    "revenue":        ["income", "turnover", "sales", "topline", "nii", "fee"],
+    "profit":         ["earnings", "pat", "net income", "bottomline", "ebitda"],
+    "margin":         ["ebitda", "opm", "npm", "nim", "spread", "profitability", "gross"],
+    "debt":           ["borrowing", "borrowings", "leverage", "loan", "liability"],
+    "cash":           ["liquidity", "fcf", "cashflow", "reserves", "treasury"],
+    "capex":          ["capital expenditure", "expansion", "capacity", "greenfield", "brownfield", "plant"],
+    "capacity":       ["utilization", "plant", "facility", "output", "volume", "throughput"],
+    "supplier":       ["vendor", "partner", "raw material", "procurement", "sourcing"],
+    "order":          ["contract", "deal", "tcv", "backlog", "pipeline", "booking", "presales"],
+    "backlog":        ["orderbook", "order book", "pipeline", "tcv", "unexecuted"],
+    "growth":         ["increase", "expansion", "improvement", "surge", "uptick", "cagr"],
+    "guidance":       ["outlook", "forecast", "target", "projection", "expectation"],
+    "risk":           ["headwind", "challenge", "volatility", "regulatory", "compliance", "threat"],
+    "subsidiary":     ["unit", "arm", "division", "associate", "joint venture"],
+    "acquisition":    ["purchase", "takeover", "buyout", "merger", "amalgamation"],
+    "export":         ["overseas", "international", "global", "foreign", "geography"],
+    "partner":        ["collaborator", "ally", "associate", "joint venture", "tie-up"],
+    "strategy":       ["plan", "roadmap", "vision", "direction", "initiative", "priority"],
+    "shareholder":    ["investor", "promoter", "stakeholder", "shareholding", "dividend"],
+    "dividend":       ["payout", "distribution", "buyback", "yield"],
+    "esg":            ["sustainability", "brsr", "emission", "renewable", "governance"],
+    # Banking, NBFC & Financial Services (BFSI)
+    "loan":           ["credit", "advances", "disbursement", "aum", "lending", "book"],
+    "deposit":        ["casa", "retail deposit", "term deposit", "funding", "liability"],
+    "npa":            ["gnpa", "nnpa", "asset quality", "slippage", "provisioning", "credit cost"],
+    "nim":            ["net interest margin", "spread", "yield", "cost of funds"],
+    "aum":            ["assets under management", "loan book", "portfolio", "disbursement"],
+    # IT, Software & Telecom
+    "attrition":      ["retention", "headcount", "utilization", "hiring", "bench"],
+    "tcv":            ["total contract value", "deal wins", "order book", "pipeline"],
+    "ai":             ["generative ai", "genai", "automation", "cloud", "digital"],
+    "cloud":          ["saas", "digital", "migration", "hyperscaler", "infrastructure"],
+    "arpu":           ["subscriber", "tariff", "5g", "spectrum", "churn"],
+    # Pharma, Healthcare & Chemicals
+    "pharma":         ["formulation", "api", "generic", "specialty", "molecule"],
+    "usfda":          ["fda", "inspection", "anda", "approval", "regulatory", "form 483"],
+    "rd":             ["research", "pipeline", "clinical", "trial", "patent", "filing"],
+    "hospital":       ["arpoob", "occupancy", "beds", "clinical", "healthcare"],
+    # Auto, Energy, Metals, Mining, Real Estate & Retail
+    "ev":             ["electric vehicle", "battery", "charging", "hybrid", "powertrain"],
+    "power":          ["generation", "transmission", "renewable", "solar", "tariff", "gw"],
+    "renewable":      ["solar", "wind", "green hydrogen", "clean energy", "esg"],
+    "mine":           ["mining", "mineral", "ore", "coal", "quarry", "reserves"],
+    "steel":          ["metal", "alloy", "aluminium", "copper", "smelting", "realisation"],
+    "presales":       ["bookings", "launch", "inventory", "collections", "real estate"],
+    "retail":         ["store", "sssg", "same store", "footfall", "ecommerce", "fmcg"],
+    # Aerospace & Defence (spelling normalization only)
+    "defence":        ["defense", "aerospace", "strategic"],
+    "defense":        ["defence", "aerospace", "strategic"],
+}
+
+
+@dataclass
+class RetrievedChunk:
+    """Qualitative page/section excerpt returned by PageIndex tree reasoning."""
+
+    text: str
+    section: str = "Unknown"
+    symbol: str = "Unknown"
+    year: int = 0
+    doc_type: str = "Unknown"
+    page_start: int = 0
+    section_type: str = "Unknown"
+    importance_score: float = 0.0
+    chunk_id: str = ""
+    heading: str = ""
+
+    @property
+    def score(self) -> float:
+        return self.importance_score
+
+    @property
+    def metadata(self) -> Dict[str, Any]:
+        return {
+            "doc_type": self.doc_type,
+            "symbol": self.symbol,
+            "year": self.year,
+            "section": self.section,
+            "page_start": self.page_start,
+        }
+
+
+def _resolve_wiki_dir(wiki_dir: str = "backend/data/openkb_wiki") -> Path:
+    candidate = Path(wiki_dir)
+    if not (candidate / "wiki").exists() and not (candidate / ".openkb").exists():
+        pkg_fallback = Path(__file__).resolve().parent.parent / "data" / "openkb_wiki"
+        if (pkg_fallback / "wiki").exists() or (pkg_fallback / ".openkb").exists():
+            candidate = pkg_fallback
+    return candidate.absolute()
+
+
+def _tokenize_words(text: str) -> List[str]:
+    return _TOKEN_RE.findall((text or "").lower())
+
+
+def _parse_year(text: str, filename: str) -> int:
+    for src in (text, filename):
+        m = _YEAR_RE.search(src or "")
+        if m:
+            raw = m.group(1) or m.group(2)
+            val = int(raw)
+            return (2000 + val) if val < 100 else val
+    return 0
+
+
+def _parse_quarter(text: str, filename: str, filing_type: str = "") -> str:
+    for src in (filename, text):
+        m = _QUARTER_RE.search(src or "")
+        if m:
+            return f"Q{m.group(1)}"
+    return "FY" if filing_type == "annual_report" else ""
+
+
+def _extract_query_period_filters(
+    query: str, explicit_year: Optional[int] = None, explicit_quarter: Optional[str] = None
+) -> Tuple[List[int], List[str], bool]:
+    """Extract target fiscal years, quarters, and historical intent from query + args."""
+    years: List[int] = []
+    if explicit_year:
+        yr_val = int(explicit_year)
+        years.append((2000 + yr_val) if yr_val < 100 else yr_val)
+    for m in _YEAR_RE.finditer(query or ""):
+        raw = m.group(1) or m.group(2)
+        val = (2000 + int(raw)) if int(raw) < 100 else int(raw)
+        if val not in years:
+            years.append(val)
+
+    quarters: List[str] = []
+    if explicit_quarter:
+        q_norm = explicit_quarter.strip().upper()
+        if q_norm in {"Q1", "Q2", "Q3", "Q4"}:
+            quarters.append(q_norm)
+    for m in _QUARTER_RE.finditer(query or ""):
+        q_str = f"Q{m.group(1)}"
+        if q_str not in quarters:
+            quarters.append(q_str)
+
+    is_historical = bool(_HISTORICAL_RE.search(query or "")) or len(years) > 1
+    return years, quarters, is_historical
+
+
+def _is_boilerplate_node(title: str, breadcrumb: str = "") -> bool:
+    low = f"{title} {breadcrumb}".lower()
+    if any(tok in low for tok in _BOILERPLATE_TITLE_TOKENS):
+        return True
+    return low.strip() == "notice" or low.endswith("> notice")
+
+
+def _bm25_rank_pages(
+    span_pages: Sequence[Tuple[int, str]], q_tokens: Sequence[str], k1: float = 1.5, b: float = 0.75
+) -> List[Tuple[int, str]]:
+    """Rank pages inside a wide node using BM25 so rare terms & concise pages win."""
+    if len(span_pages) <= 1 or not q_tokens:
+        return list(span_pages)
+
+    q_terms = list(dict.fromkeys(q_tokens))
+    tokenized = [(_pno, _txt, _tokenize_words(_txt)) for _pno, _txt in span_pages]
+    n_docs = len(tokenized)
+    avgdl = sum(len(toks) for _, _, toks in tokenized) / max(1, n_docs)
+
+    df: Counter[str] = Counter()
+    for _, _, toks in tokenized:
+        tok_set = set(toks)
+        for qt in q_terms:
+            if qt in tok_set:
+                df[qt] += 1
+
+    scored: List[Tuple[float, int, str]] = []
+    for pno, txt, toks in tokenized:
+        dl = len(toks)
+        tf = Counter(toks)
+        score = 0.0
+        for qt in q_terms:
+            f = tf.get(qt, 0)
+            if f == 0:
+                continue
+            idf = math.log(1.0 + (n_docs - df[qt] + 0.5) / (df[qt] + 0.5))
+            denom = f + k1 * (1.0 - b + b * (dl / max(1.0, avgdl)))
+            score += idf * ((f * (k1 + 1.0)) / max(1e-9, denom))
+        scored.append((score, pno, txt))
+
+    scored.sort(key=lambda item: (item[0], -item[1]), reverse=True)
+    return [(pno, txt) for _, pno, txt in scored]
+
+
+def _parse_chunk_metadata(
+    chunk_text: str, filename: str, default_symbol: str = "Unknown"
+) -> Tuple[str, int, str]:
+    """Infer `(symbol, year, doc_type)` from chunk frontmatter tags and filename."""
+    sym = default_symbol or "Unknown"
+
+    m_sym = _SYMBOL_TAG_RE.search(chunk_text or "") or _YAML_SYMBOL_RE.search(chunk_text or "")
+    if m_sym:
+        sym = m_sym.group(1).upper()
+
+    if sym == "Unknown":
+        m_pref = _PREFIX_SYM_RE.match(filename or "")
+        if m_pref:
+            sym = m_pref.group(1).upper()
+
+    if sym == "Unknown":
+        try:
+            from agent.entity_registry import resolve_entity
+
+            resolved = resolve_entity((filename or "").replace("_", " "))
+            if resolved:
+                sym = resolved[0]
+        except Exception:
+            pass
+
+    yr = _parse_year(chunk_text, filename)
+    fn_lower = (filename or "").lower()
+    dt = "concall" if ("concall" in fn_lower or "transcript" in fn_lower) else "annual_report"
+    return sym, yr, dt
+
+
+def classify_section(chunk_text: str, filename: str) -> str:
+    """Classify a retrieved page/node into an institutional filing section type."""
+    chunk_lower = (chunk_text or "").lower()
+    text = f"{(filename or '').lower()} {chunk_lower}"
+    if any(
+        k in chunk_lower
+        for k in (
+            "annual general meeting",
+            "intimation of record date",
+            "book closure",
+            "proxy form",
+            "e-voting",
+        )
+    ):
+        return "notice"
+    if "auditor" in text:
+        return "auditor"
+    if "management discussion" in text or "md&a" in text:
+        return "mda"
+    if "risk" in text:
+        return "risk"
+    if any(k in text for k in ("financial", "statement", "balance sheet", "profit and loss")):
+        return "financials"
+    if any(
+        k in text
+        for k in (
+            "corporate overview", "about us", "business overview",
+            "product", "manufacturing", "message", "director",
+        )
+    ):
+        return "overview"
+    return "general"
 
 # Canonical section headings commonly found in Indian Annual Reports / Concalls
 _KNOWN_REPORT_SECTIONS: Tuple[str, ...] = (
@@ -290,6 +570,14 @@ def build_pageindex_structure(
     return nodes
 
 
+def _has_fts5(conn: sqlite3.Connection) -> bool:
+    try:
+        conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tree_nodes_fts'")
+        return True
+    except sqlite3.OperationalError:
+        return False
+
+
 def _ensure_pageindex_schema(conn: sqlite3.Connection) -> None:
     conn.execute(
         """
@@ -309,16 +597,312 @@ def _ensure_pageindex_schema(conn: sqlite3.Connection) -> None:
             file_path TEXT,
             file_hash TEXT,
             doc_type TEXT NOT NULL,
+            symbol TEXT NOT NULL DEFAULT 'UNKNOWN',
+            filing_type TEXT NOT NULL DEFAULT 'annual_report',
+            fiscal_year INTEGER NOT NULL DEFAULT 0,
+            quarter TEXT NOT NULL DEFAULT '',
             structure JSON,
             pages JSON,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
         """
     )
+    existing_cols = {
+        row[1] for row in conn.execute("PRAGMA table_info(documents)").fetchall()
+    }
+    if "symbol" not in existing_cols:
+        conn.execute("ALTER TABLE documents ADD COLUMN symbol TEXT NOT NULL DEFAULT 'UNKNOWN'")
+    if "filing_type" not in existing_cols:
+        conn.execute("ALTER TABLE documents ADD COLUMN filing_type TEXT NOT NULL DEFAULT 'annual_report'")
+    if "fiscal_year" not in existing_cols:
+        conn.execute("ALTER TABLE documents ADD COLUMN fiscal_year INTEGER NOT NULL DEFAULT 0")
+    if "quarter" not in existing_cols:
+        conn.execute("ALTER TABLE documents ADD COLUMN quarter TEXT NOT NULL DEFAULT ''")
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_docs_route "
+        "ON documents(symbol, filing_type, fiscal_year DESC, quarter)"
+    )
+    try:
+        conn.execute(
+            """
+            CREATE VIRTUAL TABLE IF NOT EXISTS tree_nodes_fts USING fts5(
+                doc_name UNINDEXED,
+                node_id UNINDEXED,
+                symbol UNINDEXED,
+                filing_type UNINDEXED,
+                fiscal_year UNINDEXED,
+                quarter UNINDEXED,
+                is_boilerplate UNINDEXED,
+                title,
+                breadcrumb,
+                summary,
+                tokenize='porter unicode61'
+            )
+            """
+        )
+    except sqlite3.OperationalError as exc:
+        log.debug(f"[pageindex] FTS5 unavailable, using heuristic fallback: {exc}")
+
     conn.execute(
         "INSERT OR IGNORE INTO collections(name, created_at) VALUES (?, ?)",
         ("default", time.strftime("%Y-%m-%d %H:%M:%S")),
     )
+
+
+def _tree_file_path(
+    wiki_root: Path,
+    *,
+    symbol: str,
+    filing_type: str,
+    fiscal_year: int,
+    quarter: str,
+    doc_name: str,
+) -> Path:
+    sym_dir = re.sub(r"[^A-Za-z0-9_&-]", "_", (symbol or "UNKNOWN").upper()) or "UNKNOWN"
+    type_dir = "concalls" if filing_type == "concall" else "annual_reports"
+    fy_dir = f"FY{fiscal_year}" if fiscal_year > 0 else "FY_unknown"
+    base = wiki_root / "wiki" / "trees" / sym_dir / type_dir / fy_dir
+    if filing_type == "concall" and quarter in {"Q1", "Q2", "Q3", "Q4"}:
+        base = base / quarter
+    return base / f"{doc_name}.tree.json"
+
+
+def _sync_doc_fts_nodes(
+    conn: sqlite3.Connection,
+    *,
+    doc_name: str,
+    symbol: str,
+    filing_type: str,
+    fiscal_year: int,
+    quarter: str,
+    structure: Sequence[Dict[str, Any]],
+) -> None:
+    try:
+        conn.execute("DELETE FROM tree_nodes_fts WHERE doc_name = ?", (doc_name,))
+        flat_nodes = _flatten_tree_nodes(structure, doc_name)
+        rows = [
+            (
+                doc_name,
+                n["node_id"],
+                symbol,
+                filing_type,
+                int(fiscal_year),
+                quarter,
+                1 if _is_boilerplate_node(n["title"], n["breadcrumb"]) else 0,
+                n["title"],
+                n["breadcrumb"],
+                n["summary"],
+            )
+            for n in flat_nodes
+        ]
+        if rows:
+            conn.executemany(
+                "INSERT INTO tree_nodes_fts "
+                "(doc_name, node_id, symbol, filing_type, fiscal_year, quarter, is_boilerplate, title, breadcrumb, summary) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+    except sqlite3.OperationalError:
+        pass
+
+
+def _migrate_existing_documents(conn: sqlite3.Connection) -> None:
+    """Backfill indexed routing columns and FTS5 node index for legacy rows."""
+    try:
+        fts_count = conn.execute("SELECT COUNT(*) FROM tree_nodes_fts").fetchone()[0]
+    except sqlite3.OperationalError:
+        fts_count = -1
+
+    rows = conn.execute(
+        "SELECT doc_id, doc_name, doc_description, symbol, filing_type, fiscal_year, quarter, structure "
+        "FROM documents"
+    ).fetchall()
+    if not rows:
+        return
+
+    needs_fts = fts_count == 0
+    changed = False
+    for doc_id, doc_name, desc, cur_sym, cur_ft, cur_yr, cur_q, struct_raw in rows:
+        if cur_sym in (None, "", "UNKNOWN", "Unknown") or not cur_yr:
+            sym, yr, dt = _parse_chunk_metadata(desc or "", doc_name or "")
+            if sym == "Unknown" and desc:
+                try:
+                    from agent.entity_registry import resolve_entity
+
+                    resolved = resolve_entity(desc)
+                    if resolved:
+                        sym = resolved[0]
+                except Exception:
+                    pass
+            qtr = _parse_quarter(desc or "", doc_name or "", dt)
+            sym_clean = (sym or "UNKNOWN").upper()
+            conn.execute(
+                "UPDATE documents SET symbol = ?, filing_type = ?, fiscal_year = ?, quarter = ? WHERE doc_id = ?",
+                (sym_clean, dt, int(yr), qtr, doc_id),
+            )
+            changed = True
+        else:
+            sym_clean = cur_sym
+            dt = cur_ft or "annual_report"
+            yr = int(cur_yr or 0)
+            qtr = cur_q or ""
+
+        if needs_fts and struct_raw:
+            try:
+                struct = json.loads(struct_raw)
+                if isinstance(struct, list) and struct:
+                    _sync_doc_fts_nodes(
+                        conn,
+                        doc_name=doc_name,
+                        symbol=sym_clean,
+                        filing_type=dt,
+                        fiscal_year=yr,
+                        quarter=qtr,
+                        structure=struct,
+                    )
+                    changed = True
+            except Exception:
+                pass
+    if changed:
+        conn.commit()
+
+
+def upsert_pageindex_document(
+    *,
+    wiki_root: Path,
+    doc_name: str,
+    doc_description: str,
+    structure: Sequence[Dict[str, Any]],
+    pages: Sequence[Dict[str, Any]],
+    file_hash: str,
+    doc_type: str = "pdf",
+    doc_id: Optional[str] = None,
+    match_filenames: Sequence[str] = (),
+    symbol: Optional[str] = None,
+    filing_type: Optional[str] = None,
+    fiscal_year: Optional[int] = None,
+    quarter: Optional[str] = None,
+) -> Tuple[str, Path]:
+    """Write ``wiki/sources/<doc_name>.json``, partitioned ``wiki/trees/...``, and upsert ``pageindex.db``."""
+    sources_dir = wiki_root / "wiki" / "sources"
+    openkb_dir = wiki_root / ".openkb"
+    sources_dir.mkdir(parents=True, exist_ok=True)
+    openkb_dir.mkdir(parents=True, exist_ok=True)
+
+    src_json_path = sources_dir / f"{doc_name}.json"
+    src_json_path.write_text(json.dumps(list(pages), ensure_ascii=False), encoding="utf-8")
+
+    parsed_sym, parsed_yr, parsed_ft = _parse_chunk_metadata(
+        doc_description or "", doc_name, default_symbol=(symbol or "Unknown")
+    )
+    eff_sym = (symbol or parsed_sym or "UNKNOWN").upper()
+    if eff_sym == "UNKNOWN" and parsed_sym not in ("", "Unknown"):
+        eff_sym = parsed_sym.upper()
+    eff_ft = (
+        filing_type
+        if filing_type in ("annual_report", "concall")
+        else parsed_ft
+    )
+    eff_yr = int(fiscal_year if fiscal_year is not None else parsed_yr)
+    eff_qtr = (
+        quarter.upper()
+        if quarter
+        else _parse_quarter(doc_description or "", doc_name, eff_ft)
+    )
+
+    tree_path = _tree_file_path(
+        wiki_root,
+        symbol=eff_sym,
+        filing_type=eff_ft,
+        fiscal_year=eff_yr,
+        quarter=eff_qtr,
+        doc_name=doc_name,
+    )
+    tree_path.parent.mkdir(parents=True, exist_ok=True)
+    tree_path.write_text(
+        json.dumps(
+            {
+                "doc_name": doc_name,
+                "symbol": eff_sym,
+                "filing_type": eff_ft,
+                "fiscal_year": eff_yr,
+                "quarter": eff_qtr,
+                "file_hash": file_hash,
+                "pages_path": str(src_json_path),
+                "structure": list(structure),
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    db_path = openkb_dir / "pageindex.db"
+    now_str = time.strftime("%Y-%m-%d %H:%M:%S")
+    struct_json = json.dumps(list(structure), ensure_ascii=False)
+    pages_json = json.dumps(list(pages), ensure_ascii=False)
+    lookup_names = list(dict.fromkeys([doc_name, *match_filenames]))
+
+    with contextlib.closing(sqlite3.connect(str(db_path))) as conn:
+        _ensure_pageindex_schema(conn)
+        placeholders = ",".join("?" for _ in lookup_names)
+        if doc_id:
+            existing = conn.execute(
+                f"SELECT doc_id FROM documents WHERE doc_id = ? OR doc_name IN ({placeholders})",
+                (doc_id, *lookup_names),
+            ).fetchone()
+        else:
+            existing = conn.execute(
+                f"SELECT doc_id FROM documents WHERE doc_name IN ({placeholders})",
+                tuple(lookup_names),
+            ).fetchone()
+
+        target_id = existing[0] if existing else (doc_id or str(uuid.uuid4()))
+        if existing:
+            conn.execute(
+                """
+                UPDATE documents
+                SET doc_name = ?, doc_description = ?, file_path = ?, file_hash = ?,
+                    doc_type = ?, symbol = ?, filing_type = ?, fiscal_year = ?, quarter = ?,
+                    structure = ?, pages = ?, created_at = ?
+                WHERE doc_id = ?
+                """,
+                (
+                    doc_name, doc_description, str(src_json_path), file_hash,
+                    doc_type, eff_sym, eff_ft, eff_yr, eff_qtr,
+                    struct_json, pages_json, now_str, target_id,
+                ),
+            )
+        else:
+            conn.execute(
+                """
+                INSERT INTO documents
+                (doc_id, collection_name, doc_name, doc_description, file_path, file_hash,
+                 doc_type, symbol, filing_type, fiscal_year, quarter, structure, pages, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    target_id, "default", doc_name, doc_description, str(src_json_path), file_hash,
+                    doc_type, eff_sym, eff_ft, eff_yr, eff_qtr, struct_json, pages_json, now_str,
+                ),
+            )
+        _sync_doc_fts_nodes(
+            conn,
+            doc_name=doc_name,
+            symbol=eff_sym,
+            filing_type=eff_ft,
+            fiscal_year=eff_yr,
+            quarter=eff_qtr,
+            structure=structure,
+        )
+        conn.commit()
+
+    with _TREE_CACHE_LOCK:
+        stale_keys = [k for k in _TREE_CACHE if k[1] == doc_name]
+        for k in stale_keys:
+            _TREE_CACHE.pop(k, None)
+
+    return target_id, src_json_path
 
 
 def build_and_store_pageindex(
@@ -332,10 +916,6 @@ def build_and_store_pageindex(
 ) -> List[Dict[str, Any]]:
     """Build a PageIndex tree and persist it to ``wiki/sources/{doc_name}.json`` & ``pageindex.db``."""
     wiki_root = _resolve_wiki_dir(wiki_dir)
-    sources_dir = wiki_root / "wiki" / "sources"
-    openkb_dir = wiki_root / ".openkb"
-    sources_dir.mkdir(parents=True, exist_ok=True)
-    openkb_dir.mkdir(parents=True, exist_ok=True)
 
     normalized_pages = [
         {"page": int(p.get("page", i)), "content": str(p.get("content", "")), "images": p.get("images", [])}
@@ -343,11 +923,6 @@ def build_and_store_pageindex(
     ]
     structure = build_pageindex_structure(normalized_pages, doc_type=doc_type, pdf_bytes=pdf_bytes)
 
-    # Save OpenKB sources/{doc_name}.json
-    src_json_path = sources_dir / f"{doc_name}.json"
-    src_json_path.write_text(json.dumps(normalized_pages, ensure_ascii=False), encoding="utf-8")
-
-    # Upsert row into .openkb/pageindex.db
     sym_upper = (symbol or "GENERAL").upper()
     doc_desc = (
         f"[SYMBOL: {sym_upper}] {doc_name} ({doc_type.replace('_', ' ')}, "
@@ -357,51 +932,17 @@ def build_and_store_pageindex(
         (pdf_bytes if pdf_bytes else json.dumps(normalized_pages).encode("utf-8"))
     ).hexdigest()
 
-    db_path = openkb_dir / "pageindex.db"
-    with contextlib.closing(sqlite3.connect(str(db_path))) as conn:
-        _ensure_pageindex_schema(conn)
-        existing = conn.execute(
-            "SELECT doc_id FROM documents WHERE doc_name = ?", (doc_name,)
-        ).fetchone()
-        doc_id = existing[0] if existing else str(uuid.uuid4())
-        if existing:
-            conn.execute(
-                """
-                UPDATE documents
-                SET doc_description = ?, file_hash = ?, doc_type = ?, structure = ?, pages = ?, created_at = ?
-                WHERE doc_id = ?
-                """,
-                (
-                    doc_desc,
-                    raw_hash,
-                    "pdf",
-                    json.dumps(structure, ensure_ascii=False),
-                    json.dumps(normalized_pages, ensure_ascii=False),
-                    time.strftime("%Y-%m-%d %H:%M:%S"),
-                    doc_id,
-                ),
-            )
-        else:
-            conn.execute(
-                """
-                INSERT INTO documents
-                (doc_id, collection_name, doc_name, doc_description, file_path, file_hash, doc_type, structure, pages, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    doc_id,
-                    "default",
-                    doc_name,
-                    doc_desc,
-                    str(src_json_path),
-                    raw_hash,
-                    "pdf",
-                    json.dumps(structure, ensure_ascii=False),
-                    json.dumps(normalized_pages, ensure_ascii=False),
-                    time.strftime("%Y-%m-%d %H:%M:%S"),
-                ),
-            )
-        conn.commit()
+    upsert_pageindex_document(
+        wiki_root=wiki_root,
+        doc_name=doc_name,
+        doc_description=doc_desc,
+        structure=structure,
+        pages=normalized_pages,
+        file_hash=raw_hash,
+        doc_type="pdf",
+        symbol=sym_upper,
+        filing_type=doc_type,
+    )
 
     log.info(f"[pageindex] Stored tree for '{doc_name}' ({len(structure)} root nodes, {len(normalized_pages)} pages)")
     return structure
@@ -477,7 +1018,14 @@ def _flatten_tree_nodes(
 
 
 class PageIndexTreeReasoner:
-    """Two-stage PageIndex Tree-Reasoning retriever over ``pageindex.db``."""
+    """Three-stage PageIndex Tree-Reasoning retriever over ``pageindex.db``."""
+
+    _STOPWORDS = frozenset({
+        "a", "an", "and", "are", "as", "at", "be", "by", "did", "do", "does",
+        "for", "from", "had", "has", "have", "how", "in", "is", "it", "its",
+        "of", "on", "or", "that", "the", "their", "this", "to", "was", "were",
+        "what", "when", "where", "which", "who", "why", "will", "with", "about",
+    })
 
     def __init__(self, wiki_dir: str = "backend/data/openkb_wiki") -> None:
         self.wiki_dir = _resolve_wiki_dir(wiki_dir)
@@ -490,55 +1038,227 @@ class PageIndexTreeReasoner:
         self.groq_api_key = GROQ_API_KEY
         self.model = GROQ_MODEL
         self._groq_client = None
+        self._migrated = False
+
+    def _ensure_ready(self, conn: sqlite3.Connection) -> None:
+        if not self._migrated:
+            _ensure_pageindex_schema(conn)
+            _migrate_existing_documents(conn)
+            self._migrated = True
+
+    def _get_flat_nodes(self, doc: Dict[str, Any]) -> List[Dict[str, Any]]:
+        key = (str(self.db_path), doc["doc_name"], str(doc.get("file_hash") or ""))
+        with _TREE_CACHE_LOCK:
+            cached = _TREE_CACHE.get(key)
+        if cached is not None:
+            return cached
+        flat = _flatten_tree_nodes(doc["structure"], doc["doc_name"])
+        with _TREE_CACHE_LOCK:
+            if len(_TREE_CACHE) > 1024:
+                _TREE_CACHE.clear()
+            _TREE_CACHE[key] = flat
+        return flat
 
     def _load_matching_docs(
-        self, symbol_filter: Optional[Sequence[str]], doc_type_filter: str = "both"
+        self,
+        symbol_filter: Optional[Sequence[str]],
+        doc_type_filter: str = "both",
+        *,
+        fiscal_years: Optional[Sequence[int]] = None,
+        quarters: Optional[Sequence[str]] = None,
+        recency_limits: Optional[Dict[str, int]] = None,
+        doc_names: Optional[Sequence[str]] = None,
     ) -> List[Dict[str, Any]]:
         if not self.db_path.exists():
             return []
 
-        allowed = {s.upper() for s in symbol_filter} if symbol_filter else None
+        where_clauses: List[str] = []
+        params: List[Any] = []
+
+        if symbol_filter:
+            allowed = sorted({s.upper() for s in symbol_filter if s})
+            if allowed:
+                ph = ",".join("?" for _ in allowed)
+                where_clauses.append(f"symbol IN ({ph})")
+                params.extend(allowed)
+
+        if doc_type_filter in ("annual_report", "concall"):
+            where_clauses.append("filing_type = ?")
+            params.append(doc_type_filter)
+
+        if fiscal_years:
+            yrs = sorted({int(y) for y in fiscal_years if int(y) > 0})
+            if yrs:
+                ph = ",".join("?" for _ in yrs)
+                where_clauses.append(f"fiscal_year IN ({ph})")
+                params.extend(yrs)
+
+        if quarters:
+            qtrs = sorted({q.upper() for q in quarters if q})
+            if qtrs:
+                ph = ",".join("?" for _ in qtrs)
+                where_clauses.append(f"quarter IN ({ph})")
+                params.extend(qtrs)
+
+        if doc_names:
+            dnames = list(dict.fromkeys(doc_names))
+            ph = ",".join("?" for _ in dnames)
+            where_clauses.append(f"doc_name IN ({ph})")
+            params.extend(dnames)
+
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        sql = (
+            "SELECT doc_name, doc_description, file_hash, symbol, filing_type, fiscal_year, quarter, structure "
+            f"FROM documents {where_sql} "
+            "ORDER BY fiscal_year DESC, CASE WHEN filing_type = 'concall' THEN 1 ELSE 0 END DESC, created_at DESC"
+        )
+
         matched: List[Dict[str, Any]] = []
         with contextlib.closing(sqlite3.connect(str(self.db_path))) as conn:
             conn.row_factory = sqlite3.Row
-            rows = conn.execute(
-                "SELECT doc_name, doc_description, structure, pages FROM documents"
-            ).fetchall()
+            self._ensure_ready(conn)
+            rows = conn.execute(sql, params).fetchall()
 
+        per_bucket_counts: Dict[Tuple[str, str], int] = {}
         for row in rows:
-            doc_name = row["doc_name"]
-            desc = row["doc_description"] or ""
-            sym, yr, dt = _parse_chunk_metadata(desc, doc_name)
-            if sym == "Unknown" and desc:
-                try:
-                    from agent.entity_registry import resolve_entity
-                    resolved = resolve_entity(desc)
-                    if resolved:
-                        sym = resolved[0]
-                except Exception:
-                    pass
-            if allowed and sym.upper() not in allowed:
-                continue
-            if doc_type_filter == "annual_report" and dt != "annual_report":
-                continue
-            if doc_type_filter == "concall" and dt != "concall":
-                continue
             try:
                 structure = json.loads(row["structure"] or "[]")
             except Exception:
                 continue
             if not structure:
                 continue
+            sym = (row["symbol"] or "UNKNOWN").upper()
+            dt = row["filing_type"] or "annual_report"
+            yr = int(row["fiscal_year"] or 0)
+            qtr = row["quarter"] or ""
+            if recency_limits and dt in recency_limits:
+                bucket = (sym, dt)
+                cnt = per_bucket_counts.get(bucket, 0)
+                if cnt >= recency_limits[dt]:
+                    continue
+                per_bucket_counts[bucket] = cnt + 1
             matched.append({
-                "doc_name": doc_name,
+                "doc_name": row["doc_name"],
+                "file_hash": row["file_hash"] or "",
                 "symbol": sym,
                 "year": yr,
+                "quarter": qtr,
                 "doc_type": dt,
                 "structure": structure,
-                "pages_raw": row["pages"],
             })
+
         matched.sort(key=lambda d: (d["year"], 1 if d["doc_type"] == "concall" else 0), reverse=True)
         return matched
+
+    def _build_fts_query(self, query: str) -> str:
+        tokens = [
+            t for t in _tokenize_words(re.sub(r"[_/]+", " ", query))
+            if len(t) > 1 and t not in self._STOPWORDS
+        ]
+        expanded: List[str] = []
+        seen: Set[str] = set()
+        for tok in tokens:
+            if tok not in seen:
+                seen.add(tok)
+                expanded.append(tok)
+            for syn in _SYNONYMS.get(tok, ()):
+                for st in _tokenize_words(syn):
+                    if len(st) > 1 and st not in seen:
+                        seen.add(st)
+                        expanded.append(st)
+        if not expanded:
+            return ""
+        return " OR ".join(f'"{t}"' for t in expanded[:32])
+
+    def _fts_global_doc_names(
+        self,
+        query: str,
+        *,
+        doc_type_filter: str = "both",
+        fiscal_years: Optional[Sequence[int]] = None,
+        quarters: Optional[Sequence[str]] = None,
+        allow_boilerplate: bool = False,
+        max_docs: int = 4,
+    ) -> List[str]:
+        """Stage-1 global FTS5 lookup for unfiltered queries (avoids loading all trees)."""
+        fts_q = self._build_fts_query(query)
+        if not fts_q or not self.db_path.exists():
+            return []
+
+        filters: List[str] = ["tree_nodes_fts MATCH ?"]
+        params: List[Any] = [fts_q]
+        if doc_type_filter in ("annual_report", "concall"):
+            filters.append("filing_type = ?")
+            params.append(doc_type_filter)
+        if fiscal_years:
+            yrs = sorted({int(y) for y in fiscal_years if int(y) > 0})
+            if yrs:
+                ph = ",".join("?" for _ in yrs)
+                filters.append(f"fiscal_year IN ({ph})")
+                params.extend(yrs)
+        if quarters:
+            qtrs = sorted({q.upper() for q in quarters if q})
+            if qtrs:
+                ph = ",".join("?" for _ in qtrs)
+                filters.append(f"quarter IN ({ph})")
+                params.extend(qtrs)
+        if not allow_boilerplate:
+            filters.append("is_boilerplate = 0")
+
+        sql = (
+            "SELECT doc_name, MIN(bm25(tree_nodes_fts, 3.0, 2.0, 1.0)) AS best_rank "
+            f"FROM tree_nodes_fts WHERE {' AND '.join(filters)} "
+            "GROUP BY doc_name ORDER BY best_rank ASC LIMIT ?"
+        )
+        params.append(max_docs)
+        try:
+            with contextlib.closing(sqlite3.connect(str(self.db_path))) as conn:
+                self._ensure_ready(conn)
+                rows = conn.execute(sql, params).fetchall()
+            return [r[0] for r in rows]
+        except sqlite3.OperationalError:
+            return []
+
+    def _fts_select_nodes(
+        self,
+        query: str,
+        docs: Sequence[Dict[str, Any]],
+        *,
+        allow_boilerplate: bool = False,
+        max_candidates: int = 28,
+    ) -> List[Dict[str, Any]]:
+        """Stage-1 SQLite FTS5 BM25 node pre-filter across ``docs``."""
+        fts_q = self._build_fts_query(query)
+        if not fts_q or not docs or not self.db_path.exists():
+            return []
+
+        node_map: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        for d in docs:
+            for n in self._get_flat_nodes(d):
+                node_map[(d["doc_name"], n["node_id"])] = n
+
+        dnames = [d["doc_name"] for d in docs]
+        ph = ",".join("?" for _ in dnames)
+        bp_clause = "" if allow_boilerplate else "AND is_boilerplate = 0"
+        sql = (
+            "SELECT doc_name, node_id, bm25(tree_nodes_fts, 3.0, 2.0, 1.0) AS rank_score "
+            f"FROM tree_nodes_fts WHERE tree_nodes_fts MATCH ? AND doc_name IN ({ph}) {bp_clause} "
+            "ORDER BY rank_score ASC LIMIT ?"
+        )
+        params: List[Any] = [fts_q, *dnames, max_candidates]
+        try:
+            with contextlib.closing(sqlite3.connect(str(self.db_path))) as conn:
+                self._ensure_ready(conn)
+                rows = conn.execute(sql, params).fetchall()
+        except sqlite3.OperationalError:
+            return []
+
+        candidates: List[Dict[str, Any]] = []
+        for doc_name, node_id, _ in rows:
+            node = node_map.get((doc_name, node_id))
+            if node is not None:
+                candidates.append(node)
+        return candidates
 
     @staticmethod
     def _heuristic_select(
@@ -574,31 +1294,47 @@ class PageIndexTreeReasoner:
         return chosen, f"Heuristic TOC match selected [{titles}]"
 
     def _llm_select(
-        self, query: str, docs: Sequence[Dict[str, Any]], all_nodes: Sequence[Dict[str, Any]], max_nodes: int = 4
+        self,
+        query: str,
+        docs: Sequence[Dict[str, Any]],
+        candidate_nodes: Sequence[Dict[str, Any]],
+        max_nodes: int = 4,
     ) -> Optional[Tuple[List[Dict[str, Any]], str]]:
-        if not self.groq_api_key:
+        if not self.groq_api_key or not candidate_nodes:
             return None
         try:
             from groq import Groq
 
+            doc_idx_by_name = {d["doc_name"]: idx for idx, d in enumerate(docs)}
+            grouped: Dict[int, List[Dict[str, Any]]] = {}
+            for n in candidate_nodes:
+                d_idx = doc_idx_by_name.get(n["doc_name"])
+                if d_idx is not None:
+                    grouped.setdefault(d_idx, []).append(n)
+
             lines: List[str] = []
             node_lookup: Dict[str, Dict[str, Any]] = {}
             for d_idx, doc in enumerate(docs):
-                lines.append(f"Document D{d_idx}: {doc['doc_name']} ({doc['symbol']} FY{doc['year']})")
-                doc_nodes = _flatten_tree_nodes(doc["structure"], doc["doc_name"])
-                for n in doc_nodes[:80]:
+                nodes_for_doc = grouped.get(d_idx)
+                if not nodes_for_doc:
+                    continue
+                q_tag = f" {doc['quarter']}" if doc.get("quarter") else ""
+                lines.append(f"D{d_idx}: {doc['doc_name']} ({doc['symbol']} FY{doc['year']}{q_tag})")
+                for n in nodes_for_doc[:30]:
                     key = f"D{d_idx}:{n['node_id']}"
                     node_lookup[key] = n
                     lines.append(
-                        f"  [{key}] {n['breadcrumb']} (pp.{n['start_index']}-{n['end_index']}): {n['summary'][:140]}"
+                        f"  [{key}] {n['breadcrumb']} (pp.{n['start_index']}-{n['end_index']}): {n['summary'][:120]}"
                     )
+
+            if not node_lookup:
+                return None
 
             outline = "\n".join(lines)[:14000]
             prompt = (
                 f"Query: {query}\n\n"
-                f"Document Tree Outlines:\n{outline}\n\n"
-                f"Select up to {max_nodes} tree node keys [D#:node_id] whose pages are most likely "
-                "to contain the exact answer. Prefer Business/MD&A/Segment/Note sections over AGM notices.\n"
+                f"Candidate Tree Nodes:\n{outline}\n\n"
+                f"Select up to {max_nodes} node keys [D#:node_id] most likely to answer the query.\n"
                 'Return strict JSON only: {"node_keys": ["D0:0001"], "thinking": "concise 1-sentence reason"}'
             )
 
@@ -630,19 +1366,25 @@ class PageIndexTreeReasoner:
             return None
 
     def _load_doc_pages(self, doc: Dict[str, Any]) -> Dict[int, str]:
+        """Lazy-load page contents ONLY for a selected winning document."""
         pages_list: List[Dict[str, Any]] = []
-        if doc.get("pages_raw"):
+        src_json = self.wiki_dir / "wiki" / "sources" / f"{doc['doc_name']}.json"
+        if src_json.exists():
             try:
-                pages_list = json.loads(doc["pages_raw"])
+                pages_list = json.loads(src_json.read_text(encoding="utf-8"))
             except Exception:
                 pages_list = []
-        if not pages_list:
-            src_json = self.wiki_dir / "wiki" / "sources" / f"{doc['doc_name']}.json"
-            if src_json.exists():
-                try:
-                    pages_list = json.loads(src_json.read_text(encoding="utf-8"))
-                except Exception:
-                    pages_list = []
+        if not pages_list and self.db_path.exists():
+            try:
+                with contextlib.closing(sqlite3.connect(str(self.db_path))) as conn:
+                    row = conn.execute(
+                        "SELECT pages FROM documents WHERE doc_name = ?",
+                        (doc["doc_name"],),
+                    ).fetchone()
+                if row and row[0]:
+                    pages_list = json.loads(row[0])
+            except Exception:
+                pages_list = []
         return {int(p.get("page", i)): str(p.get("content", "")) for i, p in enumerate(pages_list, 1)}
 
     def retrieve(
@@ -653,27 +1395,88 @@ class PageIndexTreeReasoner:
         doc_type: str = "both",
         top_k: int = 6,
         use_llm: bool = True,
+        year: Optional[int] = None,
+        quarter: Optional[str] = None,
     ) -> TreeReasoningResult:
-        docs = self._load_matching_docs(symbol_filter, doc_type_filter=doc_type)
-        if not docs or not query.strip():
+        if not query.strip() or not self.db_path.exists():
             return TreeReasoningResult()
 
-        all_nodes: List[Dict[str, Any]] = []
+        # Stage 0: Deterministic Metadata & Period Router ($0 tokens)
+        fiscal_years, quarters, is_historical = _extract_query_period_filters(
+            query, explicit_year=year, explicit_quarter=quarter
+        )
+        recency_limits: Optional[Dict[str, int]] = None
+        if not fiscal_years and not quarters and not is_historical:
+            recency_limits = {"annual_report": 1, "concall": 3}
+
+        q_toks_list = _tokenize_words(re.sub(r"[_/]+", " ", query))
+        allow_boilerplate = bool(set(q_toks_list) & _BOILERPLATE_QUERY_TOKENS)
+
+        global_doc_names: Optional[List[str]] = None
+        if not symbol_filter:
+            global_doc_names = self._fts_global_doc_names(
+                query,
+                doc_type_filter=doc_type,
+                fiscal_years=fiscal_years or None,
+                quarters=quarters or None,
+                allow_boilerplate=allow_boilerplate,
+                max_docs=4,
+            )
+
+        docs = self._load_matching_docs(
+            symbol_filter,
+            doc_type_filter=doc_type,
+            fiscal_years=fiscal_years or None,
+            quarters=quarters or None,
+            recency_limits=recency_limits if symbol_filter else None,
+            doc_names=global_doc_names or None,
+        )
+        # Graceful fallback if strict year/quarter filter matched no ingested docs
+        if not docs and (fiscal_years or quarters):
+            docs = self._load_matching_docs(
+                symbol_filter,
+                doc_type_filter=doc_type,
+                recency_limits={"annual_report": 1, "concall": 3} if symbol_filter else None,
+            )
+        if not docs:
+            return TreeReasoningResult()
+
         doc_by_name = {d["doc_name"]: d for d in docs}
+        all_nodes: List[Dict[str, Any]] = []
         for d in docs:
-            all_nodes.extend(_flatten_tree_nodes(d["structure"], d["doc_name"]))
+            all_nodes.extend(self._get_flat_nodes(d))
         if not all_nodes:
             return TreeReasoningResult()
 
-        llm_res = self._llm_select(query, docs, all_nodes, max_nodes=4) if use_llm else None
+        # Stage 1: FTS5 BM25 node pre-filter ($0 tokens)
+        fts_candidates = self._fts_select_nodes(
+            query, docs, allow_boilerplate=allow_boilerplate, max_candidates=28
+        )
+        if fts_candidates:
+            candidate_nodes = fts_candidates
+        else:
+            non_bp = [n for n in all_nodes if allow_boilerplate or not _is_boilerplate_node(n["title"], n["breadcrumb"])]
+            candidate_nodes = non_bp or all_nodes
+
+        # Stage 2: Conditional LLM tree reasoning (skipped for concall-only trees)
+        has_annual_report = any(d["doc_type"] != "concall" for d in docs)
+        llm_res = (
+            self._llm_select(query, docs, candidate_nodes, max_nodes=4)
+            if (use_llm and has_annual_report)
+            else None
+        )
         if llm_res:
             selected_nodes, thinking = llm_res
             mode = "llm_tree"
+        elif fts_candidates:
+            selected_nodes = fts_candidates[:4]
+            titles = ", ".join(f"{n['node_id']}:{n['title']}" for n in selected_nodes)
+            thinking = f"FTS5 BM25 tree match selected [{titles}]"
+            mode = "heuristic_tree"
         else:
-            selected_nodes, thinking = self._heuristic_select(query, all_nodes, max_nodes=4)
+            selected_nodes, thinking = self._heuristic_select(query, candidate_nodes, max_nodes=4)
             mode = "heuristic_tree"
 
-        q_toks = set(_tokenize_words(re.sub(r"[_/]+", " ", query)))
         chunks: List[RetrievedChunk] = []
         seen_pages: Set[Tuple[str, int]] = set()
         pages_cache: Dict[str, Dict[int, str]] = {}
@@ -690,13 +1493,9 @@ class PageIndexTreeReasoner:
                 for pno in range(node["start_index"], node["end_index"] + 1)
                 if page_map.get(pno, "").strip()
             ]
-            # For wide sections (>3 pages), rank pages inside the reasoned node by query overlap
+            # For wide sections (>3 pages), rank pages inside the reasoned node with BM25
             if len(span_pages) > 3:
-                span_pages.sort(
-                    key=lambda item: len(set(_tokenize_words(item[1])) & q_toks),
-                    reverse=True,
-                )
-                span_pages = span_pages[:3]
+                span_pages = _bm25_rank_pages(span_pages, q_toks_list)[:3]
 
             base_score = 18.0 - (node_rank * 1.5)
             for p_offset, (pno, txt) in enumerate(span_pages):
@@ -705,7 +1504,7 @@ class PageIndexTreeReasoner:
                 seen_pages.add((d_name, pno))
                 chunks.append(
                     RetrievedChunk(
-                        text=f"{node['breadcrumb']} (Page {pno})\n{txt[:2400]}",
+                        text=f"{node['breadcrumb']} (Page {pno})\n{txt[:CHUNK_TEXT_LIMIT]}",
                         section=d_name,
                         symbol=doc["symbol"],
                         year=doc["year"],

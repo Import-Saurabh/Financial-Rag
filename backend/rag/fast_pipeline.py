@@ -15,8 +15,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 from agent.entity_registry import aresolve_entity
 from agent.tools import get_financial_data, get_live_price
 from rag.rag_engine import _count_citations, stream_provider_tokens
-from rag.pageindex_tree import PageIndexTreeReasoner
-from rag.retriever_openkb import RetrievedChunk
+from rag.pageindex_tree import PageIndexTreeReasoner, RetrievedChunk
 
 log = logging.getLogger(__name__)
 
@@ -82,14 +81,18 @@ class FastRAGPipeline:
         ticker_list: List[str],
         query: str,
         doc_type: str = "both",
+        year: Optional[int] = None,
     ) -> Tuple[str, List[RetrievedChunk]]:
         try:
-            tree_res = self.reasoner.retrieve(
-                query=query,
-                symbol_filter=ticker_list if ticker_list else None,
-                doc_type=doc_type,
-                top_k=8,
-            )
+            retrieve_kwargs: Dict[str, Any] = {
+                "query": query,
+                "symbol_filter": ticker_list if ticker_list else None,
+                "doc_type": doc_type,
+                "top_k": 8,
+            }
+            if year is not None:
+                retrieve_kwargs["year"] = year
+            tree_res = self.reasoner.retrieve(**retrieve_kwargs)
             chunks = tree_res.chunks
             if not chunks:
                 return "No relevant documents found matching your query.", []
@@ -97,13 +100,13 @@ class FastRAGPipeline:
             max_chars = 24000
             output = f"Document Search Results for {ticker_list}:\n\n"
             for i, chunk in enumerate(chunks, 1):
-                doc_type = getattr(chunk, "doc_type", "Unknown")
-                year = getattr(chunk, "year", "Unknown")
-                heading = getattr(chunk, "heading", "") or getattr(chunk, "section_type", "Section")
+                c_doc_type = chunk.doc_type or "Unknown"
+                c_year = chunk.year or "Unknown"
+                c_heading = chunk.heading or chunk.section_type or "Section"
                 page = chunk.page_start if chunk.page_start > 0 else 1
                 chunk_text = (
-                    f"[SRC-{i}] ({doc_type} - FY{year} - Page {page} - Heading: {heading}) ---\n"
-                    f"{chunk.text[:2500]}\n\n"
+                    f"[SRC-{i}] ({c_doc_type} - FY{c_year} - Page {page} - Heading: {c_heading}) ---\n"
+                    f"{chunk.text}\n\n"
                 )
                 if len(output) + len(chunk_text) > max_chars:
                     break
@@ -163,7 +166,7 @@ class FastRAGPipeline:
             t_sub = time.perf_counter()
             res = await loop.run_in_executor(
                 None,
-                lambda: self._fetch_docs_and_chunks(tickers_to_query, query, doc_type=doc_type),
+                lambda: self._fetch_docs_and_chunks(tickers_to_query, query, doc_type=doc_type, year=year),
             )
             log.info(f"[fast_pipeline] Sub-task 'docs' completed in {time.perf_counter() - t_sub:.2f}s")
             return res
@@ -253,7 +256,7 @@ class FastRAGPipeline:
                 if chk.doc_type == "annual_report"
                 else ("Concall Transcript" if chk.doc_type == "concall" else "Research Report")
             )
-            heading = getattr(chk, "heading", "") or getattr(chk, "section_type", "Section").title()
+            heading = chk.heading or (chk.section_type or "Section").title()
             page_num = chk.page_start if (chk.page_start and chk.page_start > 0) else 1
             file_name = f"{chk.section}.pdf" if not chk.section.endswith(".pdf") else chk.section
             sources.append({

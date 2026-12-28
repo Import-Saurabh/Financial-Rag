@@ -263,7 +263,7 @@ class TestAgentWiredToMCP(unittest.TestCase):
 
     def test_legacy_atomic_decomposer_removed_and_rag_engine_fallback_works(self) -> None:
         import importlib
-        for legacy_pkg in ("decomposer", "synthesis", "fusion", "rag.agentic_retriever", "rag.section_router", "utils.query_metrics"):
+        for legacy_pkg in ("decomposer", "synthesis", "fusion", "rag.agentic_retriever", "rag.section_router", "rag.retriever_openkb", "utils.query_metrics"):
             with self.assertRaises(ModuleNotFoundError):
                 importlib.import_module(legacy_pkg)
 
@@ -330,7 +330,7 @@ class TestFastPipelineWiring(unittest.IsolatedAsyncioTestCase):
                 year=2026,
             )
 
-        mock_ret.assert_called_once_with(query="What was EBITDA and order book?", symbol_filter=["APOLLO"], doc_type="concall", top_k=8)
+        mock_ret.assert_called_once_with(query="What was EBITDA and order book?", symbol_filter=["APOLLO"], doc_type="concall", top_k=8, year=2026)
         fake_sql_tool.ainvoke.assert_awaited_once()
         sql_args = fake_sql_tool.ainvoke.await_args.args[0]
         self.assertIn("FY2026", sql_args["metric_query"])
