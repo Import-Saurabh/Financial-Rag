@@ -11,7 +11,7 @@ from config.settings import (
     GROQ_API_KEY,
     GROQ_MAX_TOKENS, GROQ_TEMPERATURE,
 )
-from rag.retriever_openkb import RetrievedChunk
+from rag.pageindex_tree import RetrievedChunk
 from utils.logger import get_logger
 
 log = get_logger(__name__)
@@ -62,12 +62,17 @@ _MODEL_CTX: Dict[str, int] = {
     "deepseek/deepseek-r1:free":                 30_000,
     "deepseek/deepseek-chat-v3-0324:free":       30_000,
     # ── DeepSeek (Direct) ────────────────────────────────────────────────────
+    "deepseek-chat":                            128_000,
+    "deepseek-reasoner":                        128_000,
     "deepseek-v4-flash":                        128_000,
+    # ── NVIDIA NIM ───────────────────────────────────────────────────────────
+    "nvidia/nemotron-3.5-lightning-30b-a3b":          128_000,
+    "qwen/qwen4-35b-a3b":                             128_000,
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning":  128_000,
+    "moonshotai/kimi-k3.1-pro":                       128_000,
     # ── OpenRouter — Claude via OR (paid — needs key with credits) ────────────
     "anthropic/claude-3-haiku":                  50_000,
     "anthropic/claude-3.5-haiku":               100_000,
-    # ── NVIDIA NIM ────────────────────────────────────────────────────────────
-    "meta/llama-3.3-70b-instruct":               50_000,
     # ── Ollama fallback ───────────────────────────────────────────────────────
     "_ollama_default":                          100_000,
 }
@@ -93,85 +98,78 @@ class ProviderEntry:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Ollama autodiscovery
-# ─────────────────────────────────────────────────────────────────────────────
-def _discover_ollama(base_url: str) -> List[ProviderEntry]:
-    try:
-        resp = requests.get(f"{base_url}/api/tags", timeout=3)
-        resp.raise_for_status()
-        entries = []
-        for m in resp.json().get("models", []):
-            name    = m.get("name", "")
-            size_gb = round(m.get("size", 0) / 1e9, 1)
-            safe_id = name.replace(":", "-").replace("/", "-")
-            entries.append(ProviderEntry(
-                id=f"ollama-{safe_id}", label=f"Ollama local — {name}",
-                provider="ollama", model=name, api_key="",
-                api_url=f"{base_url}/v1/chat/completions",
-                context_note=f"{size_gb} GB, local",
-            ))
-        return entries
-    except Exception:
-        return []
-
-
-# ─────────────────────────────────────────────────────────────────────────────
 # Provider catalogue
 # ─────────────────────────────────────────────────────────────────────────────
 def build_provider_catalogue() -> List[ProviderEntry]:
     """
     Build the full catalogue of configured providers.
 
-    Model slug correctness (as of 2025-06):
-      - OpenRouter free models use   model_slug:free   OR no suffix (both work
-        if the model has a free tier).  We use the explicit :free suffix only
-        when required by OR to avoid routing to paid variants.
-      - Dead slugs removed:
-          google/gemini-2.0-flash-exp:free  → google/gemini-2.0-flash-001
-          qwen/qwen2.5-72b-instruct:free   → qwen/qwen2.5-72b-instruct
+    Applies admin-configured runtime keys/models from ``provider_settings.json``
+    and keeps the primary configured provider (default: ``deepseek``) first.
     """
+    try:
+        from config.provider_settings import apply_provider_settings_to_env
+        settings_data = apply_provider_settings_to_env()
+        primary_provider = (settings_data.get("primary_provider") or "deepseek").strip().lower()
+    except Exception:
+        primary_provider = os.getenv("PRIMARY_LLM_PROVIDER", "deepseek").strip().lower() or "deepseek"
+
     cat: List[ProviderEntry] = []
 
-    groq_key      = GROQ_API_KEY or os.getenv("GROQ_API_KEY", "")
+    groq_key      = os.getenv("GROQ_API_KEY", "") or GROQ_API_KEY
     gemini_key    = os.getenv("GEMINI_API_KEY", "")
     or_key        = os.getenv("OPENROUTER_API_KEY", "")
-    nv_key        = os.getenv("NVIDIA_API_KEY", "")
-    anthropic_key = os.getenv("ANTHROPIC_API_KEY", "")
-    ollama_url    = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
     deepseek_key  = os.getenv("DEEPSEEK_API_KEY", "")
+    nvidia_key    = os.getenv("NVIDIA_API_KEY", "")
+    custom_key    = os.getenv("CUSTOM_LLM_API_KEY", "")
+    custom_url    = os.getenv("CUSTOM_LLM_BASE_URL", "").strip()
+    custom_model  = os.getenv("CUSTOM_LLM_MODEL", "").strip()
 
-    # ── Groq (fast, free tier, 128k context) ──────────────────────────────────
-    if groq_key:
+    # ── DeepSeek Direct (Primary configured default) ─────────────────────────
+    if deepseek_key:
+        ds_model = os.getenv("DEEPSEEK_MODEL", "").strip() or "deepseek-chat"
         cat.append(
             ProviderEntry(
-                id="groq-llama", label="Groq - GPT OSS 120B",
-                provider="groq", model="openai/gpt-oss-120b",
+                id="deepseek", label=f"DeepSeek ({ds_model})",
+                provider="deepseek", model=ds_model,
+                api_key=deepseek_key, api_url="https://api.deepseek.com/chat/completions",
+                context_note="128k ctx (Primary)",
+            )
+        )
+
+    # ── Groq ─────────────────────────────────────────────────────────────────
+    if groq_key:
+        groq_primary_model = os.getenv("GROQ_MODEL", "").strip() or "openai/gpt-oss-120b"
+        cat.append(
+            ProviderEntry(
+                id="groq-llama", label=f"Groq - {groq_primary_model}",
+                provider="groq", model=groq_primary_model,
                 api_key=groq_key, api_url=GROQ_API_URL,
                 context_note="128k ctx",
             )
         )
-        cat.append(
-            ProviderEntry(
-                id="groq-llama8b", label="Groq - GPT OSS 20B",
-                provider="groq", model="openai/gpt-oss-20b",
-                api_key=groq_key, api_url=GROQ_API_URL,
-                context_note="8k ctx",
+        if groq_primary_model != "openai/gpt-oss-20b":
+            cat.append(
+                ProviderEntry(
+                    id="groq-llama8b", label="Groq - GPT OSS 20B",
+                    provider="groq", model="openai/gpt-oss-20b",
+                    api_key=groq_key, api_url=GROQ_API_URL,
+                    context_note="8k ctx",
+                )
             )
-        )
 
-    # ── DeepSeek Direct ───────────────────────────────────────────────────────
-    if deepseek_key:
-        cat.append(
-            ProviderEntry(
-                id="deepseek", label="DeepSeek - Chat Direct",
-                provider="deepseek", model="deepseek-chat",
-                api_key=deepseek_key, api_url="https://api.deepseek.com/chat/completions",
-                context_note="64k ctx",
-            )
-        )
-
-    # ── OpenRouter ────────────────────────────────────────────────────────────
+    # ── OpenRouter ───────────────────────────────────────────────────────────
     if or_key:
+        or_custom_model = os.getenv("OPENROUTER_MODEL", "").strip()
+        if or_custom_model and or_custom_model not in ("openrouter/free", "deepseek/deepseek-chat"):
+            cat.append(
+                ProviderEntry(
+                    id="or-custom", label=f"OpenRouter - {or_custom_model}",
+                    provider="openrouter", model=or_custom_model,
+                    api_key=or_key, api_url=OPENROUTER_API_URL,
+                    context_note="OpenRouter",
+                )
+            )
         cat.append(
             ProviderEntry(
                 id="or-free", label="OpenRouter - Auto Free Model",
@@ -205,7 +203,19 @@ def build_provider_catalogue() -> List[ProviderEntry]:
             )
         )
 
-    # ── Gemini Direct ─────────────────────────────────────────────────────────
+    # ── NVIDIA NIM ───────────────────────────────────────────────────────────
+    if nvidia_key:
+        nv_model = os.getenv("NVIDIA_MODEL", "").strip() or "nvidia/nemotron-3.5-lightning-30b-a3b"
+        cat.append(
+            ProviderEntry(
+                id="nvidia", label=f"NVIDIA NIM - {nv_model}",
+                provider="nvidia", model=nv_model,
+                api_key=nvidia_key, api_url="https://integrate.api.nvidia.com/v1/chat/completions",
+                context_note="128k ctx",
+            )
+        )
+
+    # ── Gemini Direct ────────────────────────────────────────────────────────
     if gemini_key:
         gemini_model = os.getenv("GEMINI_MODEL", "gemini-flash-latest")
         cat.append(
@@ -216,47 +226,29 @@ def build_provider_catalogue() -> List[ProviderEntry]:
                 context_note="1M ctx",
             )
         )
+
+    # ── Custom / Other OpenAI-Compatible ─────────────────────────────────────
+    if custom_key and custom_url and custom_model:
+        endpoint = custom_url.rstrip("/")
+        if not endpoint.endswith("/chat/completions"):
+            endpoint = f"{endpoint}/chat/completions"
+        cat.append(
+            ProviderEntry(
+                id="custom", label=f"Custom - {custom_model}",
+                provider="custom", model=custom_model,
+                api_key=custom_key, api_url=endpoint,
+                context_note="Custom Endpoint",
+            )
+        )
+
+    # Ensure primary_provider (default: deepseek) is ordered first
+    if primary_provider and cat:
+        prim = [e for e in cat if e.provider == primary_provider]
+        rest = [e for e in cat if e.provider != primary_provider]
+        cat = prim + rest
     return cat
 
 
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Claude direct API call  (Anthropic Messages API — not OpenAI-compatible)
-# ─────────────────────────────────────────────────────────────────────────────
-def _call_anthropic(system_prompt: str, user_prompt: str,
-                    entry: "ProviderEntry") -> dict:
-    """Call Anthropic Messages API directly."""
-    resp = requests.post(
-        entry.api_url,
-        json={
-            "model":      entry.model,
-            "max_tokens": GROQ_MAX_TOKENS,
-            "system":     system_prompt,
-            "messages":   [{"role": "user", "content": user_prompt}],
-        },
-        headers={
-            "Content-Type":      "application/json",
-            "x-api-key":         entry.api_key,
-            "anthropic-version": "2023-06-01",
-        },
-        timeout=90,
-    )
-    resp.raise_for_status()
-    data = resp.json()
-    try:
-        text = data["content"][0]["text"]
-    except (KeyError, IndexError) as exc:
-        raise ValueError(f"Unexpected Anthropic response: {data}") from exc
-    usage = data.get("usage", {})
-    return {
-        "choices": [{"message": {"content": text}}],
-        "usage": {
-            "prompt_tokens":     usage.get("input_tokens", 0),
-            "completion_tokens": usage.get("output_tokens", 0),
-            "total_tokens":      usage.get("input_tokens", 0) + usage.get("output_tokens", 0),
-        },
-    }
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -267,10 +259,9 @@ def validate_provider(entry: "ProviderEntry") -> Tuple[bool, str]:
     Lightweight health-check for a single provider.
 
     Strategy per provider type:
-      • groq / openrouter / nvidia  → GET /models (cheap list endpoint)
-      • gemini (direct)             → GET /v1beta/models?key=...
-      • anthropic (direct)          → GET /v1/models
-      • ollama                      → GET /api/tags (already used in discovery)
+      • groq / openrouter  → GET /models (cheap list endpoint)
+      • gemini (direct)    → GET /v1beta/models?key=...
+      • ollama             → GET /api/tags
 
     Returns (is_healthy: bool, error_message: str).
     """
@@ -287,26 +278,11 @@ def validate_provider(entry: "ProviderEntry") -> Tuple[bool, str]:
             r.raise_for_status()
             # Verify the specific model slug exists in the response
             names = [m.get("name", "") for m in r.json().get("models", [])]
-            model_path = f"models/{entry.model}"
             if names and not any(entry.model in n for n in names):
                 return False, f"Model '{entry.model}' not found in Gemini catalogue"
             return True, ""
 
-        if entry.provider == "anthropic":
-            r = requests.get(
-                "https://api.anthropic.com/v1/models",
-                headers={"x-api-key": entry.api_key, "anthropic-version": "2023-06-01"},
-                timeout=8,
-            )
-            if r.status_code == 401:
-                return False, "Invalid Anthropic API key (401)"
-            r.raise_for_status()
-            ids = [m.get("id", "") for m in r.json().get("data", [])]
-            if ids and entry.model not in ids:
-                return False, f"Model '{entry.model}' not in Anthropic catalogue"
-            return True, ""
-
-        # groq / openrouter / nvidia — all expose /models
+        # groq / openrouter / nvidia — expose /models
         if entry.provider == "groq":
             models_url = "https://api.groq.com/openai/v1/models"
         elif entry.provider == "openrouter":
@@ -314,7 +290,7 @@ def validate_provider(entry: "ProviderEntry") -> Tuple[bool, str]:
         elif entry.provider == "nvidia":
             models_url = "https://integrate.api.nvidia.com/v1/models"
         else:
-            # Unknown provider — attempt a tiny completion as a last resort
+            # deepseek / custom — attempt a tiny completion
             return _validate_via_completion(entry)
 
         headers = {"Authorization": f"Bearer {entry.api_key}"}
@@ -372,7 +348,6 @@ def validate_all_providers(catalogue: Optional[List["ProviderEntry"]] = None) ->
     """
     Validate every entry in *catalogue* (or build a fresh one if None).
     Updates the module-level _HEALTHY_PROVIDERS cache and returns healthy list.
-    Skips NVIDIA NIM (known slow — validated separately).
     """
     global _HEALTHY_PROVIDERS
 
@@ -381,12 +356,6 @@ def validate_all_providers(catalogue: Optional[List["ProviderEntry"]] = None) ->
 
     healthy: List[ProviderEntry] = []
     for entry in catalogue:
-        if entry.provider == "nvidia":
-            # Keep NVIDIA in catalogue but skip live validation (too slow)
-            log.info(f"[validate] {entry.id}: skipped (NVIDIA NIM — validate manually)")
-            healthy.append(entry)   # include but warn at query time
-            continue
-
         ok, err = validate_provider(entry)
         if ok:
             log.info(f"[validate] {entry.id}: OK healthy")
@@ -399,43 +368,6 @@ def validate_all_providers(catalogue: Optional[List["ProviderEntry"]] = None) ->
     return healthy
 
 
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Interactive provider picker  (shows only validated-healthy providers)
-# ─────────────────────────────────────────────────────────────────────────────
-def pick_provider_interactive(catalogue: List[ProviderEntry]) -> ProviderEntry:
-    # Filter to healthy providers only; fall back to full catalogue if cache empty
-    healthy = [e for e in catalogue if e in _HEALTHY_PROVIDERS] if _HEALTHY_PROVIDERS else catalogue
-    if not healthy:
-        healthy = catalogue   # nothing validated yet — show everything
-
-    W_LABEL = 46; W_NOTE = 18
-    border  = "─" * (W_LABEL + W_NOTE + 10)
-    print(f"\n┌{border}┐")
-    print(f"│  🤖  Select LLM Provider  (OK = validated healthy){' ' * (len(border) - 50)}│")
-    print(f"├────┬{'─'*W_LABEL}┬{'─'*W_NOTE}┤")
-    print(f"│ #  │ {'Provider / Model'.ljust(W_LABEL-1)}│ {'Context / Notes'.ljust(W_NOTE-1)}│")
-    print(f"├────┼{'─'*W_LABEL}┼{'─'*W_NOTE}┤")
-    for i, e in enumerate(healthy, 1):
-        label = e.label[:W_LABEL-1].ljust(W_LABEL-1)
-        note  = e.context_note[:W_NOTE-1].ljust(W_NOTE-1)
-        print(f"│ {str(i).ljust(2)} │ {label}│ {note}│")
-    print(f"└────┴{'─'*W_LABEL}┴{'─'*W_NOTE}┘")
-    print()
-    print("  💡 Tip: use --provider or-qwen30b for best results (free, 131k ctx, no trimming)")
-    print("         use --auto to skip this menu\n")
-    while True:
-        raw = input(f"  Enter number [1-{len(healthy)}] (or 'q' to quit): ").strip()
-        if raw.lower() in ("q", "quit", "exit"):
-            raise KeyboardInterrupt
-        if raw.isdigit() and 1 <= int(raw) <= len(healthy):
-            chosen = healthy[int(raw) - 1]
-            print(f"  ✔  Using: {chosen.label}\n")
-            return chosen
-        print(f"  ⚠  Enter a number between 1 and {len(healthy)}")
-
-
 def get_provider(
     catalogue:   List[ProviderEntry],
     provider_id: Optional[str],
@@ -446,11 +378,9 @@ def get_provider(
             "No LLM providers available.\n\n"
             "Set at least one in your .env:\n"
             "  GROQ_API_KEY=gsk_...          https://console.groq.com/\n"
+            "  DEEPSEEK_API_KEY=sk-...       https://platform.deepseek.com/\n"
             "  OPENROUTER_API_KEY=sk-or-...  https://openrouter.ai/\n"
             "  GEMINI_API_KEY=AIza...        https://aistudio.google.com/app/apikey\n"
-            "  NVIDIA_API_KEY=nvapi-...      https://build.nvidia.com/\n"
-            "\nOr use Ollama locally (no key needed):\n"
-            "  ollama serve && ollama pull qwen2.5:7b\n"
         )
     if provider_id:
         req_id = _PROVIDER_ID_ALIASES.get(provider_id.strip().lower(), provider_id.strip())
@@ -459,10 +389,7 @@ def get_provider(
             valid = ", ".join(e.id for e in catalogue)
             raise ValueError(f"Provider '{provider_id}' not found. Available: {valid}")
         return matches
-    if auto:
-        return catalogue
-    chosen = pick_provider_interactive(catalogue)
-    return [chosen]
+    return catalogue
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -585,7 +512,7 @@ def _call_openai_compat(system_prompt: str, user_prompt: str,
     # Per-provider timeouts so a single stall doesn't eat the whole 180s budget
     if entry.provider == "groq":
         call_timeout = 55          # Groq is fast; 55s is generous
-    elif entry.provider in ("openrouter", "nvidia"):
+    elif entry.provider == "openrouter":
         call_timeout = 90          # Free-tier models can be slow
     else:
         call_timeout = 75
@@ -694,46 +621,12 @@ async def _stream_gemini(
                         yield txt
 
 
-async def _stream_anthropic(
-    system_prompt: str,
-    user_prompt: str,
-    entry: ProviderEntry,
-) -> AsyncIterator[str]:
-    """Stream tokens from Anthropic Messages API via SSE."""
-    payload = {
-        "model": entry.model,
-        "max_tokens": GROQ_MAX_TOKENS,
-        "system": system_prompt,
-        "messages": [{"role": "user", "content": user_prompt}],
-        "stream": True,
-    }
-    headers = {
-        "Content-Type": "application/json",
-        "x-api-key": entry.api_key,
-        "anthropic-version": "2023-06-01",
-    }
-    async with httpx.AsyncClient(timeout=httpx.Timeout(120.0, connect=15.0)) as client:
-        async with client.stream("POST", entry.api_url, json=payload, headers=headers) as resp:
-            resp.raise_for_status()
-            async for line in resp.aiter_lines():
-                if not line or not line.startswith("data: "):
-                    continue
-                raw = line[6:].strip()
-                if not raw:
-                    continue
-                evt = json.loads(raw)
-                if evt.get("type") == "content_block_delta":
-                    txt = evt.get("delta", {}).get("text", "")
-                    if txt:
-                        yield txt
-
-
 async def _stream_openai_compat(
     system_prompt: str,
     user_prompt: str,
     entry: ProviderEntry,
 ) -> AsyncIterator[str]:
-    """Stream tokens from OpenAI-compatible SSE endpoints (Groq, DeepSeek, OpenRouter, NVIDIA, Ollama)."""
+    """Stream tokens from OpenAI-compatible SSE endpoints (Groq, DeepSeek, OpenRouter, Ollama)."""
     merge = entry.model in _NO_SYSTEM_ROLE
     headers = {"Content-Type": "application/json"}
     if entry.api_key:
@@ -836,8 +729,6 @@ async def stream_provider_tokens(
         try:
             if entry.provider == "gemini":
                 gen = _stream_gemini(system_prompt, user_prompt, entry)
-            elif entry.provider == "anthropic":
-                gen = _stream_anthropic(system_prompt, user_prompt, entry)
             else:
                 gen = _stream_openai_compat(system_prompt, user_prompt, entry)
 
@@ -881,8 +772,6 @@ def _call_with_retry(system_prompt: str, user_prompt: str,
         try:
             if entry.provider == "gemini":
                 return _call_gemini(system_prompt, user_prompt, entry.model, entry.api_key)
-            if entry.provider == "anthropic":
-                return _call_anthropic(system_prompt, user_prompt, entry)
             return _call_openai_compat(system_prompt, user_prompt, entry)
 
         except requests.exceptions.Timeout as e:

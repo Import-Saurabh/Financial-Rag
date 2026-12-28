@@ -20,7 +20,13 @@ import {
   Radio,
   ExternalLink,
   CheckSquare,
-  Search
+  Search,
+  Globe,
+  Download,
+  Key,
+  Eye,
+  EyeOff,
+  Cpu
 } from 'lucide-react';
 
 export default function AdminDashboard({ currentUser }) {
@@ -39,6 +45,18 @@ export default function AdminDashboard({ currentUser }) {
   const [ingestJob, setIngestJob] = useState(null);
   const pollTimerRef = useRef(null);
 
+  // Screener.in Scraper & Fallback state
+  const [screenerSymbol, setScreenerSymbol] = useState('');
+  const [screenerMode, setScreenerMode] = useState('screener'); // 'screener' | 'auto'
+  const [screenerLoading, setScreenerLoading] = useState(false);
+  const [screenerError, setScreenerError] = useState(null);
+  const [screenerResult, setScreenerResult] = useState(null);
+  const [screenerTypeFilter, setScreenerTypeFilter] = useState('all'); // 'all' | 'annual_report' | 'concall'
+  const [ingestingScreenerUrl, setIngestingScreenerUrl] = useState(null);
+  const [screenerIngestMsg, setScreenerIngestMsg] = useState(null);
+  const [screenerTrackedList, setScreenerTrackedList] = useState([]);
+  const screenerQueryRef = useRef({ symbol: '', mode: 'screener' });
+
   // WhatsApp users & credits
   const [waUsers, setWaUsers] = useState([]);
   const [stats, setStats] = useState(null);
@@ -55,12 +73,21 @@ export default function AdminDashboard({ currentUser }) {
   const [broadcasting, setBroadcasting] = useState(false);
   const [broadcastMsg, setBroadcastMsg] = useState(null);
 
-  // Upload Form & Engine state
+  // Upload Form & Engine state (DeepSeek primary by default)
   const [selectedFile, setSelectedFile] = useState(null);
   const [symbol, setSymbol] = useState('HAL');
   const [docType, setDocType] = useState('annual_report');
-  const [ingestEngine, setIngestEngine] = useState('pageindex_api'); // 'pageindex_api' | 'deepseek_api'
+  const [ingestEngine, setIngestEngine] = useState('deepseek_api');
   const engineInitializedRef = useRef(false);
+
+  // LLM Providers & API Keys state
+  const [providerConfigs, setProviderConfigs] = useState([]);
+  const [primaryProvider, setPrimaryProvider] = useState('deepseek');
+  const [providerDrafts, setProviderDrafts] = useState({});
+  const [revealedKeys, setRevealedKeys] = useState({});
+  const [savingProviders, setSavingProviders] = useState(false);
+  const [testingProviderId, setTestingProviderId] = useState(null);
+  const [providerMsg, setProviderMsg] = useState(null);
 
   // WhatsApp limit edit state
   const [editingPhone, setEditingPhone] = useState(null);
@@ -105,10 +132,19 @@ export default function AdminDashboard({ currentUser }) {
         setStats(sData);
         if (!engineInitializedRef.current) {
           engineInitializedRef.current = true;
-          if (!sData.pageindex_api_configured && sData.deepseek_api_configured) {
+          if (sData.deepseek_api_configured) {
             setIngestEngine('deepseek_api');
+          } else if (sData.pageindex_api_configured) {
+            setIngestEngine('pageindex_api');
           }
         }
+      }
+
+      // 3.5 Fetch runtime provider configs (masked)
+      const pRes = await fetch('/api/admin/providers/config');
+      if (pRes.ok) {
+        const pData = await pRes.json();
+        syncProviderState(pData);
       }
 
       // 4. Fetch watchlists & calendar
@@ -122,6 +158,13 @@ export default function AdminDashboard({ currentUser }) {
 
       // 5. Fetch Live Regulatory Alerts (NSE + BSE)
       fetchLiveAlerts();
+
+      // 6. Fetch tracked Screener.in ingested docs
+      const scrRes = await fetch('/api/admin/screener/ingested');
+      if (scrRes.ok) {
+        const scrData = await scrRes.json();
+        setScreenerTrackedList(scrData.ingested || []);
+      }
     } catch (err) {
       console.error('Failed to load admin data:', err);
     } finally {
@@ -164,6 +207,15 @@ export default function AdminDashboard({ currentUser }) {
             });
             setSelectedPendingDoc(null);
             setDocFilterTab('ingested');
+          } else if (mode === 'screener') {
+            setIngestingScreenerUrl(null);
+            setScreenerIngestMsg({
+              type: 'success',
+              text: `Ingested & tracked ${job.filename} for ${job.symbol} (${job.pages_processed}/${job.total_pages || job.pages_processed} pages, ${job.chars_indexed} chars).`,
+            });
+            if (screenerQueryRef.current.symbol) {
+              runScreenerLookup(screenerQueryRef.current.symbol, screenerQueryRef.current.mode);
+            }
           } else {
             setUploading(false);
             setUploadMsg({
@@ -180,6 +232,9 @@ export default function AdminDashboard({ currentUser }) {
           if (mode === 'pending') {
             setIngestingPending(false);
             setPendingIngestMsg({ type: 'error', text: job.error || 'Ingestion failed' });
+          } else if (mode === 'screener') {
+            setIngestingScreenerUrl(null);
+            setScreenerIngestMsg({ type: 'error', text: job.error || 'Screener ingestion failed' });
           } else {
             setUploading(false);
             setUploadMsg({ type: 'error', text: job.error || 'Upload ingestion failed' });
@@ -252,6 +307,187 @@ export default function AdminDashboard({ currentUser }) {
     } catch (err) {
       setUploading(false);
       setUploadMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const runScreenerLookup = async (targetSym, modeOverride = screenerMode) => {
+    const q = (targetSym || '').trim();
+    if (!q) return;
+    setScreenerLoading(true);
+    setScreenerError(null);
+    screenerQueryRef.current = { symbol: q, mode: modeOverride };
+    try {
+      const res = await fetch(
+        `/api/admin/screener/search?symbol=${encodeURIComponent(q)}&mode=${encodeURIComponent(modeOverride)}&include_ppts=true`
+      );
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || 'Screener.in lookup failed');
+      }
+      setScreenerResult(data);
+    } catch (err) {
+      setScreenerError(err.message);
+      setScreenerResult(null);
+    } finally {
+      setScreenerLoading(false);
+    }
+  };
+
+  const handleScreenerSearch = async (e) => {
+    e.preventDefault();
+    setScreenerIngestMsg(null);
+    await runScreenerLookup(screenerSymbol, screenerMode);
+  };
+
+  const handleIngestScreenerDoc = async (doc) => {
+    if (!doc || !doc.url) return;
+    setIngestingScreenerUrl(doc.url);
+    setScreenerIngestMsg(null);
+    try {
+      const res = await fetch('/api/admin/screener/ingest/start', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: doc.url,
+          filename: doc.filename,
+          symbol: doc.symbol || screenerResult?.symbol || 'GENERAL',
+          doc_type: doc.doc_type || 'annual_report',
+          title: doc.title || doc.filename,
+          year: doc.year || 0,
+          period_label: doc.period_label || '',
+          ingest_engine: ingestEngine,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.detail || 'Failed to start Screener ingestion');
+      }
+      setIngestJob(data);
+      startJobPolling(data.job_id, 'screener');
+    } catch (err) {
+      setIngestingScreenerUrl(null);
+      setScreenerIngestMsg({ type: 'error', text: err.message });
+    }
+  };
+
+  const syncProviderState = (cfgData) => {
+    const list = cfgData?.providers || [];
+    setProviderConfigs(list);
+    setPrimaryProvider(cfgData?.primary_provider || 'deepseek');
+    setProviderDrafts((prev) => {
+      const next = {};
+      for (const p of list) {
+        next[p.id] = {
+          api_key: '',
+          model: p.model || p.default_model || '',
+          base_url: p.base_url || '',
+          clear: false,
+        };
+      }
+      return next;
+    });
+  };
+
+  const handleProviderDraftChange = (pid, field, value) => {
+    setProviderDrafts((prev) => ({
+      ...prev,
+      [pid]: {
+        ...(prev[pid] || {}),
+        [field]: value,
+        ...(field === 'api_key' && value ? { clear: false } : {}),
+      },
+    }));
+  };
+
+  const handleSaveProviders = async (e, singlePid = null) => {
+    if (e) e.preventDefault();
+    setSavingProviders(true);
+    setProviderMsg(null);
+    try {
+      const payloadProviders = {};
+      const targetIds = singlePid ? [singlePid] : providerConfigs.map((p) => p.id);
+      for (const pid of targetIds) {
+        const draft = providerDrafts[pid];
+        if (!draft) continue;
+        const entry = {
+          model: draft.model,
+        };
+        if (draft.api_key && draft.api_key.trim()) {
+          entry.api_key = draft.api_key.trim();
+        }
+        if (draft.clear) {
+          entry.clear = true;
+        }
+        if (draft.base_url !== undefined) {
+          entry.base_url = draft.base_url;
+        }
+        payloadProviders[pid] = entry;
+      }
+
+      const res = await fetch('/api/admin/providers/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          primary_provider: primaryProvider || 'deepseek',
+          providers: payloadProviders,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to save provider settings');
+      syncProviderState(data);
+      setProviderMsg({
+        type: 'success',
+        text: `Saved provider settings live (Primary: ${(data.primary_provider || 'deepseek').toUpperCase()}, ${data.healthy_providers ?? 0} providers healthy).`,
+      });
+      await fetchAllData();
+    } catch (err) {
+      setProviderMsg({ type: 'error', text: err.message });
+    } finally {
+      setSavingProviders(false);
+    }
+  };
+
+  const handleTestProvider = async (pid) => {
+    setTestingProviderId(pid);
+    setProviderMsg(null);
+    try {
+      // If the user typed a new key/model in the draft, save that card first so test uses it
+      const draft = providerDrafts[pid] || {};
+      if ((draft.api_key && draft.api_key.trim()) || draft.model) {
+        await fetch('/api/admin/providers/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            primary_provider: primaryProvider || 'deepseek',
+            providers: {
+              [pid]: {
+                ...(draft.api_key && draft.api_key.trim() ? { api_key: draft.api_key.trim() } : {}),
+                model: draft.model,
+                ...(draft.base_url !== undefined ? { base_url: draft.base_url } : {}),
+              },
+            },
+          }),
+        });
+      }
+
+      const res = await fetch('/api/admin/providers/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider_id: pid }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Test failed');
+      setProviderMsg({
+        type: data.ok ? 'success' : 'error',
+        text: data.ok
+          ? `${data.label}: Connection verified OK!`
+          : `${data.label}: ${data.error || 'Validation failed'}`,
+      });
+      await fetchAllData();
+    } catch (err) {
+      setProviderMsg({ type: 'error', text: err.message });
+    } finally {
+      setTestingProviderId(null);
     }
   };
 
@@ -499,6 +735,21 @@ export default function AdminDashboard({ currentUser }) {
           <Coins className="w-3.5 h-3.5" />
           WhatsApp Token Quotas
         </button>
+
+        <button
+          onClick={() => setAdminSection('providers')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+            adminSection === 'providers'
+              ? 'bg-[#ff6600] text-white shadow-md glow-orange-sm'
+              : 'text-gray-400 hover:text-white hover:bg-white/5'
+          }`}
+        >
+          <Key className="w-3.5 h-3.5" />
+          LLM Providers & Keys
+          <span className="px-1.5 py-0.2 rounded-full bg-black/40 text-orange-200 text-[10px] font-bold">
+            {(primaryProvider || 'deepseek').toUpperCase()}
+          </span>
+        </button>
       </div>
 
       {/* Notifications */}
@@ -598,38 +849,21 @@ export default function AdminDashboard({ currentUser }) {
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              <div
-                className="inline-flex rounded-xl bg-[#050508] border border-white/10 p-1"
-                role="group"
+              <select
+                value={ingestEngine}
+                onChange={(e) => setIngestEngine(e.target.value)}
+                disabled={ingestingPending || uploading || Boolean(ingestingScreenerUrl)}
                 aria-label="Ingestion API Engine"
+                className="px-3.5 py-2 rounded-xl bg-[#050508] border border-white/15 text-xs font-semibold text-white focus:outline-none focus:border-[#ff6600] cursor-pointer disabled:opacity-50"
               >
-                <button
-                  type="button"
-                  onClick={() => setIngestEngine('pageindex_api')}
-                  disabled={ingestingPending || uploading}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
-                    ingestEngine === 'pageindex_api'
-                      ? 'bg-[#ff6600] text-white shadow-sm'
-                      : 'text-gray-400 hover:text-white'
-                  }`}
-                  title={stats?.pageindex_api_configured === false ? 'PAGEINDEX_API_KEY not found in .env' : 'Use PageIndex Cloud API (fastest)'}
-                >
-                  PageIndex API
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIngestEngine('deepseek_api')}
-                  disabled={ingestingPending || uploading}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
-                    ingestEngine === 'deepseek_api'
-                      ? 'bg-[#ff6600] text-white shadow-sm'
-                      : 'text-gray-400 hover:text-white'
-                  }`}
-                  title={stats?.deepseek_api_configured === false ? 'DEEPSEEK_API_KEY not found in .env' : 'Use DeepSeek Flash API locally'}
-                >
-                  DeepSeek API
-                </button>
-              </div>
+                <option value="deepseek_api">DeepSeek (Primary)</option>
+                <option value="nvidia">NVIDIA NIM</option>
+                <option value="groq">Groq</option>
+                <option value="openrouter">OpenRouter</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="custom">Custom OpenAI-Compat</option>
+                <option value="pageindex_api">PageIndex API (Cloud)</option>
+              </select>
 
               <button
                 onClick={handleIngestPending}
@@ -675,8 +909,9 @@ export default function AdminDashboard({ currentUser }) {
                       {ingestJob.ingest_engine === 'pageindex_api' || ingestJob.ingest_engine === 'pageindex_cloud'
                         ? 'PageIndex API'
                         : ingestJob.ingest_engine === 'deepseek_api' || ingestJob.ingest_engine === 'pageindex_local'
-                          ? 'DeepSeek API'
+                          ? 'Local PageIndex'
                           : ingestJob.ingest_engine}
+                      {ingestJob.ingest_model ? ` • ${ingestJob.ingest_model}` : ''}
                     </span>
                   )}
                 </div>
@@ -789,26 +1024,55 @@ export default function AdminDashboard({ currentUser }) {
           </div>
 
           {/* TAB 1: ALL AVAILABLE API DOCUMENTS */}
-          {docFilterTab === 'all' && (
+          {docFilterTab === 'all' && (() => {
+            const qLower = docSearch.trim().toLowerCase();
+            const filteredAllDocs = allDocs.filter((d) =>
+              !qLower ||
+              (d.name || '').toLowerCase().includes(qLower) ||
+              (d.symbol || '').toLowerCase().includes(qLower) ||
+              (d.doc_type || '').toLowerCase().includes(qLower) ||
+              (d.status || '').toLowerCase().includes(qLower)
+            );
+            return (
             <div className="p-6 rounded-2xl bg-[#0c0d14] border border-orange-500/20 shadow-xl space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
                     <Database className="w-4 h-4 text-[#ff6600]" />
-                    Every Document Available in OpenKB API ({allDocs.length})
+                    Every Document Available in Catalog ({filteredAllDocs.length} / {allDocs.length})
                   </h3>
                   <p className="text-xs text-gray-400 mt-0.5">
-                    Click any document or use the right tick box to open and inspect the full document in another tab.
+                    Scrollable catalog across local KB &amp; MinIO. Click any row or Open to inspect in a new tab.
                   </p>
                 </div>
-                <span className="text-xs text-[#ff6600] font-mono">
-                  Multi-Source Catalog
-                </span>
+
+                <div className="flex items-center gap-2 w-full md:w-80">
+                  <div className="relative flex-1">
+                    <input
+                      type="text"
+                      value={docSearch}
+                      onChange={(e) => setDocSearch(e.target.value)}
+                      placeholder="Search title, symbol, category, status..."
+                      className="w-full pl-8 pr-7 py-1.5 bg-[#050508] border border-white/15 rounded-lg text-xs text-gray-200 placeholder-gray-500 focus:outline-none focus:border-[#ff6600]"
+                    />
+                    <Search className="w-3.5 h-3.5 text-gray-500 absolute left-2.5 top-2" />
+                    {docSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setDocSearch('')}
+                        className="absolute right-2 top-1.5 text-gray-400 hover:text-white text-xs cursor-pointer"
+                        title="Clear search"
+                      >
+                        ×
+                      </button>
+                    )}
+                  </div>
+                </div>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-white/5">
                 <table className="w-full text-left text-xs text-gray-300">
-                  <thead className="bg-[#050508] text-gray-400 uppercase font-mono text-[10px] border-b border-white/5">
+                  <thead className="bg-[#050508] text-gray-400 uppercase font-mono text-[10px] border-b border-white/5 sticky top-0 z-10">
                     <tr>
                       <th className="py-3 px-3">Document Title</th>
                       <th className="py-3 px-3">Symbol</th>
@@ -819,13 +1083,7 @@ export default function AdminDashboard({ currentUser }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">
-                    {allDocs
-                      .filter(d => 
-                        !docSearch || 
-                        d.name.toLowerCase().includes(docSearch.toLowerCase()) || 
-                        d.symbol.toLowerCase().includes(docSearch.toLowerCase())
-                      )
-                      .map((doc, idx) => {
+                    {filteredAllDocs.map((doc, idx) => {
                         const openDocUrl = doc.view_url || `/api/documents/view?name=${encodeURIComponent(doc.file_name || doc.name)}`;
                         return (
                           <tr 
@@ -876,11 +1134,19 @@ export default function AdminDashboard({ currentUser }) {
                           </tr>
                         );
                       })}
+                    {filteredAllDocs.length === 0 && (
+                      <tr>
+                        <td colSpan="6" className="py-8 text-center text-gray-400">
+                          No documents match "{docSearch}". Try the <strong className="text-[#ff6600]">Screener.in Fallback &amp; Document Scraper</strong> below!
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
             </div>
-          )}
+            );
+          })()}
 
           {/* TAB 2: PENDING DOCUMENTS TABLE */}
           {docFilterTab === 'pending' && (
@@ -897,9 +1163,9 @@ export default function AdminDashboard({ currentUser }) {
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-white/5">
                 <table className="w-full text-left text-xs text-gray-300">
-                  <thead className="bg-[#050508] text-gray-400 uppercase font-mono text-[10px] border-b border-white/5">
+                  <thead className="bg-[#050508] text-gray-400 uppercase font-mono text-[10px] border-b border-white/5 sticky top-0 z-10">
                     <tr>
                       <th className="py-3 px-3">Select</th>
                       <th className="py-3 px-3">Document File</th>
@@ -1015,9 +1281,9 @@ export default function AdminDashboard({ currentUser }) {
                 </span>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-xl border border-white/5">
                 <table className="w-full text-left text-xs text-gray-300">
-                  <thead className="bg-[#050508] text-gray-400 uppercase font-mono text-[10px] border-b border-white/5">
+                  <thead className="bg-[#050508] text-gray-400 uppercase font-mono text-[10px] border-b border-white/5 sticky top-0 z-10">
                     <tr>
                       <th className="py-3 px-3">Document Title</th>
                       <th className="py-3 px-3">Symbol</th>
@@ -1139,8 +1405,13 @@ export default function AdminDashboard({ currentUser }) {
                   onChange={(e) => setIngestEngine(e.target.value)}
                   className="w-full px-3 py-2 bg-[#050508] border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-[#ff6600]"
                 >
+                  <option value="deepseek_api">DeepSeek (Primary)</option>
+                  <option value="groq">Groq</option>
+                  <option value="openrouter">OpenRouter</option>
+                  <option value="nvidia">NVIDIA NIM</option>
+                  <option value="gemini">Google Gemini</option>
+                  <option value="custom">Custom OpenAI-Compat</option>
                   <option value="pageindex_api">PageIndex API (Cloud)</option>
-                  <option value="deepseek_api">DeepSeek API (Local)</option>
                 </select>
               </div>
 
@@ -1176,6 +1447,232 @@ export default function AdminDashboard({ currentUser }) {
                 </button>
               </div>
             </form>
+          </div>
+
+          {/* Screener.in Scraper & Lambda/MinIO Fallback */}
+          <div className="p-6 rounded-2xl bg-[#0c0d14] border border-orange-500/25 shadow-xl space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-[#ff6600]" />
+                  <h3 className="text-sm font-bold text-white tracking-tight">
+                    Screener.in Fallback & Document Scraper
+                  </h3>
+                  <span className="px-2 py-0.5 rounded bg-orange-500/15 border border-orange-500/30 text-[#ff6600] font-mono text-[10px] font-bold">
+                    {screenerTrackedList.length} Tracked
+                  </span>
+                </div>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Search any NSE/BSE symbol on Screener.in when Lambda/MinIO does not return its filings, inspect ingestion status, and ingest directly.
+                </p>
+              </div>
+
+              <div className="inline-flex rounded-xl bg-[#050508] border border-white/10 p-1">
+                <button
+                  type="button"
+                  onClick={() => setScreenerMode('screener')}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                    screenerMode === 'screener'
+                      ? 'bg-[#ff6600] text-white'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  Direct Screener.in
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScreenerMode('auto')}
+                  className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer ${
+                    screenerMode === 'auto'
+                      ? 'bg-[#ff6600] text-white'
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                  title="Check Lambda/MinIO catalog first and fall back to Screener.in if missing"
+                >
+                  Lambda Fallback → Screener
+                </button>
+              </div>
+            </div>
+
+            <form onSubmit={handleScreenerSearch} className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <input
+                  type="text"
+                  value={screenerSymbol}
+                  onChange={(e) => setScreenerSymbol(e.target.value)}
+                  placeholder="Enter stock symbol or company name (e.g. TCS, RELIANCE, HDFCBANK, HAL)..."
+                  className="w-full pl-9 pr-3 py-2 bg-[#050508] border border-white/10 rounded-xl text-xs text-white placeholder-gray-500 focus:outline-none focus:border-[#ff6600]"
+                />
+                <Search className="w-3.5 h-3.5 text-gray-500 absolute left-3 top-2.5" />
+              </div>
+              <button
+                type="submit"
+                disabled={screenerLoading || !screenerSymbol.trim()}
+                className="px-5 py-2 rounded-xl bg-[#ff6600] hover:bg-[#e65c00] text-white text-xs font-semibold flex items-center justify-center gap-2 transition-all shadow-md glow-orange-sm disabled:opacity-50 cursor-pointer"
+              >
+                {screenerLoading ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    Searching...
+                  </>
+                ) : (
+                  <>
+                    <Globe className="w-3.5 h-3.5" />
+                    Search Documents
+                  </>
+                )}
+              </button>
+            </form>
+
+            {screenerError && (
+              <div className="p-3 rounded-xl border border-red-500/30 bg-red-500/10 text-red-400 text-xs flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                <span>{screenerError}</span>
+              </div>
+            )}
+
+            {screenerIngestMsg && (
+              <div className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                screenerIngestMsg.type === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : 'bg-red-500/10 border-red-500/30 text-red-400'
+              }`}>
+                <CheckCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{screenerIngestMsg.text}</span>
+              </div>
+            )}
+
+            {screenerResult && (
+              <div className="space-y-3 pt-2 border-t border-white/5">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-bold text-[#ff6600]">{screenerResult.symbol}</span>
+                    <span className="text-white font-semibold">{screenerResult.company_name}</span>
+                    <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] font-mono text-gray-300">
+                      Source: {screenerResult.source === 'lambda_minio' ? 'Lambda/MinIO' : 'Screener.in'}
+                      {screenerResult.fallback_triggered ? ' (Fallback)' : ''}
+                    </span>
+                    {screenerResult.screener_url && (
+                      <a
+                        href={screenerResult.screener_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] text-sky-400 hover:underline"
+                      >
+                        Open Screener Page
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {['all', 'annual_report', 'concall'].map((ft) => (
+                      <button
+                        key={ft}
+                        type="button"
+                        onClick={() => setScreenerTypeFilter(ft)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                          screenerTypeFilter === ft
+                            ? 'bg-orange-500/20 text-[#ff6600] border border-orange-500/40'
+                            : 'text-gray-400 hover:text-white bg-white/5'
+                        }`}
+                      >
+                        {ft === 'all' ? `All (${screenerResult.total || 0})` : ft === 'annual_report' ? 'Annual Reports' : 'Concalls'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto max-h-96 overflow-y-auto">
+                  <table className="w-full text-left text-xs text-gray-300">
+                    <thead className="bg-[#050508] text-gray-400 uppercase font-mono text-[10px] border-b border-white/5 sticky top-0">
+                      <tr>
+                        <th className="py-2.5 px-3">Document</th>
+                        <th className="py-2.5 px-3">Category</th>
+                        <th className="py-2.5 px-3">Period</th>
+                        <th className="py-2.5 px-3">Tracking Status</th>
+                        <th className="py-2.5 px-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/5">
+                      {(screenerResult.documents || [])
+                        .filter((d) => screenerTypeFilter === 'all' || d.doc_type === screenerTypeFilter)
+                        .map((doc, idx) => {
+                          const isBusy = ingestingScreenerUrl === doc.url;
+                          return (
+                            <tr key={doc.url_hash || doc.minio_key || idx} className="hover:bg-white/[0.04]">
+                              <td className="py-2.5 px-3 font-medium text-white">
+                                <div className="flex items-center gap-2">
+                                  <FileText className={`w-3.5 h-3.5 flex-shrink-0 ${doc.ingested ? 'text-emerald-400' : 'text-[#ff6600]'}`} />
+                                  <span className="truncate max-w-xs">{doc.title || doc.name}</span>
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3 text-gray-400">
+                                {doc.doc_type_label || doc.doc_type}
+                              </td>
+                              <td className="py-2.5 px-3 font-mono text-gray-400">
+                                {doc.period_label || (doc.year ? `FY${doc.year}` : '—')}
+                              </td>
+                              <td className="py-2.5 px-3">
+                                {doc.ingested ? (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
+                                    <CheckCircle className="w-2.5 h-2.5" />
+                                    Ingested{doc.pages_processed ? ` (${doc.pages_processed}p)` : ''}
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/25">
+                                    <Clock className="w-2.5 h-2.5" />
+                                    Not Ingested
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-right">
+                                <div className="inline-flex items-center gap-2">
+                                  {(doc.url || doc.view_url) && (
+                                    <a
+                                      href={doc.url || doc.view_url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 text-[11px]"
+                                    >
+                                      <ExternalLink className="w-3 h-3" />
+                                      PDF
+                                    </a>
+                                  )}
+                                  {doc.url && (
+                                    <button
+                                      type="button"
+                                      disabled={Boolean(ingestingScreenerUrl) || ingestingPending || uploading}
+                                      onClick={() => handleIngestScreenerDoc(doc)}
+                                      className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-40 ${
+                                        doc.ingested
+                                          ? 'bg-white/5 hover:bg-orange-500/20 border border-white/15 text-gray-300 hover:text-[#ff6600]'
+                                          : 'bg-[#ff6600] hover:bg-[#e65c00] text-white shadow-sm'
+                                      }`}
+                                    >
+                                      {isBusy ? (
+                                        <>
+                                          <RefreshCw className="w-3 h-3 animate-spin" />
+                                          Ingesting...
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Download className="w-3 h-3" />
+                                          {doc.ingested ? 'Re-ingest' : 'Ingest'}
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
 
         </div>
@@ -1810,6 +2307,258 @@ export default function AdminDashboard({ currentUser }) {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+
+      {/* SECTION 5: LLM PROVIDERS, API KEYS & MODELS */}
+      {adminSection === 'providers' && (
+        <div className="space-y-6">
+          <form onSubmit={(e) => handleSaveProviders(e, null)} className="space-y-6">
+            <div className="p-5 rounded-2xl bg-gradient-to-r from-[#0c0d14] to-[#151722] border border-orange-500/30 shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Cpu className="w-4 h-4 text-[#ff6600]" />
+                  <span className="text-xs font-mono font-bold text-[#ff6600] uppercase tracking-wider">
+                    Runtime LLM Provider Registry
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-mono font-bold">
+                    Primary: {(primaryProvider || 'deepseek').toUpperCase()}
+                  </span>
+                </div>
+                <h2 className="text-lg font-bold text-white tracking-tight">
+                  Plug In API Keys & Models (DeepSeek, Groq, OpenRouter, NVIDIA NIM, Gemini, Custom)
+                </h2>
+                <p className="text-xs text-gray-400">
+                  DeepSeek stays configured as the primary default model. Add or update keys below to enable instant failover and model switching without restarting the server.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2 bg-[#050508] border border-white/10 rounded-xl px-3 py-1.5">
+                  <span className="text-[11px] font-mono text-gray-400">Primary:</span>
+                  <select
+                    value={primaryProvider}
+                    onChange={(e) => setPrimaryProvider(e.target.value)}
+                    className="bg-transparent text-xs font-semibold text-white focus:outline-none"
+                  >
+                    {providerConfigs
+                      .filter((p) => p.can_be_primary)
+                      .map((p) => (
+                        <option key={p.id} value={p.id} className="bg-[#0c0d14] text-white">
+                          {p.name}{p.id === 'deepseek' ? ' (Recommended Default)' : ''}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={savingProviders}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#ff6600] hover:bg-[#e65c00] text-white font-semibold text-xs transition-all shadow-lg glow-orange-sm disabled:opacity-50 cursor-pointer"
+                >
+                  {savingProviders ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      Saving & Validating...
+                    </>
+                  ) : (
+                    <>
+                      <ShieldCheck className="w-4 h-4" />
+                      Save & Apply All Live
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {providerMsg && (
+              <div className={`p-4 rounded-xl border text-xs flex items-center gap-2 ${
+                providerMsg.type === 'success'
+                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                  : 'bg-red-500/10 border-red-500/30 text-red-400'
+              }`}>
+                <CheckCircle className="w-4 h-4 flex-shrink-0" />
+                <span>{providerMsg.text}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {providerConfigs.map((prov) => {
+                const draft = providerDrafts[prov.id] || {
+                  api_key: '',
+                  model: prov.model || '',
+                  base_url: prov.base_url || '',
+                  clear: false,
+                };
+                const isRevealed = Boolean(revealedKeys[prov.id]);
+                const isPrimary = primaryProvider === prov.id;
+                const isTesting = testingProviderId === prov.id;
+
+                return (
+                  <div
+                    key={prov.id}
+                    className={`p-5 rounded-2xl bg-[#0c0d14] border shadow-xl space-y-4 ${
+                      isPrimary ? 'border-orange-500/50' : 'border-white/10'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-sm font-bold text-white">{prov.name}</h3>
+                          {isPrimary && (
+                            <span className="px-2 py-0.5 rounded bg-orange-500/20 border border-orange-500/40 text-[#ff6600] font-mono text-[10px] font-bold uppercase">
+                              Primary
+                            </span>
+                          )}
+                          {prov.configured ? (
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 font-mono text-[10px]">
+                              {prov.source === 'admin' ? 'Admin Key' : '.env Key'}
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-gray-400 font-mono text-[10px]">
+                              Not Configured
+                            </span>
+                          )}
+                          {prov.healthy === true && (
+                            <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-mono text-[10px]">
+                              Healthy
+                            </span>
+                          )}
+                          {prov.healthy === false && (
+                            <span className="px-2 py-0.5 rounded bg-red-500/15 text-red-400 font-mono text-[10px]">
+                              Check Key/Model
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-gray-400 mt-0.5">
+                          {prov.role} • <span className="font-mono text-gray-500">{prov.env_var}</span>
+                        </p>
+                      </div>
+
+                      {prov.can_be_primary && !isPrimary && (
+                        <button
+                          type="button"
+                          onClick={() => setPrimaryProvider(prov.id)}
+                          className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-orange-500/20 border border-white/10 hover:border-orange-500/40 text-[10px] font-semibold text-gray-300 hover:text-[#ff6600] cursor-pointer"
+                        >
+                          Set Primary
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-[11px] font-medium text-gray-300 mb-1">
+                          API Key {prov.masked_key && !draft.clear ? `(Current: ${prov.masked_key})` : ''}
+                        </label>
+                        <div className="relative">
+                          <input
+                            type={isRevealed ? 'text' : 'password'}
+                            value={draft.api_key}
+                            onChange={(e) => handleProviderDraftChange(prov.id, 'api_key', e.target.value)}
+                            placeholder={prov.configured ? 'Enter new key to replace existing...' : prov.placeholder}
+                            autoComplete="off"
+                            className="w-full pl-3 pr-9 py-2 bg-[#050508] border border-white/10 rounded-xl text-xs font-mono text-white placeholder-gray-600 focus:outline-none focus:border-[#ff6600]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setRevealedKeys((prev) => ({ ...prev, [prov.id]: !prev[prov.id] }))}
+                            className="absolute right-2.5 top-2 text-gray-400 hover:text-white cursor-pointer"
+                            title={isRevealed ? 'Hide key' : 'Show key'}
+                          >
+                            {isRevealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      {prov.has_base_url && (
+                        <div>
+                          <label className="block text-[11px] font-medium text-gray-300 mb-1">
+                            OpenAI-Compatible Base URL
+                          </label>
+                          <input
+                            type="text"
+                            value={draft.base_url}
+                            onChange={(e) => handleProviderDraftChange(prov.id, 'base_url', e.target.value)}
+                            placeholder="https://api.together.xyz/v1 or http://localhost:11434/v1"
+                            className="w-full px-3 py-2 bg-[#050508] border border-white/10 rounded-xl text-xs font-mono text-white placeholder-gray-600 focus:outline-none focus:border-[#ff6600]"
+                          />
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="block text-[11px] font-medium text-gray-300 mb-1">
+                          Model Slug
+                        </label>
+                        <input
+                          type="text"
+                          value={draft.model}
+                          onChange={(e) => handleProviderDraftChange(prov.id, 'model', e.target.value)}
+                          placeholder={prov.default_model || 'provider/model-name'}
+                          className="w-full px-3 py-2 bg-[#050508] border border-white/10 rounded-xl text-xs font-mono text-white placeholder-gray-600 focus:outline-none focus:border-[#ff6600]"
+                        />
+                        {prov.suggested_models && prov.suggested_models.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mt-2">
+                            {prov.suggested_models.map((slug) => (
+                              <button
+                                key={slug}
+                                type="button"
+                                onClick={() => handleProviderDraftChange(prov.id, 'model', slug)}
+                                className={`px-2 py-0.5 rounded text-[10px] font-mono border cursor-pointer transition-colors ${
+                                  draft.model === slug
+                                    ? 'bg-[#ff6600]/20 border-[#ff6600]/50 text-[#ff6600]'
+                                    : 'bg-white/5 border-white/10 text-gray-400 hover:text-white'
+                                }`}
+                              >
+                                {slug}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={savingProviders}
+                          onClick={() => handleSaveProviders(null, prov.id)}
+                          className="px-3 py-1.5 rounded-lg bg-[#ff6600]/15 hover:bg-[#ff6600]/25 border border-[#ff6600]/40 text-[#ff6600] text-[11px] font-semibold cursor-pointer"
+                        >
+                          Save {prov.name}
+                        </button>
+                        {prov.id !== 'pageindex' && (
+                          <button
+                            type="button"
+                            disabled={isTesting || (!prov.configured && !draft.api_key)}
+                            onClick={() => handleTestProvider(prov.id)}
+                            className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 text-[11px] font-semibold cursor-pointer disabled:opacity-40"
+                          >
+                            {isTesting ? 'Testing...' : 'Test Key'}
+                          </button>
+                        )}
+                      </div>
+
+                      {prov.source === 'admin' && (
+                        <button
+                          type="button"
+                          onClick={() => handleProviderDraftChange(prov.id, 'clear', !draft.clear)}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer ${
+                            draft.clear
+                              ? 'bg-red-500/20 border-red-500/40 text-red-300'
+                              : 'bg-white/5 border-white/10 text-gray-400 hover:text-red-300'
+                          }`}
+                        >
+                          {draft.clear ? 'Marked to Clear' : 'Clear Admin Key'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </form>
         </div>
       )}
 

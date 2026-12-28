@@ -98,6 +98,12 @@ async def lifespan(app: FastAPI):
     log.info("[server] Warming models...")
     t0 = time.perf_counter()
 
+    try:
+        from config.provider_settings import apply_provider_settings_to_env
+        apply_provider_settings_to_env()
+    except Exception as e:
+        log.warning(f"[server] Failed loading provider_settings.json: {e}")
+
     # Reranker removed (relies on OpenKB)
 
     # ── Pre-warm PageIndex Tree Reasoner (vectorless, zero embeddings) ──────────
@@ -923,17 +929,17 @@ def list_documents():
             except Exception:
                 head = ""
         try:
-            from rag.retriever_openkb import _parse_chunk_metadata
+            from rag.pageindex_tree import _parse_chunk_metadata
             sym, _, _ = _parse_chunk_metadata(head, os.path.splitext(filename)[0])
             if sym and sym != "Unknown":
                 return sym
         except Exception:
             pass
         if head:
-            m = _re.search(r'\[SYMBOL:\s*([A-Za-z0-9_-]+)\]', head)
+            m = re.search(r'\[SYMBOL:\s*([A-Za-z0-9_-]+)\]', head)
             if m:
                 return m.group(1).upper()
-            m2 = _re.search(r'(?mi)^symbol:\s*["\']?([A-Za-z0-9_&-]+)["\']?\s*$', head)
+            m2 = re.search(r'(?mi)^symbol:\s*["\']?([A-Za-z0-9_&-]+)["\']?\s*$', head)
             if m2:
                 return m2.group(1).upper()
         return "GENERAL"
@@ -1097,6 +1103,7 @@ def _create_ingest_job(
         "symbol": (symbol or "GENERAL").upper(),
         "doc_type": doc_type or "annual_report",
         "ingest_engine": (ingest_engine or "auto").strip().lower(),
+        "ingest_model": "",
         "status": "queued",
         "stage": "Queued for ingestion...",
         "progress_pct": 0,
@@ -1146,7 +1153,7 @@ def _execute_ingest_job(
         )
 
     try:
-        from rag.openkb_pipeline import ingest_via_pageindex
+        from rag.pageindex_pipeline import ingest_via_pageindex
 
         res = ingest_via_pageindex(
             filename=filename,
@@ -1159,18 +1166,19 @@ def _execute_ingest_job(
             progress_cb=_on_progress,
         )
         log.info(
-            f"[admin] PageIndex ingested {filename} ({res.mode}) -> {res.summary_path}"
+            f"[admin] PageIndex ingested {filename} ({res.mode}, model={res.ingest_model}) -> {res.summary_path}"
         )
         _update_ingest_job(
             job_id,
             status="completed",
             progress_pct=100,
-            stage=f"Completed & indexed ({res.mode})",
+            stage=f"Completed & indexed ({res.mode} • {res.ingest_model})",
             pages_processed=res.pages_processed,
             total_pages=res.total_pages,
             chars_indexed=res.chars_indexed,
             file_name=os.path.basename(res.summary_path),
             ingest_engine=res.mode,
+            ingest_model=res.ingest_model,
             finished_at=time.strftime("%Y-%m-%d %H:%M:%S"),
         )
     except Exception as exc:
@@ -1252,10 +1260,175 @@ async def ingest_document_item(req: IngestItemRequest):
         "file_name": result["file_name"],
         "symbol": result["symbol"],
         "ingest_engine": result.get("ingest_engine", engine),
+        "ingest_model": result.get("ingest_model", ""),
         "pages_processed": result["pages_processed"],
         "total_pages": result["total_pages"],
         "chars_indexed": result["chars_indexed"],
     }
+
+
+class ScreenerIngestRequest(BaseModel):
+    url: str
+    filename: str
+    symbol: str
+    doc_type: str = "annual_report"
+    title: Optional[str] = ""
+    year: Optional[int] = 0
+    period_label: Optional[str] = ""
+    ingest_engine: Optional[str] = "auto"
+
+
+def _execute_screener_ingest_job(job_id: str, req: ScreenerIngestRequest) -> Dict[str, Any]:
+    wiki_root = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki")
+    engine = req.ingest_engine or "auto"
+
+    def _on_progress(pct: int, stage: str, pages_done: int, total_pages: int) -> None:
+        status = "indexing" if pct >= 90 else "extracting"
+        _update_ingest_job(
+            job_id,
+            status=status,
+            progress_pct=pct,
+            stage=stage,
+            pages_processed=pages_done,
+            total_pages=total_pages,
+        )
+
+    try:
+        from rag.screener_scraper import download_screener_pdf, record_screener_ingested
+        from rag.pageindex_pipeline import ingest_via_pageindex
+
+        _update_ingest_job(
+            job_id,
+            status="extracting",
+            progress_pct=3,
+            stage="Downloading PDF from Screener.in source...",
+        )
+        pdf_bytes = download_screener_pdf(req.url)
+
+        res = ingest_via_pageindex(
+            filename=req.filename,
+            symbol=(req.symbol or "GENERAL").upper(),
+            doc_type=req.doc_type or "annual_report",
+            wiki_dir=wiki_root,
+            content_bytes=pdf_bytes,
+            minio_key=None,
+            ingest_engine=engine,
+            progress_cb=_on_progress,
+        )
+        record_screener_ingested(
+            url=req.url,
+            symbol=res.symbol,
+            doc_name=res.doc_name,
+            doc_type=res.doc_type,
+            title=req.title or req.filename,
+            year=req.year or 0,
+            period_label=req.period_label or "",
+            pages_processed=res.pages_processed,
+            ingest_mode=res.mode,
+            ingest_model=res.ingest_model,
+            wiki_dir=wiki_root,
+        )
+        log.info(
+            f"[admin] Screener ingested {req.filename} for {res.symbol} "
+            f"({res.mode}, model={res.ingest_model}, pages={res.pages_processed}) -> {res.summary_path}"
+        )
+        _update_ingest_job(
+            job_id,
+            status="completed",
+            progress_pct=100,
+            stage=f"Completed & tracked ({res.mode} • {res.ingest_model})",
+            pages_processed=res.pages_processed,
+            total_pages=res.total_pages,
+            chars_indexed=res.chars_indexed,
+            file_name=os.path.basename(res.summary_path),
+            ingest_engine=res.mode,
+            ingest_model=res.ingest_model,
+            finished_at=time.strftime("%Y-%m-%d %H:%M:%S"),
+        )
+    except Exception as exc:
+        log.exception(f"[admin] Screener ingestion job {job_id} failed: {exc}")
+        _update_ingest_job(
+            job_id,
+            status="failed",
+            error=str(exc),
+            stage=f"Failed: {exc}",
+            finished_at=time.strftime("%Y-%m-%d %H:%M:%S"),
+        )
+
+    with _INGEST_JOBS_LOCK:
+        return dict(_INGEST_JOBS[job_id])
+
+
+@app.get("/api/admin/screener/search")
+async def search_screener_documents(
+    symbol: str = Query(..., min_length=1),
+    include_ppts: bool = Query(True),
+    mode: str = Query("screener"),
+):
+    """
+    Search Screener.in for a stock symbol (direct mode, or 'auto' fallback when
+    Lambda/MinIO fails to return documents for that symbol).
+    """
+    wiki_root = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki")
+    loop = asyncio.get_running_loop()
+
+    def _run_search() -> Dict[str, Any]:
+        from rag.screener_scraper import fetch_documents_with_fallback, scrape_screener_documents
+
+        if mode.strip().lower() == "auto":
+            def _primary_lambda_minio(sym: str) -> List[Dict[str, Any]]:
+                catalog = list_documents()
+                target = sym.strip().upper()
+                return [
+                    d for d in catalog.get("all_documents", [])
+                    if (d.get("symbol") or "").upper() == target
+                ]
+
+            return fetch_documents_with_fallback(
+                symbol,
+                primary_loader=_primary_lambda_minio,
+                include_ppts=include_ppts,
+                wiki_dir=wiki_root,
+            )
+
+        res = scrape_screener_documents(
+            symbol,
+            include_ppts=include_ppts,
+            wiki_dir=wiki_root,
+        )
+        res["fallback_triggered"] = False
+        res["primary_error"] = None
+        return res
+
+    try:
+        return await loop.run_in_executor(None, _run_search)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        log.warning(f"[admin] Screener search failed for '{symbol}': {exc}")
+        raise HTTPException(status_code=502, detail=f"Screener.in lookup failed: {exc}")
+
+
+@app.get("/api/admin/screener/ingested")
+async def get_screener_ingested_docs(symbol: Optional[str] = Query(None)):
+    """Return all Screener.in documents that have been ingested and tracked."""
+    from rag.screener_scraper import list_screener_ingested
+
+    wiki_root = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki")
+    items = list_screener_ingested(symbol=symbol, wiki_dir=wiki_root)
+    return {"ingested": items, "total": len(items)}
+
+
+@app.post("/api/admin/screener/ingest/start")
+async def start_screener_ingest(req: ScreenerIngestRequest):
+    """Download a Screener.in document PDF and ingest it via PageIndex in the background."""
+    engine = req.ingest_engine or "auto"
+    job = _create_ingest_job(req.filename, req.symbol or "GENERAL", req.doc_type or "annual_report", engine)
+    loop = asyncio.get_running_loop()
+    loop.run_in_executor(None, _execute_screener_ingest_job, job["job_id"], req)
+    return job
 
 # ---------------------------------------------------------
 # ---------------------------------------------------------
@@ -1811,6 +1984,7 @@ async def upload_document(
         "file_name": result["file_name"],
         "message": f"Successfully ingested and indexed {filename} for {symbol or 'General'}",
         "ingest_engine": result.get("ingest_engine", engine),
+        "ingest_model": result.get("ingest_model", ""),
         "pages_processed": result["pages_processed"],
         "total_pages": result["total_pages"],
         "chars_indexed": result["chars_indexed"],
@@ -1821,9 +1995,7 @@ async def trigger_reindex():
     """Backfill and verify PageIndex trees (vectorless, no embeddings)."""
     try:
         from rag.pageindex_tree import PageIndexTreeReasoner, backfill_missing_pageindex_trees
-        from rag.retriever_openkb import invalidate_openkb_cache
         wiki_root = os.path.join(os.path.dirname(__file__), "data", "openkb_wiki")
-        invalidate_openkb_cache(wiki_root)
         loop = asyncio.get_running_loop()
         created = await loop.run_in_executor(None, lambda: backfill_missing_pageindex_trees(wiki_root))
         docs = await loop.run_in_executor(
@@ -1865,7 +2037,7 @@ async def admin_stats():
     total_tokens_today = sum(u.get("tokens_used_today", 0) for u in wa_users)
     
     from pathlib import Path
-    from rag.openkb_pipeline import _build_subprocess_env
+    from rag.pageindex_pipeline import _build_subprocess_env
     wiki_root_path = Path(os.path.join(os.path.dirname(__file__), "data", "openkb_wiki"))
     ingest_env = _build_subprocess_env(wiki_root_path, "deepseek/deepseek-flash")
 
@@ -1877,8 +2049,75 @@ async def admin_stats():
         "providers_list": [p.get("id") for p in HEALTHY_PROVIDERS],
         "pageindex_api_configured": bool(ingest_env.get("PAGEINDEX_API_KEY", "").strip()),
         "deepseek_api_configured": bool(ingest_env.get("DEEPSEEK_API_KEY", "").strip()),
+        "primary_provider": os.getenv("PRIMARY_LLM_PROVIDER", "deepseek"),
         "server_uptime": "online",
         "system_mode": "React + Vite RBAC Enabled"
+    }
+
+
+class ProviderUpdateEntry(BaseModel):
+    api_key: Optional[str] = None
+    model: Optional[str] = None
+    base_url: Optional[str] = None
+    clear: bool = False
+
+
+class ProviderConfigUpdateRequest(BaseModel):
+    primary_provider: Optional[str] = None
+    providers: Dict[str, ProviderUpdateEntry] = {}
+
+
+class ProviderTestRequest(BaseModel):
+    provider_id: str
+
+
+@app.get("/api/admin/providers/config")
+async def get_admin_providers_config():
+    """Return masked runtime LLM provider keys, active models, and primary selection."""
+    from config.provider_settings import get_masked_provider_config
+
+    healthy_ids = {p.get("id") for p in HEALTHY_PROVIDERS if p.get("id")}
+    return get_masked_provider_config(healthy_ids=healthy_ids)
+
+
+@app.post("/api/admin/providers/config")
+async def update_admin_providers_config(req: ProviderConfigUpdateRequest):
+    """Save admin provider keys/models/primary selection and revalidate live without restart."""
+    from config.provider_settings import get_masked_provider_config, save_provider_settings
+
+    raw_providers = {pid: entry.model_dump() for pid, entry in (req.providers or {}).items()}
+    save_provider_settings(
+        primary_provider=req.primary_provider,
+        providers=raw_providers,
+    )
+    healthy = await _validate_all_providers_async()
+    healthy_ids = {p.get("id") for p in healthy if p.get("id")}
+    cfg = get_masked_provider_config(healthy_ids=healthy_ids)
+    cfg["healthy_providers"] = len(healthy)
+    return cfg
+
+
+@app.post("/api/admin/providers/test")
+async def test_admin_provider(req: ProviderTestRequest):
+    """Validate a single provider's configured key & model live."""
+    from config.provider_settings import apply_provider_settings_to_env
+    from rag.rag_engine import build_provider_catalogue, validate_provider
+
+    apply_provider_settings_to_env()
+    cat = build_provider_catalogue()
+    target = req.provider_id.strip().lower()
+    matches = [e for e in cat if e.provider == target or e.id == target]
+    if not matches:
+        raise HTTPException(status_code=400, detail=f"Provider '{req.provider_id}' is not configured yet.")
+
+    loop = asyncio.get_running_loop()
+    ok, err = await loop.run_in_executor(None, validate_provider, matches[0])
+    return {
+        "provider_id": req.provider_id,
+        "entry_id": matches[0].id,
+        "label": matches[0].label,
+        "ok": ok,
+        "error": err,
     }
 
 # ---------------------------------------------------------
