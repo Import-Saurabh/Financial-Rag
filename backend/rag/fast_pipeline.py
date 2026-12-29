@@ -25,12 +25,12 @@ You are an institutional Indian Equity Research Analyst.
 Your task is to answer the user's financial query using ONLY the verified data provided below.
 
 Guidelines:
-1. Grounding & Strict Non-Speculation: Rely strictly on the provided `[SQL-N]` metrics and `[SRC-N]` document excerpts. NEVER hallucinate metrics or bring in outside product/program names, contract names, or guidance from memory.
-2. Exact Citations: Cite your sources using strict ASCII square brackets like `[SRC-1]`, `[SRC-2]`, or `[SQL-1]` (never 【SRC-1】) immediately next to claims and numbers so users can inspect the exact page.
+1. Grounding & Strict Non-Speculation: Rely strictly on the provided `[SQL-N]` (MCP Financial API) metrics and `[SRC-N]` document excerpts. NEVER hallucinate metrics or bring in outside product/program names, contract names, or guidance from memory.
+2. Exact Per-Source Citations: Attach `[SQL-N]` strictly to numbers from the MCP Financial API block, and attach `[SRC-N]` strictly to facts directly stated in that exact `[SRC-N]` excerpt (never mix claims from multiple pages or MCP API data under a single `[SRC-N]` tag; cite `[SRC-1][SRC-2]` separately where needed, and never use 【SRC-1】).
 3. Structure & Readability:
    - Lead directly with the executive answer — NEVER output internal planning notes, preambles, or "Let's craft..." commentary.
    - Use **bold** for key metrics, tickers, and financial ratios.
-   - Use bullet points and clean GitHub-Flavored Markdown tables for comparisons.
+   - Use bullet points and concise GitHub-Flavored Markdown tables for comparisons so multi-company responses remain complete without truncation.
    - Include a "Guidance & Forward Outlook" section ONLY when the provided `[SRC-N]` excerpts actually contain qualitative guidance; otherwise omit it or state briefly that no guidance was found in the retrieved excerpts.
 4. Transparency: If a specific year, ratio, or qualitative detail is missing from the provided data, explicitly state it.
 """
@@ -84,7 +84,7 @@ class FastRAGPipeline:
         year: Optional[int] = None,
     ) -> Tuple[str, List[RetrievedChunk]]:
         try:
-            eff_top_k = min(12, max(8, len(ticker_list) * 4)) if len(ticker_list) >= 2 else 8
+            eff_top_k = min(16, max(12, len(ticker_list) * 6)) if len(ticker_list) >= 2 else 8
             retrieve_kwargs: Dict[str, Any] = {
                 "query": query,
                 "symbol_filter": ticker_list if ticker_list else None,
@@ -98,7 +98,7 @@ class FastRAGPipeline:
             if not chunks:
                 return "No relevant documents found matching your query.", []
 
-            max_chars = 28000 if len(ticker_list) >= 2 else 24000
+            max_chars = 32000 if len(ticker_list) >= 2 else 24000
             output = f"Document Search Results for {ticker_list}:\n\n"
             for i, chunk in enumerate(chunks, 1):
                 c_sym = chunk.symbol or "Unknown"
@@ -168,8 +168,23 @@ class FastRAGPipeline:
                 "debt", "borrowings", "cagr", "dividend", "shareholding", "quarter",
             )
         )
+        has_period_or_filing_kw = bool(
+            re.search(
+                r"\b(?:q[1-4]|h[12]|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|"
+                r"jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|"
+                r"quarter|quarterly|ppt|presentation|slide|diluted|basic|standalone|consolidated|"
+                r"annual report|filing|filings|ratio|ratios|free cash|net debt|net worth)\b",
+                q_lower,
+            )
+        )
         is_doc_only = has_qual_kw and not has_quant_kw
-        is_sql_only = has_quant_kw and not has_qual_kw and doc_type == "both" and not is_multi_company
+        is_sql_only = (
+            has_quant_kw
+            and not has_qual_kw
+            and not has_period_or_filing_kw
+            and doc_type == "both"
+            and not is_multi_company
+        )
 
         tasks = []
         task_names = []
@@ -224,6 +239,14 @@ class FastRAGPipeline:
             elif name == "price":
                 price_output = str(res)
 
+        # Fallback: if MCP API returned no data on a quant-only route, still search PageIndex filings
+        if is_sql_only and (
+            not sql_output.strip()
+            or "No structured financial data" in sql_output
+            or "Error" in sql_output
+        ):
+            docs_output, retrieved_chunks = await _timed_docs()
+
         fetch_time = round(time.perf_counter() - t0, 2)
         log.info(f"[fast_pipeline] Parallel gather finished in {fetch_time:.2f}s (tickers={tickers})")
 
@@ -231,7 +254,7 @@ class FastRAGPipeline:
         if price_output.strip() and "Error" not in price_output:
             context_parts.append(f"=== LIVE MARKET DATA ===\n{price_output.strip()}")
         if sql_output.strip() and "No structured financial data" not in sql_output and "Error" not in sql_output:
-            context_parts.append(f"=== AUDITED FINANCIAL DATA (SQL) ===\n{sql_output.strip()}")
+            context_parts.append(f"=== AUDITED FINANCIAL DATA (MCP API) ===\n{sql_output.strip()}")
         if docs_output.strip() and "No relevant documents" not in docs_output and "Error" not in docs_output:
             context_parts.append(f"=== COMPANY FILINGS & CONCALL COMMENTARY ===\n{docs_output.strip()}")
 
@@ -260,7 +283,7 @@ class FastRAGPipeline:
                     "symbol": s_sym,
                     "year": f"FY{year}" if year else "Multi-Year",
                     "doc_type": "sql_data",
-                    "doc_label": "Audited Financial Database (BSE/NSE)",
+                    "doc_label": "Audited Financial Database (MCP API)",
                     "file_name": f"{s_sym}_Audited_Filings.csv",
                     "section": "Financial Statements & Ratios",
                     "heading": f"{s_sym} Audited Income Statement & Balance Sheet",

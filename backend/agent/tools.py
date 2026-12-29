@@ -333,6 +333,15 @@ def _extract_fy_years_from_query(query: str) -> Optional[List[int]]:
         if y:
             years.add(y)
 
+    # Calendar month + year (e.g. "September 2026" -> Indian FY2027, Apr-Dec belongs to YYYY+1)
+    for m in re.finditer(
+        r"\b(?:APR(?:IL)?|MAY|JUN(?:E)?|JUL(?:Y)?|AUG(?:UST)?|SEP(?:T(?:EMBER)?)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?)\s+(20\d{2})\b",
+        q,
+    ):
+        yr_cal = int(m.group(1))
+        years.add(yr_cal + 1)
+        years.add(yr_cal)
+
     for m in re.finditer(r"\b(20\d{2})\b", q):
         years.add(int(m.group(1)))
 

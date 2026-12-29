@@ -48,7 +48,8 @@ COMMON_FINANCIAL_TOKENS: Set[str] = {
     "general", "standard", "global", "first", "prime", "magic", "focus",
     "quick", "easy", "best", "care", "star", "time", "gold", "silver", "rain",
     "green", "blue", "team", "money", "tell", "show", "give", "please",
-    "explain", "compare", "analyze", "analyse", "impact",
+    "explain", "compare", "analyze", "analyse", "impact", "worth", "total",
+    "contract", "return", "coverage", "current", "interest", "diluted", "basic",
     # Corporate suffixes & generic sector/financial nouns
     "ltd", "limited", "private", "pvt", "inc", "corp", "corporation", "company",
     "technologies", "technology", "systems", "enterprises", "enterprise",
@@ -94,6 +95,8 @@ _UPPER_STOPWORDS: Set[str] = {
     "TEAM", "POWER", "TREND", "GROWTH", "VALUE", "INDIA", "BANK", "CASH",
     "FLOW", "DEBT", "GREEN", "BLUE", "PRIME", "MAGIC", "FOCUS", "QUICK", "EASY",
     "MAJOR", "SEGMENT", "BUSINESS", "PRODUCT", "PRICE", "STOCK", "SHARE",
+    "WORTH", "TOTAL", "CONTRACT", "RETURN", "COVERAGE", "CURRENT", "RATIO",
+    "INTEREST", "DILUTED", "BASIC",
 }
 
 # Curated cross-sector aliases/nicknames covering all major Nifty sectors.

@@ -38,7 +38,7 @@ _HISTORICAL_RE = re.compile(
 )
 _SYMBOL_TAG_RE = re.compile(r"\[SYMBOL:\s*([A-Za-z0-9_-]+)\]")
 _YAML_SYMBOL_RE = re.compile(r'(?mi)^symbol:\s*["\']?([A-Za-z0-9_&-]+)["\']?\s*$')
-_PREFIX_SYM_RE = re.compile(r"^([A-Z0-9&\-]{2,15})_")
+_PREFIX_SYM_RE = re.compile(r"^(?=[A-Z0-9&\-]*[A-Z])([A-Z0-9&\-]{2,15})_")
 CHUNK_TEXT_LIMIT = 2400
 
 _BOILERPLATE_TITLE_TOKENS = (
@@ -94,7 +94,8 @@ _SYNONYMS: Dict[str, List[str]] = {
     "margin":         ["ebitda", "opm", "npm", "nim", "spread", "profitability", "gross"],
     "debt":           ["borrowing", "borrowings", "leverage", "loan", "liability"],
     "cash":           ["liquidity", "fcf", "cashflow", "reserves", "treasury"],
-    "capex":          ["capital expenditure", "expansion", "capacity", "greenfield", "brownfield", "plant"],
+    "capex":          ["capital expenditure", "expansion", "capacity", "greenfield", "brownfield", "plant", "investment", "invest"],
+    "investment":     ["capex", "capital expenditure", "expansion", "capacity"],
     "capacity":       ["utilization", "plant", "facility", "output", "volume", "throughput"],
     "supplier":       ["vendor", "partner", "raw material", "procurement", "sourcing"],
     "order":          ["contract", "deal", "tcv", "backlog", "pipeline", "booking", "presales"],
@@ -373,6 +374,9 @@ _KNOWN_REPORT_SECTIONS: Tuple[str, ...] = (
     "Managing Director's Message",
     "Business Model",
     "Strategic Growth Drivers",
+    "Financial Overview",
+    "Key Financial Ratio",
+    "Key Financial Ratios",
     "Risk Management",
     "Financial Capital",
     "Manufactured Capital",
@@ -575,13 +579,26 @@ def build_pageindex_structure(
         for idx, (start_p, title) in enumerate(anchors):
             end_p = anchors[idx + 1][0] - 1 if idx + 1 < len(anchors) else last_pg
             end_p = max(start_p, end_p)
+            children: List[Dict[str, Any]] = []
+            if (end_p - start_p + 1) >= 25:
+                sub_window = 20
+                for sub_i, sub_s in enumerate(range(start_p, end_p + 1, sub_window)):
+                    sub_e = min(end_p, sub_s + sub_window - 1)
+                    children.append({
+                        "node_id": f"{idx:04d}.{sub_i:02d}",
+                        "title": f"{title} (pp. {sub_s}-{sub_e})",
+                        "start_index": sub_s,
+                        "end_index": sub_e,
+                        "summary": _extractive_summary(pages, sub_s, sub_e),
+                        "nodes": [],
+                    })
             nodes.append({
                 "node_id": f"{idx:04d}",
                 "title": title,
                 "start_index": start_p,
                 "end_index": end_p,
                 "summary": _extractive_summary(pages, start_p, end_p),
-                "nodes": [],
+                "nodes": children,
             })
         return nodes
 
@@ -819,7 +836,8 @@ def _migrate_existing_documents(conn: sqlite3.Connection) -> None:
     needs_fts = (fts_count == 0) or (fts_count > 0 and fts_version < 2)
     changed = False
     for doc_id, doc_name, desc, file_path, cur_sym, cur_ft, cur_yr, cur_q, struct_raw, pages_raw in rows:
-        if cur_sym in (None, "", "UNKNOWN", "Unknown") or not cur_yr:
+        sym_needs_fix = cur_sym in (None, "", "UNKNOWN", "Unknown") or str(cur_sym).isdigit()
+        if sym_needs_fix or not cur_yr:
             sym, yr, dt = _parse_chunk_metadata(desc or "", doc_name or "")
             if sym == "Unknown" and desc:
                 try:
@@ -832,10 +850,19 @@ def _migrate_existing_documents(conn: sqlite3.Connection) -> None:
                     pass
             qtr = _parse_quarter(desc or "", doc_name or "", dt)
             sym_clean = (sym or "UNKNOWN").upper()
+            eff_yr = int(cur_yr or yr or 0)
+            eff_ft = cur_ft or dt
+            eff_qtr = cur_q or qtr
             conn.execute(
                 "UPDATE documents SET symbol = ?, filing_type = ?, fiscal_year = ?, quarter = ? WHERE doc_id = ?",
-                (sym_clean, dt, int(yr), qtr, doc_id),
+                (sym_clean, eff_ft, eff_yr, eff_qtr, doc_id),
             )
+            if fts_count > 0:
+                conn.execute(
+                    "UPDATE tree_nodes_fts SET symbol = ?, filing_type = ?, fiscal_year = ?, quarter = ? WHERE doc_name = ?",
+                    (sym_clean, eff_ft, eff_yr, eff_qtr, doc_name),
+                )
+            dt, yr, qtr = eff_ft, eff_yr, eff_qtr
             changed = True
         else:
             sym_clean = cur_sym
@@ -1177,6 +1204,7 @@ class PageIndexTreeReasoner:
         quarters: Optional[Sequence[str]] = None,
         recency_limits: Optional[Dict[str, int]] = None,
         doc_names: Optional[Sequence[str]] = None,
+        limit: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
         if not self.db_path.exists():
             return []
@@ -1216,10 +1244,12 @@ class PageIndexTreeReasoner:
             params.extend(dnames)
 
         where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        limit_sql = f" LIMIT {int(limit)}" if limit and int(limit) > 0 else ""
         sql = (
             "SELECT doc_id, doc_name, doc_description, file_hash, symbol, filing_type, fiscal_year, quarter, structure "
             f"FROM documents {where_sql} "
             "ORDER BY fiscal_year DESC, CASE WHEN filing_type = 'concall' THEN 1 ELSE 0 END DESC, created_at DESC"
+            f"{limit_sql}"
         )
 
         matched: List[Dict[str, Any]] = []
@@ -1431,11 +1461,11 @@ class PageIndexTreeReasoner:
                 for n in nodes_for_doc[:per_doc_line_cap]:
                     key = f"D{d_idx}:{n['node_id']}"
                     node_lookup[key] = n
-                    preview = n["summary"][:130]
+                    preview = n["summary"][:260]
                     if not preview and page_map:
                         raw_p = str(page_map.get(n["start_index"], "") or "")
                         clean_p = re.sub(r"!\[[^\]]*\]\([^\)]*\)", " ", raw_p)
-                        preview = re.sub(r"\s+", " ", clean_p).strip()[:130]
+                        preview = re.sub(r"\s+", " ", clean_p).strip()[:260]
                     lines.append(
                         f"  [{key}] {n['breadcrumb']} (pp.{n['start_index']}-{n['end_index']}): {preview}"
                     )
@@ -1548,13 +1578,24 @@ class PageIndexTreeReasoner:
             quarters=quarters or None,
             recency_limits=recency_limits if symbol_filter else None,
             doc_names=global_doc_names or None,
+            limit=20 if (not symbol_filter and not global_doc_names) else None,
         )
         # Graceful fallback if strict year/quarter filter matched no ingested docs
         if not docs and (fiscal_years or quarters):
+            fallback_doc_names: Optional[List[str]] = None
+            if not symbol_filter:
+                fallback_doc_names = self._fts_global_doc_names(
+                    query,
+                    doc_type_filter=doc_type,
+                    allow_boilerplate=allow_boilerplate,
+                    max_docs=4,
+                )
             docs = self._load_matching_docs(
                 symbol_filter,
                 doc_type_filter=doc_type,
                 recency_limits={"annual_report": 1, "concall": 3} if symbol_filter else None,
+                doc_names=fallback_doc_names or None,
+                limit=20 if (not symbol_filter and not fallback_doc_names) else None,
             )
         if not docs:
             return TreeReasoningResult()
@@ -1619,7 +1660,7 @@ class PageIndexTreeReasoner:
 
         # Stage 2: LLM tree reasoning across Annual Reports, Concalls, and Investor PPTs
         # whenever candidate selection has >=2 nodes to choose between or is an overview query.
-        target_max_nodes = max(6, min(8, len(doc_symbols) * 3)) if is_multi_company else (5 if is_overview else 4)
+        target_max_nodes = max(8, min(10, len(doc_symbols) * 4)) if is_multi_company else (5 if is_overview else 4)
         needs_llm_reasoning = use_llm and (len(candidate_nodes) >= 2 or is_overview)
         llm_res = (
             self._llm_select(
@@ -1682,7 +1723,10 @@ class PageIndexTreeReasoner:
         chunks: List[RetrievedChunk] = []
         seen_pages: Set[Tuple[str, int]] = set()
         expanded_q_tokens = _expand_query_tokens(query, stopwords=self._STOPWORDS) or q_toks_list
-        per_node_limit = 2 if (len(selected_nodes) >= 3 and top_k >= 6) else 3
+        if len(selected_nodes) == 1:
+            per_node_limit = min(max(3, top_k), 6)
+        else:
+            per_node_limit = 2 if (len(selected_nodes) >= 3 and top_k >= 6) else 3
         per_sym_chunk_cap = max(2, (top_k + len(doc_symbols) - 1) // len(doc_symbols)) if is_multi_company else top_k
         sym_chunk_counts: Dict[str, int] = {}
 
