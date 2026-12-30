@@ -549,6 +549,76 @@ class TestPageIndexTreeReasoning(unittest.TestCase):
             self.assertGreaterEqual(syms.count("TVSMOTOR"), 2)
             self.assertGreaterEqual(syms.count("M&M"), 2)
 
+    def test_fts_indexes_later_pages_in_multipage_node(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            kb = Path(tmp) / "kb"
+            pages = [
+                {"page": p, "content": f"Page {p} routine corporate governance remarks and general compliance text. " * 20}
+                for p in range(1, 12)
+            ]
+            pages[7]["content"] += " Special focus: software-defined radios and indigenous avionics."
+            build_and_store_pageindex(
+                doc_name="DATAPATTNS_Q2_Test_Concall",
+                symbol="DATAPATTNS",
+                doc_type="concall",
+                pages=pages,
+                wiki_dir=str(kb),
+            )
+            reasoner = PageIndexTreeReasoner(wiki_dir=str(kb))
+            res = reasoner.retrieve(
+                "software-defined radios",
+                symbol_filter=["DATAPATTNS"],
+                top_k=3,
+                use_llm=False,
+            )
+            self.assertTrue(any(c.page_start == 8 for c in res.chunks), f"Expected page 8 in {[c.page_start for c in res.chunks]}")
+
+    def test_expand_query_tokens_keeps_originals_first_and_scopes_banking_syns(self) -> None:
+        from rag.pageindex_tree import _expand_query_tokens
+
+        toks = _expand_query_tokens("O&M order book revenue margin fy25 presentation")
+        # Original tokens (plus O&M expansion) appear before generic synonym tail
+        self.assertIn("operation", toks[:10])
+        self.assertIn("maintenance", toks[:10])
+        self.assertIn("fy25", toks[:10])
+        self.assertIn("presentation", toks[:10])
+        # Banking-only synonyms must not leak into non-banking queries
+        self.assertNotIn("nii", toks)
+        self.assertNotIn("nim", toks)
+        # Banking query still gets banking synonyms
+        bank_toks = _expand_query_tokens("HDFC bank revenue margin")
+        self.assertIn("nii", bank_toks)
+        self.assertIn("nim", bank_toks)
+
+    def test_split_multipart_filings_not_dropped_by_recency_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            kb = Path(tmp) / "kb"
+            build_and_store_pageindex(
+                doc_name="TESTCO_FY25_AR_part1",
+                symbol="TESTCO",
+                doc_type="annual_report",
+                pages=[{"page": 1, "content": "About Us. Founded in 1985 in Hyderabad."}],
+                wiki_dir=str(kb),
+            )
+            build_and_store_pageindex(
+                doc_name="TESTCO_FY25_AR_part2",
+                symbol="TESTCO",
+                doc_type="annual_report",
+                pages=[{"page": 1, "content": "Dividend Distribution Policy and CSR."}],
+                wiki_dir=str(kb),
+            )
+            reasoner = PageIndexTreeReasoner(wiki_dir=str(kb))
+            res = reasoner.retrieve(
+                "When was TESTCO founded?",
+                symbol_filter=["TESTCO"],
+                top_k=4,
+                use_llm=False,
+            )
+            self.assertTrue(
+                any(c.section == "TESTCO_FY25_AR_part1" for c in res.chunks),
+                f"Expected part1 kept alongside part2, got {[c.section for c in res.chunks]}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

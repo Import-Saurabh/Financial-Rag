@@ -50,6 +50,7 @@ COMMON_FINANCIAL_TOKENS: Set[str] = {
     "green", "blue", "team", "money", "tell", "show", "give", "please",
     "explain", "compare", "analyze", "analyse", "impact", "worth", "total",
     "contract", "return", "coverage", "current", "interest", "diluted", "basic",
+    "momentum", "milestone", "maiden", "dollar",
     # Corporate suffixes & generic sector/financial nouns
     "ltd", "limited", "private", "pvt", "inc", "corp", "corporation", "company",
     "technologies", "technology", "systems", "enterprises", "enterprise",
@@ -96,7 +97,7 @@ _UPPER_STOPWORDS: Set[str] = {
     "FLOW", "DEBT", "GREEN", "BLUE", "PRIME", "MAGIC", "FOCUS", "QUICK", "EASY",
     "MAJOR", "SEGMENT", "BUSINESS", "PRODUCT", "PRICE", "STOCK", "SHARE",
     "WORTH", "TOTAL", "CONTRACT", "RETURN", "COVERAGE", "CURRENT", "RATIO",
-    "INTEREST", "DILUTED", "BASIC",
+    "INTEREST", "DILUTED", "BASIC", "MOMENTUM", "MILESTONE", "MAIDEN", "DOLLAR",
 }
 
 # Curated cross-sector aliases/nicknames covering all major Nifty sectors.
@@ -711,7 +712,12 @@ class EntityRegistry:
                 tok = m.group(0).lower()
                 if tok in self.acronyms:
                     _record(m.start(), m.end(), self.acronyms[tok])
-                elif len(tok) >= 5 and tok.upper() in self.entities and tok not in COMMON_FINANCIAL_TOKENS:
+                elif (
+                    len(tok) >= 5
+                    and tok.upper() in self.entities
+                    and tok not in COMMON_FINANCIAL_TOKENS
+                    and "etf" not in self.entities[tok.upper()]["tokens"]
+                ):
                     _record(m.start(), m.end(), tok.upper())
 
             # 4. Clause-level fuzzy fallback for multi-company comparisons (e.g. "A vs B")

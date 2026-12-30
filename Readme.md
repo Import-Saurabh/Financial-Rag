@@ -21,8 +21,8 @@ Traditional vector RAG chunks filings into fixed windows and ranks by embedding 
 | :--- | :--- |
 | **Quantitative Stream (MCP → APIs)** | `mcp_server.py` queries AWS Lambda REST APIs (Cloud MySQL `ai_hedge_fund`) for P&L, Balance Sheet, Cash Flow, Quarterly Results, and Growth metrics; `metric_computer.py` computes EBITDA, EBIT, ROE, ROCE, margins, Debt/Equity, and FCF Margin deterministically in Python. |
 | **Stage 0 — Partition & Period Routing** | Indexed SQLite table `documents(symbol, filing_type, fiscal_year DESC, quarter)` (`idx_docs_route`) with default recency caps (`1` Annual Report + `3` Concalls when no period is specified). |
-| **Stage 1 — FTS5 BM25 Node Pre-Filter** | SQLite FTS5 (`tree_nodes_fts`, `user_version = 2`) indexes node titles, breadcrumbs, and page-span text with sector synonym expansion (`_SYNONYMS`) and boilerplate exclusion. |
-| **Stage 2 — Conditional LLM Tree Selection** | `_llm_select` (Groq) selects candidate nodes from pruned outlines with 260-char page previews, then drills down into intact `start_index..end_index` pages from `wiki/sources/*.json` ranked via `_bm25_rank_pages`. |
+| **Stage 1 — FTS5 BM25 Node Pre-Filter** | SQLite FTS5 (`tree_nodes_fts`, `user_version = 3`) indexes node titles, breadcrumbs, and strided multi-page text (`max_chars = 16,000`) with sector synonym expansion (`_SYNONYMS`) and boilerplate exclusion. |
+| **Stage 2 — Conditional LLM Tree Selection** | `_llm_select` (Groq) selects candidate nodes from pruned outlines with 130-char page previews, then drills down into intact `start_index..end_index` pages from `wiki/sources/*.json` ranked via `_bm25_rank_pages`. |
 | **Multi-Company Comparisons** | `aresolve_entities` extracts multiple tickers in left-to-right order (`M&M`, `TVSMOTOR`, `PARAS`, etc.), allocates balanced per-symbol candidates, and interleaves retrieved pages round-robin. |
 | **Ingestion Engines (`pageindex_pipeline.py`)** | Supports DeepSeek (default), NVIDIA NIM, Groq, OpenRouter, Gemini, Custom OpenAI-Compatible, PageIndex Cloud API, and `$0` local structural TOC extraction (`build_pageindex_structure`). |
 
@@ -66,55 +66,50 @@ flowchart TD
 
 ## Design Goals: Scalability & Cost
 
-The retrieval layer is **designed to scale** toward 50,000+ filings by bounding SQLite lookups with `idx_docs_route` and `tree_nodes_fts` ($O(\log N)$ index lookup + $O(1)$ lazy page reads for winning documents, cached in `_TREE_CACHE`) instead of scanning all `pages` blobs or embedding chunks on CPU. Unfiltered global queries (`symbol_filter=None`) cap fallback reads via FTS5 `max_docs=4` and `LIMIT 20`. See the synthetic scaling benchmark below for measured latencies up to 50,000 filings.
+The retrieval layer is **designed to scale** toward larger filing corpora by bounding SQLite lookups with `idx_docs_route` and `tree_nodes_fts` ($O(\log N)$ index lookup + lazy page reads for winning documents, cached in `_TREE_CACHE`) instead of scanning all `pages` blobs or embedding chunks on CPU. Unfiltered global queries (`symbol_filter=None`) cap fallback reads via FTS5 `max_docs=4` and `LIMIT 20`. *(Synthetic 50k scaling was excluded from the current evaluation run via `--skip-scale`.)*
 
 ---
 
 ## Evaluation & Benchmarks
 
-All claims are tested reproducibly under [`evaluvations/`](evaluvations/) against the 15 ingested filings (`SOLARINDS`, `M&M`, `TVSMOTOR`, `DATAPATTNS`, `HFCL`, `NETWEB`, `PARAS`, `RADICO`, `APOLLO`) and unanswerable probes.
+All claims are tested reproducibly on the current pipeline under [`evaluvations/`](evaluvations/) against the **13** clean ingested filings (`SOLARINDS`, `M&M`, `TVSMOTOR`, `DATAPATTNS`, `HFCL`, `NETWEB`, `PARAS`, `RADICO`, `APOLLO`) and unanswerable probes—with no document re-ingestion during test runs.
 
-- **Date:** `2026-12-29` (`2026-12-29 06:33 UTC`)
-- **Sample Size:** `N = 30` hand-verified questions ([`evaluvations/questions.jsonl`](evaluvations/questions.jsonl): `7` numeric, `6` narrative, `5` multi-company comparison, `6` paraphrased, `6` unanswerable/NDA)
-- **Models:** `deepseek-chat` (synthesis for both v3 & v4), `openai/gpt-oss-20b` via Groq (v4 Stage-2 tree selection), `all-MiniLM-L6-v2` on CPU (v3 `e5a885f`)
+- **Dataset:** `N = 50` hand-verified questions ([`evaluvations/questions.jsonl`](evaluvations/questions.jsonl): `12` numeric, `10` narrative, `9` multi-company comparison, `10` paraphrased, `9` unanswerable/NDA)
+- **Models:** `openai/gpt-oss-20b` (Stage-2 tree selector); `deepseek-chat` (last complete `N = 50` baseline, `2026-12-29 12:37 UTC`); `openai/gpt-oss-120b` + `qwen/qwen3.8-27b` (post-fix Groq verification, `2026-12-30`)
 - **Reproduce:**
   ```bash
-  python evaluvations/run_eval.py
+  python evaluvations/run_eval.py --skip-scale
+  # Or with Groq free-tier pacing (8k TPM / 100 RPD per model):
+  python evaluvations/run_eval.py --provider groq --skip-scale
   ```
-  Raw per-query telemetry and failure analysis: [`evaluvations/results.json`](evaluvations/results.json), [`evaluvations/REPORT.md`](evaluvations/REPORT.md).
+  Full breakdown: [`evaluvations/REPORT.md`](evaluvations/REPORT.md), baseline raw JSON: [`evaluvations/results.json`](evaluvations/results.json).
 
-### Claim Verification Results
+### Post-Fix Retrieval & Audit Results (`2026-12-30`, Complete)
 
-| Claim | Test | Measured Result |
+| Metric | Pre-Fix (`2026-12-29`) | Post-Fix (`2026-12-30`) | Change |
+| :--- | :---: | :---: | :---: |
+| **BM25-only Doc Recall@5** (`N=41`) | 90.2% | **95.9%** | **+5.7 pp** |
+| **BM25-only Page Hit@5** (`N=41`) | 78.0% | **95.1%** | **+17.1 pp** |
+| **BM25-only Page Recall@5** (`N=41`) | 65.8% | **81.7%** | **+15.9 pp** |
+| **BM25 + LLM Page Hit@5** (`N=41`) | 73.2% (`37/41` LLM) | **97.6%** (`40/41` LLM) | **+24.4 pp** |
+| **Solar AR MCP API Audit** (`10` metrics) | 10/10 (100.0%) | **10/10 (100.0%)** | — |
+| **Unit Tests** | 62/62 OK | **64/64 OK** (`15.340s`) | +2 tests |
+
+*(Fixes shipped on `2026-12-30`: purged 3 stub docs from `pageindex.db`, fixed `FY`/`Q` metadata, split `SOLARINDS` `0019` and rebuilt 17-node `HFCL` tree, grouped split `part1/part2` filings in Stage 0, added multi-company period fallback, preserved original query tokens first + banking-scoped synonyms, added Stage-1/Stage-2 RRF fusion with round-robin page drilldown & best-page previews, blocked `maiden`/`dollar` entity false positives, and aliased `TVSMOTOR → TVS` for MCP APIs.)*
+
+### End-to-End QA Results (Baseline Complete + Post-Fix Partial)
+
+| Claim / Run | Test Scope | Measured Result |
 | :--- | :--- | :--- |
-| **Better than vector/hybrid RAG** | v3 (`e5a885f`) vs v4 (`PageIndex`), same 15 filings, questions & `deepseek-chat` LLM (`N=24` answerable) | **Page Hit@5:** v4 **79.2%** vs v3 **29.2%** · **Doc Recall@5:** v4 **95.1%** vs v3 **55.6%** · **Answer Accuracy:** v4 **62.5%** (`15/24`) vs v3 **25.0%** (`6/24`) |
-| **Accurate numbers** | `SOLARINDS` FY26 AR MCP API audit (`10` metrics) + numeric QA (`30` targets) | **AR MCP Audit:** **10/10 (100.0%)** within rounding · **Numeric QA:** **25/30 (83.3%)** |
-| **Exact page citations** | Every `[SRC-N]` claim audited against full cited page text (`N=420` citations) | **372/420 (88.6%)** supported by cited page |
-| **Doesn't make things up** | Unanswerable, NDA, future-year (`FY2028-29`), and out-of-corpus (`INFY`) probes (`N=6`) | **6/6 (100.0%)** refused *(v3: 6/6 = 100.0%)* |
-| **Fast and cheap** | Logged across all 30 queries (Stage-2 + Synthesis) | **p50:** `6.34s` · **p95:** `14.47s` · **Mean:** `5,950 tokens` · **\$0.00183 / query** |
-| **Designed to scale to 50,000 filings** | Synthetic `pageindex.db` + FTS5 at 100, 1k, 10k, 50k filings (`use_llm=False`) | **Symbol-routed @ 50k:** `333.7 ms` p50 / `677.7 ms` p95 · **Global fallback @ 50k:** `551.2 ms` p50 / `977.5 ms` p95 |
-
-### Stage Ablation (`BM25-Only` vs `BM25 + LLM Tree Selection`, `N = 24`)
-
-| Stage | Doc Recall@5 | Page Hit@5 | Page Recall@5 | p50 Retrieval | p95 Retrieval |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **BM25 / Heuristic Only** (`use_llm=False`) | 88.9% | 75.0% | 61.1% | `30.6 ms` | `99.3 ms` |
-| **BM25 + LLM Tree Selection** (`use_llm=True`) | **95.1%** | **79.2%** | **67.4%** | `16,429 ms` | `32,186 ms` |
-
-*(LLM tree selection added **+6.2 pp** Doc Recall@5 and **+4.2 pp** Page Hit@5 over BM25-only, while Groq free-tier `429` retry delays under back-to-back burst calls inflated Stage-2 p50 latency from `30.6 ms` to `16.4 s`.)*
-
-### Synthetic Index Scaling (`100` to `50,000` Filings, `5` nodes/filing)
-
-| Filings | FTS5 Nodes | DB Size | Routed p50 / p95 | Global p50 / p95 |
-| :---: | :---: | :---: | :---: | :---: |
-| 100 | 500 | 0.36 MB | `17.68 ms` / `25.28 ms` | `21.11 ms` / `29.44 ms` |
-| 1,000 | 5,000 | 3.16 MB | `38.45 ms` / `67.90 ms` | `49.33 ms` / `71.09 ms` |
-| 10,000 | 50,000 | 31.93 MB | `152.77 ms` / `250.05 ms` | `199.91 ms` / `316.53 ms` |
-| 50,000 | 250,000 | 156.73 MB | `333.73 ms` / `677.74 ms` | `551.24 ms` / `977.53 ms` |
+| **Pre-fix complete baseline** (`2026-12-29`, `deepseek-chat`) | `N = 50` (`41` answerable + `9` unanswerable) | **Answer Acc:** **70.7%** (`29/41`; `38/50 = 76.0%` all) · **Numeric QA:** **48/61 (78.7%)** · **Citations:** **603/658 (91.6%)** · **Refusals:** **9/9 (100.0%)** · **Latency:** `6.91s` p50 / `14.08s` p95 · **\$0.00221 / query** |
+| **Post-fix DeepSeek partial** (`2026-12-30`, full context) | `Q01–Q13` *(stopped at `Q14`: `HTTP 402` balance)* | **11/13 (84.6%)** · `Q01–Q07` numeric: **7/7 (100.0%)** (`Q04` `TVSMOTOR` fixed to `ok=True \| cit=25/27`) |
+| **Post-fix Groq partial** (`2026-12-30`, `gpt-oss-120b` + `qwen3.8-27b`) | `Q01–Q39` *(stopped at `Q40`: `HTTP 429` daily cap)* | **Answerable:** `23/33` (**69.7%**) · **`numeric`:** **10/11 (90.9%)** · **`paraphrased`:** **6/7 (85.7%)** · **`narrative`:** **7/10 (70.0%)** · **`unanswerable`:** **6/6 (100.0%)** · **`comparison`:** `0/5` (**0.0%**) |
+| **Designed to scale** | Architectural goal (`idx_docs_route` + `tree_nodes_fts`) | **Not benchmarked** (`--skip-scale`) |
 
 ### Measured Limitations & Open Gaps
-- **Answer accuracy (`62.5%`):** Remaining failures come from (a) Groq `429` retries falling back to heuristic selection (`Q13`, `Q22`, `Q24`), (b) misleading/coarse node titles hiding tables (e.g., `NETWEB` Balance Sheet inside `Profit & Loss Summary`; `SOLARINDS` AR `p.56` ratios behind `Risk Management`), (c) single-node concalls (`HFCL` `Q21` ranking Q&A over `p.5`), and (d) multi-company comparisons omitting 1–2 sub-facts across multi-document pairs (`Q14`, `Q16`, `Q17`, `Q18`).
-- **Citation precision (`88.6%`):** `11.4%` (`48/420`) of `[SRC-N]` citations were flagged when sentences combined claims across multiple pages or blended MCP API numbers under a document citation tag.
+- **Upstream quota blocks on full post-fix `N = 50` E2E:** DeepSeek returned `HTTP 402` at `Q14`; Groq free tier (`8,000` TPM / daily token cap) stopped at `Q40` (`evaluvations/results.json` preserves the last complete `2026-12-29` `N = 50` run).
+- **Groq comparison truncation (`0/5` on `Q14–Q18`):** Groq's `8,000` TPM cap forced proportional chunk truncation (`16.5k` chars total), dropping secondary sub-metrics on multi-company comparisons despite `97.6%` Page Hit@5 retrieval.
+- **Groq citation formatting (`cit=0/0` on most rows):** Only `Q10 (3/3)`, `Q22 (4/4)`, and `Q39 (2/2)` emitted ASCII `[SRC-N]` tags under `gpt-oss-120b` (likely non-ASCII brackets/hyphens elsewhere). Full-context `deepseek-chat` remains recommended for production synthesis and citation auditing.
 
 ---
 
@@ -161,7 +156,7 @@ python backend/server.py
 cd frontend-app && npm run dev
 ```
 
-Run unit tests (61 tests passing):
+Run unit tests (`64` tests passing):
 ```bash
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
 ```

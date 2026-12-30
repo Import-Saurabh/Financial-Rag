@@ -1,54 +1,71 @@
 # Financial-Rag Evaluation Report
 
-- **Date:** 2026-12-29 06:33 UTC
-- **Dataset:** `evaluvations/questions.jsonl` (`N = 30` hand-verified questions across 9 companies + unanswerable probes)
-- **Synthesis LLM (both v3 & v4):** `deepseek-chat`
-- **v4 Stage-2 Tree Selector:** `openai/gpt-oss-20b`
-- **v3 Embedding Model:** `all-MiniLM-L6-v2` (CPU, commit `e5a885f`)
+- **Last Complete `N = 50` Baseline Run:** `2026-12-29 12:37 UTC` (`deepseek-chat` synthesis & judge, `openai/gpt-oss-20b` Stage-2; raw output in `evaluvations/results.json`)
+- **Post-Fix Verification Run:** `2026-12-30` (complete `N = 41` retrieval ablation & `10/10` AR MCP audit; partial E2E runs stopped by upstream API quotas—DeepSeek `HTTP 402` at `Q14`, Groq `HTTP 429` at `Q40`)
+- **Dataset:** `evaluvations/questions.jsonl` (`N = 50` hand-verified questions across 9 ingested companies + unanswerable probes; `13` clean indexed filings)
+- **Stage-2 Tree Selector:** `openai/gpt-oss-20b` (Groq)
 
-## 1. Claim Verification Summary
+## 1. Post-Fix Verification (`2026-12-30`) vs Pre-Fix Baseline (`2026-12-29`)
 
-| Claim | Test | Result |
-|---|---|---|
-| Better than vector/hybrid RAG | v3 (`e5a885f`) vs v4 | Recall@5 (Page Hit): v4 **79.2%** vs v3 **29.2%**; Doc Recall@5: v4 **95.1%** vs v3 **55.6%**; Answer Accuracy: v4 **62.5%** vs v3 **25.0%** |
-| Accurate numbers | AR audited match + numeric QA | Solar AR MCP audit: **10/10 (100.0%)**; Numeric QA targets: **25/30 (83.3%)** |
-| Exact page citations | Cited page supports `[SRC-N]` claim | **372/420 (88.6%)** |
-| Doesn't make things up | Unanswerable questions (`N=6`) | v4 **100.0%** refused (vs v3 **100.0%**) |
-| Fast and cheap | Per-query telemetry (`N=30`) | p50 **6.339s**, p95 **14.466s**, mean **5950 tok**, **\$0.00183/query** |
-| Scales to 50,000 filings | Synthetic FTS5 index (100 to 50k) | At 50k filings: routed p50 **333.73ms** / p95 **677.74ms**; global p50 **551.24ms** / p95 **977.53ms** |
+| Metric | Pre-Fix Complete (`2026-12-29`, `N=50`) | Post-Fix (`2026-12-30`) | Notes |
+|---|---|---|---|
+| **BM25-only Doc Recall@5** (`N=41`) | 90.2% | **95.9%** | Complete (`+5.7 pp`) |
+| **BM25-only Page Hit@5** (`N=41`) | 78.0% | **95.1%** | Complete (`+17.1 pp`) |
+| **BM25-only Page Recall@5** (`N=41`) | 65.8% | **81.7%** | Complete (`+15.9 pp`) |
+| **BM25 + LLM Page Hit@5** (`N=41`) | 73.2% (`37/41` LLM) | **97.6%** (`40/41` LLM) | Complete (`+24.4 pp`; reproduced twice) |
+| **Solar AR MCP API Audit** (`10`) | 10/10 (100.0%) | **10/10 (100.0%)** | Complete (`TVSMOTOR -> TVS` alias also verified `200 OK`) |
+| **End-to-End Answer Accuracy** | 70.7% (`29/41` ans; `38/50` all) | **Partial** — DeepSeek `Q01–Q13`: `11/13` (`84.6%`); Groq `Q01–Q39`: `23/33` ans (`69.7%`), `6/6` unans (`100.0%`) | DeepSeek hit `402` at `Q14`; Groq hit `429` at `Q40` |
+| **Numeric QA Category** | 9/12 (75.0%) | **Partial** — DeepSeek `Q01–Q07`: `7/7` (`100.0%`); Groq `Q01–Q34`: `10/11` (`90.9%`) | `Q04` (`TVSMOTOR`) & `Q33` (`NETWEB`) fixed to `True` |
+| **Comparison Category** | 3/9 (33.3%) | **Partial (Groq truncated)** `Q14–Q18`: `0/5` (`0.0%`) | Groq `8k` TPM forced `16.5k`-char truncation across paired filings |
+| **Unanswerable Refusals** | 9/9 (100.0%) | **Partial (Groq)** `Q25–Q30`: `6/6` (`100.0%`) | Zero hallucinations |
+| **Unit Tests** | 62/62 OK | **64/64 OK** (`15.340s`) | Includes new query, split-filing, and entity tests |
 
-## 2. Stage Ablation (BM25-Only vs BM25 + LLM Tree Selection)
+### Post-Fix Partial Groq Breakdown (`task-839`, `Q01–Q39`, `openai/gpt-oss-120b` + `qwen/qwen3.8-27b`)
+- **Completed:** `39 / 50` before `HTTP 429` daily cap on `openai/gpt-oss-120b` at `Q40`.
+- **Category results:** `numeric` **10/11 (90.9%)**, `paraphrased` **6/7 (85.7%)**, `narrative` **7/10 (70.0%)** (`Q35` `APOLLO` split `part1/part2` fixed to `True`), `unanswerable` **6/6 (100.0%)**, `comparison` **0/5 (0.0%)** *(affected by `_compact_context_for_groq` truncating multi-company pages to fit `8,000` TPM)*.
+- **Failures:** `Q09`, `Q13`, `Q14`, `Q15`, `Q16`, `Q17`, `Q18`, `Q20`, `Q34`, `Q36`.
+- **Citations:** Only `Q10 (3/3)`, `Q22 (4/4)`, and `Q39 (2/2)` (`9/9`) emitted ASCII `[SRC-N]` tags; remaining rows logged `cit=0/0` (non-ASCII brackets/hyphens emitted by `gpt-oss-120b`).
 
-| Stage | Doc Recall@5 | Page Hit@5 | Page Recall@5 | p50 Retrieval (ms) | p95 Retrieval (ms) |
-|---|---|---|---|---|---|
-| BM25 / Heuristic Only | 88.9% | 75.0% | 61.1% | 30.6 | 99.3 |
-| BM25 + LLM Tree Selection | 95.1% | 79.2% | 67.4% | 16428.5 | 32186.2 |
-
-## 3. Retrieval Scaling Benchmark (Synthetic `pageindex.db` + FTS5)
-
-| Corpus Size (Filings) | FTS5 Nodes | DB Size (MB) | Routed p50 (ms) | Routed p95 (ms) | Global p50 (ms) | Global p95 (ms) |
-|---|---|---|---|---|---|---|
-| 100 | 500 | 0.36 | 17.68 | 25.28 | 21.11 | 29.44 |
-| 1,000 | 5,000 | 3.16 | 38.45 | 67.9 | 49.33 | 71.09 |
-| 10,000 | 50,000 | 31.93 | 152.77 | 250.05 | 199.91 | 316.53 |
-| 50,000 | 250,000 | 156.73 | 333.73 | 677.74 | 551.24 | 977.53 |
+### Post-Fix Partial DeepSeek Breakdown (`task-790`, `Q01–Q13`, `deepseek-chat`, full context)
+- **Completed:** `13 / 50` before `HTTP 402 Payment Required` at `Q14`.
+- **Results:** `11 / 13` (**84.6%**); `Q01–Q07` numeric **7/7 (100.0%)** (`Q04` `TVSMOTOR` fixed to `ok=True | cit=25/27`); `Q09` and `Q13` missed.
 
 ---
 
-## Before vs. After Bug Fixes (`N = 30`, `deepseek-chat`)
+## 2. Last Complete `N = 50` Baseline (`2026-12-29 12:37 UTC`, Pre-Fix, `evaluvations/results.json`)
 
-| Metric | Initial Baseline | Latest Post-Fix | Delta |
-|---|---|---|---|
-| v4 Answer Accuracy | 41.7% (`10/24`) | **62.5% (`15/24`)** | **+20.8 pp** *(vs v3 `25.0%`)* |
-| Numeric QA Exact Match | 50.0% (`15/30`) | **83.3% (`25/30`)** | **+33.3 pp** |
-| Exact Page Citation Support | 88.1% (`317/360`) | **88.6% (`372/420`)** | **+0.5 pp** |
-| Unanswerable Refusal Rate | 100.0% (`6/6`) | **100.0% (`6/6`)** | 0.0 pp |
-| 50k Global Fallback p50 / p95 | 7,193 ms / 8,986 ms | **551 ms / 978 ms** | **13.0× faster** |
-| 50k Symbol-Routed p50 / p95 | 445 ms / 723 ms | **334 ms / 678 ms** | **-25% latency** |
+| Claim | Test | Result |
+|---|---|---|
+| Retrieval & QA accuracy | Pre-fix RAG pipeline (`N=41` answerable) | Doc Recall@5 **93.5%**, Page Hit@5 **73.2%** (LLM tree used 37/41); End-to-End Answer Accuracy **70.7%** |
+| Accurate numbers | AR audited match + numeric QA | Solar AR MCP API audit: **10/10 (100.0%)**; Numeric QA targets: **48/61 (78.7%)** |
+| Exact page citations | Cited page supports `[SRC-N]` claim | **603/658 (91.6%)** |
+| Doesn't make things up | Unanswerable questions (`N=9`) | **100.0%** refused |
+| Fast and cheap | Per-query telemetry (`N=50`) | p50 **6.912s**, p95 **14.082s**, mean **7206 tok**, **\$0.00221/query** |
 
-*(Note: Stage-2 Groq `429` retry handling was intentionally left unchanged as requested.)*
+### Pre-Fix Stage Ablation (`BM25-Only` vs `BM25 + LLM Tree Selection`, `N = 41`)
 
-## 4. Annual Report Numeric Audit (`SOLARINDS` FY2025-26)
+*Stage-2 LLM mode succeeded on 37/41 queries; remaining 4 used `heuristic_tree` fallback.*
+
+| Stage | Doc Recall@5 | Page Hit@5 | Page Recall@5 | p50 Retrieval (ms) | p95 Retrieval (ms) |
+|---|---|---|---|---|---|
+| BM25 / Heuristic Only | 90.2% | 78.0% | 65.8% | 19.7 | 32.5 |
+| BM25 + LLM Tree Selection | 93.5% | 73.2% | 63.4% | 3799.4 | 14258.1 |
+
+> **What changed after fixes (`2026-12-30`):** Fixing `pageindex.db` metadata/junk docs, splitting `SOLARINDS` `0019` and `HFCL` into 17 nodes, grouping split `part1/part2` filings in Stage 0, keeping original tokens first + banking-scoped synonyms in Stage 1, and fusing Stage-1 + Stage-2 via RRF with round-robin page drilldown & best-page previews flipped Stage-2 from **−4.8 pp** behind BM25-only to **+2.5 pp ahead** (`95.1%` BM25-only → **`97.6%`** BM25+LLM Page Hit@5).
+
+### Pre-Fix End-to-End Breakdown by Category (`N = 50`)
+
+| Category | Passed | Accuracy |
+|---|---|---|
+| `paraphrased` | 9 / 10 | 90.0% |
+| `narrative` | 8 / 10 | 80.0% |
+| `numeric` | 9 / 12 | 75.0% |
+| `comparison` | 3 / 9 | 33.3% |
+| `unanswerable` | 9 / 9 | 100.0% |
+| **Answerable Subtotal** | **29 / 41** | **70.7%** |
+| **Overall (incl. Refusals)** | **38 / 50** | **76.0%** |
+
+## 3. Annual Report Numeric Audit (`SOLARINDS` FY2025-26)
 
 | Metric | Annual Report | System MCP API / Computed | Diff % | Match | Source |
 |---|---|---|---|---|---|
@@ -62,3 +79,13 @@
 | Return on Net Worth / ROE (%) | 27.67 | 27.67 | 0.0% | PASS | p.56 (27.67%; note p.9 lists 32.49%) |
 | Debt / Equity Ratio (x) | 0.23 | 0.24 | 4.35% | PASS | p.56 (0.23) |
 | Net Profit Margin (%) | 17.65 | 17.66 | 0.06% | PASS | p.56 (17.65%) |
+
+## 4. Reproduce
+
+```bash
+# Full-context evaluation (requires funded DEEPSEEK_API_KEY + GROQ_API_KEY)
+python evaluvations/run_eval.py --skip-scale
+
+# Groq-only evaluation (rate-limited to 100 RPD / 8k TPM per model)
+python evaluvations/run_eval.py --provider groq --skip-scale
+```

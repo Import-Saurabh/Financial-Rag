@@ -1,0 +1,147 @@
+{
+  "doc_name": "HFCL_2026_Oct_2026_Transcript",
+  "symbol": "HFCL",
+  "filing_type": "concall",
+  "fiscal_year": 2027,
+  "quarter": "Q2",
+  "file_hash": "9767136c4e952b6d4596612d5175cfbce341d269183dc01de183180cfc0611e1",
+  "pages_path": "wiki/sources/HFCL_2026_Oct_2026_Transcript.json",
+  "structure": [
+    {
+      "node_id": "0000",
+      "title": "Regulatory Filing Notice",
+      "start_index": 1,
+      "end_index": 1,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0001",
+      "title": "Q2 FY27 Conference Call Overview & Participants",
+      "start_index": 2,
+      "end_index": 2,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0002",
+      "title": "Moderator & Safe Harbor Opening",
+      "start_index": 3,
+      "end_index": 3,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0003",
+      "title": "Management Opening Remarks (Results & Order Book)",
+      "start_index": 4,
+      "end_index": 4,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0004",
+      "title": "Management Opening Remarks (Outlook & Expansion)",
+      "start_index": 5,
+      "end_index": 5,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0005",
+      "title": "Q&A: Pranav Kshatriya / Ashutosh Kumar Jha with Balyasny Asset Management",
+      "start_index": 6,
+      "end_index": 8,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0006",
+      "title": "Q&A: Chinmay Sapre with Schonfeld",
+      "start_index": 8,
+      "end_index": 10,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0007",
+      "title": "Q&A: Riken with Capri Family Office",
+      "start_index": 10,
+      "end_index": 12,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0008",
+      "title": "Q&A: Manik with Balyasny Asset Management",
+      "start_index": 12,
+      "end_index": 13,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0009",
+      "title": "Q&A: Kush Tandon with Ananta Capital",
+      "start_index": 13,
+      "end_index": 14,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0010",
+      "title": "Q&A: Khushi Soni with Nuvama Institutional Equities",
+      "start_index": 14,
+      "end_index": 17,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0011",
+      "title": "Q&A: Debashish Mazumdar with Shagun Capital",
+      "start_index": 17,
+      "end_index": 18,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0012",
+      "title": "Q&A: Sagar Parekh with Renaissance Asset Managers",
+      "start_index": 18,
+      "end_index": 20,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0013",
+      "title": "Q&A: Rishubh Vasa with Indsec Securities and Finance Limited",
+      "start_index": 20,
+      "end_index": 21,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0014",
+      "title": "Q&A: Smith Gala with RSPN Ventures / Dhruv Sitlani with Vyomara Capital",
+      "start_index": 21,
+      "end_index": 22,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0015",
+      "title": "Q&A: Tej Patel with Niveshaay",
+      "start_index": 22,
+      "end_index": 24,
+      "summary": "",
+      "nodes": []
+    },
+    {
+      "node_id": "0016",
+      "title": "Q&A: Saket Kapoor with Kapoor & Company",
+      "start_index": 24,
+      "end_index": 25,
+      "summary": "",
+      "nodes": []
+    }
+  ]
+}

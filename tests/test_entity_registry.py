@@ -88,6 +88,11 @@ class TestEntityRegistryMultiSector(unittest.TestCase):
             ("Compare TVS Motor vs M&M EV margins and revenue", ["TVSMOTOR", "M&M"]),
             ("Compare Tech Mahindra vs Infosys margin", ["TECHM", "INFY"]),
             ("Compare HAL, BEL and Paras Defence order book", ["HAL", "BEL", "PARAS"]),
+            ("Compare Mahindra & Mahindra and TVS Motor electric vehicle momentum", ["M&M", "TVSMOTOR"]),
+            ("HFCL medium-term top-line milestone and capex", ["HFCL"]),
+            ("Solar Industries return on net worth and total contract value", ["SOLARINDS"]),
+            ("Apollo Micro Systems maiden export order value in USD", ["APOLLO"]),
+            ("Netweb Technologies exact US dollar selling price per GPU server", ["NETWEB"]),
         ]
         for query, expected_syms in cases:
             with self.subTest(query=query):

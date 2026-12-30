@@ -145,8 +145,18 @@ def _extract_error_detail(resp: httpx.Response) -> str:
         return (resp.text or "")[:300]
 
 
+_API_SYMBOL_ALIASES: dict[str, str] = {
+    "TVSMOTOR": "TVS",
+}
+
+
 async def _get(path: str, params: dict[str, Any] | None = None) -> dict[str, Any] | list[Any]:
     """GET from the Financial-RAG REST backend using the pooled AsyncClient with 1 transient retry."""
+    if path.startswith("/api/v1/stocks/"):
+        parts = path.split("/")
+        if len(parts) >= 5 and parts[4].upper() in _API_SYMBOL_ALIASES:
+            parts[4] = _API_SYMBOL_ALIASES[parts[4].upper()]
+            path = "/".join(parts)
     clean_params = {k: v for k, v in (params or {}).items() if v is not None}
     last_error: dict[str, Any] | None = None
 

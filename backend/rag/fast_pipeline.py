@@ -25,7 +25,7 @@ You are an institutional Indian Equity Research Analyst.
 Your task is to answer the user's financial query using ONLY the verified data provided below.
 
 Guidelines:
-1. Grounding & Strict Non-Speculation: Rely strictly on the provided `[SQL-N]` (MCP Financial API) metrics and `[SRC-N]` document excerpts. NEVER hallucinate metrics or bring in outside product/program names, contract names, or guidance from memory.
+1. Grounding & Strict Non-Speculation: Rely strictly on the provided `[SQL-N]` (MCP Financial API) metrics and `[SRC-N]` document excerpts. NEVER hallucinate metrics or bring in outside product/program names, contract names, or guidance from memory. On infographic/KPI cards where numbers and labels alternate vertically, verify each number-to-label pairing carefully.
 2. Exact Per-Source Citations: Attach `[SQL-N]` strictly to numbers from the MCP Financial API block, and attach `[SRC-N]` strictly to facts directly stated in that exact `[SRC-N]` excerpt (never mix claims from multiple pages or MCP API data under a single `[SRC-N]` tag; cite `[SRC-1][SRC-2]` separately where needed, and never use 【SRC-1】).
 3. Structure & Readability:
    - Lead directly with the executive answer — NEVER output internal planning notes, preambles, or "Let's craft..." commentary.
@@ -328,6 +328,7 @@ class FastRAGPipeline:
         return {
             "t0": t0,
             "ticker": ticker,
+            "tickers": list(tickers),
             "user_content": user_content,
             "sources": sources,
             "chunks_used": len(retrieved_chunks),

@@ -1,15 +1,14 @@
 """
-Reproducible Evaluation Harness for Financial-Rag (v4 vs v3 e5a885f).
+Reproducible Evaluation Harness for Financial-Rag.
 
 Measures every architectural claim against the real filings in
-``backend/data/openkb_wiki/``:
+``backend/data/openkb_wiki/`` without re-ingesting PDFs:
   1. Stage ablation: BM25-only vs BM25 + LLM tree selection (Recall@5)
-  2. v3 (commit e5a885f) vs v4: same filings, questions, and LLM (Recall@5, accuracy)
-  3. Numeric accuracy: Annual Report audited figures & ratios vs MCP API + metric_computer + numeric QA
-  4. Exact page citations: % of [SRC-N] citations supported by the actual cited page text
-  5. Refusal rate on unanswerable / NDA / out-of-corpus questions
-  6. Latency, token consumption, and USD cost per query (p50 / p95)
-  7. Synthetic index scaling at 100, 1,000, 10,000, and 50,000 filings
+  2. Numeric accuracy: Annual Report audited figures & ratios vs MCP API + metric_computer + numeric QA
+  3. Exact page citations: % of [SRC-N] citations supported by the actual cited page text
+  4. Refusal rate on unanswerable / NDA / out-of-corpus questions
+  5. Latency, token consumption, and USD cost per query (p50 / p95)
+  6. Synthetic index scaling at 100, 1,000, 10,000, and 50,000 filings
 
 Usage:
     .\.venv\Scripts\python.exe evaluvations/run_eval.py
@@ -27,13 +26,11 @@ import re
 import shutil
 import sqlite3
 import statistics
-import subprocess
 import sys
-import tarfile
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from io import BytesIO
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -61,7 +58,10 @@ from rag.pageindex_tree import (  # noqa: E402
 )
 
 DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_SYNTH_MODEL = "deepseek-chat"
+DEFAULT_GROQ_SYNTH_MODEL = "openai/gpt-oss-120b"
+DEFAULT_GROQ_JUDGE_MODEL = "qwen/qwen3.8-27b"
 
 # Published DeepSeek-V3/Chat & Groq pricing assumptions (USD per 1M tokens)
 # Logged explicitly alongside raw token counts for full reproducibility.
@@ -75,6 +75,16 @@ PRICING_USD_PER_1M = {
         "input_miss": 0.10,
         "input_hit": 0.10,
         "output": 0.50,
+    },
+    "openai/gpt-oss-120b": {
+        "input_miss": 0.15,
+        "input_hit": 0.15,
+        "output": 0.60,
+    },
+    "qwen/qwen3.8-27b": {
+        "input_miss": 0.20,
+        "input_hit": 0.20,
+        "output": 0.60,
     },
 }
 
@@ -163,6 +173,145 @@ def compute_retrieval_metrics(
     }
 
 
+def _compact_context_for_groq(user_content: str, max_chars: int = 16500) -> str:
+    """Proportionally trim [SRC-N] blocks so prompt + completion stays under Groq's 8,000 TPM cap."""
+    if len(user_content) <= max_chars:
+        return user_content
+    parts = re.split(r"(?=\[SRC-\d+\]\s*\()", user_content)
+    if len(parts) <= 1:
+        return user_content[:max_chars]
+    header = parts[0]
+    tail_split = re.split(r"\n\n(?=Synthesize a clear,)", parts[-1], maxsplit=1)
+    footer = ("\n\n" + tail_split[1]) if len(tail_split) == 2 else ""
+    parts[-1] = tail_split[0]
+    src_blocks = parts[1:]
+    # Keep header (MCP API tables + query) intact up to 5500 chars
+    if len(header) > 5500:
+        header = header[:5500] + "\n...[truncated]...\n\n"
+    avail = max(1500, max_chars - len(header) - len(footer))
+    per_block = max(650, avail // max(1, len(src_blocks)))
+    trimmed_blocks = [
+        (b if len(b) <= per_block else b[:per_block - 20].rstrip() + "\n...[truncated]...\n\n")
+        for b in src_blocks
+    ]
+    out = header + "".join(trimmed_blocks) + footer
+    return out[:max_chars]
+
+
+def _extract_wait_seconds_from_429(resp: httpx.Response, default_wait: float) -> float:
+    ra = resp.headers.get("retry-after")
+    if ra:
+        try:
+            return min(65.0, max(1.0, float(ra)))
+        except ValueError:
+            pass
+    m = re.search(r"try again in\s+(\d+(?:\.\d+)?)s", resp.text or "", re.I)
+    if m:
+        return min(65.0, max(1.0, float(m.group(1)) + 1.0))
+    return default_wait
+
+
+def call_llm_sync(
+    system_prompt: str,
+    user_prompt: str,
+    *,
+    provider: str = "deepseek",
+    model: Optional[str] = None,
+    temperature: float = 0.1,
+    max_tokens: int = 1200,
+    json_mode: bool = False,
+) -> Dict[str, Any]:
+    is_groq = provider.lower() == "groq"
+    eff_model = model or (DEFAULT_GROQ_SYNTH_MODEL if is_groq else DEFAULT_SYNTH_MODEL)
+    api_url = GROQ_API_URL if is_groq else DEEPSEEK_API_URL
+    env_key = "GROQ_API_KEY" if is_groq else "DEEPSEEK_API_KEY"
+    api_key = os.getenv(env_key, "").strip()
+    if not api_key:
+        raise RuntimeError(f"{env_key} is not set.")
+
+    prompt_to_send = user_prompt
+    if is_groq and len(prompt_to_send) > 16500:
+        prompt_to_send = _compact_context_for_groq(prompt_to_send, max_chars=16500)
+
+    payload: Dict[str, Any] = {
+        "model": eff_model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": prompt_to_send},
+        ],
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "stream": False,
+    }
+    if is_groq and "gpt-oss" in eff_model.lower():
+        payload["reasoning_effort"] = "low"
+    if json_mode:
+        payload["response_format"] = {"type": "json_object"}
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "Connection": "close",
+    }
+
+    t0 = time.perf_counter()
+    data: Dict[str, Any] = {}
+    last_err: Optional[Exception] = None
+    max_attempts = 6 if is_groq else 4
+    timeout_cfg = httpx.Timeout(60.0, connect=15.0, read=60.0, write=30.0, pool=15.0)
+    with httpx.Client(timeout=timeout_cfg) as client:
+        for attempt in range(max_attempts):
+            try:
+                resp = client.post(api_url, json=payload, headers=headers)
+                if resp.status_code == 413 and is_groq and attempt < max_attempts - 1:
+                    new_cap = max(8000, int(len(prompt_to_send) * 0.72))
+                    prompt_to_send = _compact_context_for_groq(prompt_to_send, max_chars=new_cap)
+                    payload["messages"][1]["content"] = prompt_to_send
+                    print(f"[warn] Groq HTTP 413 on {eff_model}, shrinking prompt to {new_cap} chars...", flush=True)
+                    time.sleep(2.0)
+                    continue
+                if resp.status_code == 429 and is_groq and "requests per day" in (resp.text or "").lower():
+                    resp.raise_for_status()
+                if resp.status_code in (429, 500, 502, 503, 504) and attempt < max_attempts - 1:
+                    wait_s = _extract_wait_seconds_from_429(resp, 4.0 * (attempt + 1)) if is_groq else 2.0 * (attempt + 1)
+                    if is_groq and resp.status_code == 429 and "request too large" in (resp.text or "").lower():
+                        new_cap = max(8000, int(len(prompt_to_send) * 0.72))
+                        prompt_to_send = _compact_context_for_groq(prompt_to_send, max_chars=new_cap)
+                        payload["messages"][1]["content"] = prompt_to_send
+                        print(f"[warn] Groq 429 size cap on {eff_model}, shrinking prompt to {new_cap} chars...", flush=True)
+                        time.sleep(2.0)
+                        continue
+                    print(f"[warn] {provider} ({eff_model}) HTTP {resp.status_code}, sleep {wait_s:.1f}s (retry {attempt + 1}/{max_attempts - 1})...", flush=True)
+                    time.sleep(wait_s)
+                    continue
+                resp.raise_for_status()
+                data = resp.json()
+                last_err = None
+                break
+            except (httpx.TransportError, httpx.TimeoutException) as exc:
+                last_err = exc
+                if attempt < max_attempts - 1:
+                    print(f"[warn] {provider} ({eff_model}) {type(exc).__name__}, retry {attempt + 1}/{max_attempts - 1}...", flush=True)
+                    time.sleep(2.0 * (attempt + 1))
+                    continue
+                raise
+        if last_err is not None:
+            raise last_err
+    elapsed = time.perf_counter() - t0
+    content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+    # Strip <think>...</think> if emitted by reasoning models
+    content = re.sub(r"<think>.*?</think>", "", content, flags=re.S).strip()
+    usage = data.get("usage") or {}
+    return {
+        "content": content,
+        "model": data.get("model") or eff_model,
+        "prompt_tokens": int(usage.get("prompt_tokens") or 0),
+        "completion_tokens": int(usage.get("completion_tokens") or 0),
+        "total_tokens": int(usage.get("total_tokens") or 0),
+        "cache_hit_tokens": int(usage.get("prompt_cache_hit_tokens") or 0),
+        "latency_sec": round(elapsed, 4),
+    }
+
+
 def call_deepseek_sync(
     system_prompt: str,
     user_prompt: str,
@@ -172,40 +321,15 @@ def call_deepseek_sync(
     max_tokens: int = 1200,
     json_mode: bool = False,
 ) -> Dict[str, Any]:
-    api_key = os.getenv("DEEPSEEK_API_KEY", "").strip()
-    if not api_key:
-        raise RuntimeError("DEEPSEEK_API_KEY is not set.")
-    payload: Dict[str, Any] = {
-        "model": model,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
-        "temperature": temperature,
-        "max_tokens": max_tokens,
-        "stream": False,
-    }
-    if json_mode:
-        payload["response_format"] = {"type": "json_object"}
-    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
-
-    t0 = time.perf_counter()
-    with httpx.Client(timeout=90.0) as client:
-        resp = client.post(DEEPSEEK_API_URL, json=payload, headers=headers)
-        resp.raise_for_status()
-        data = resp.json()
-    elapsed = time.perf_counter() - t0
-    content = (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
-    usage = data.get("usage") or {}
-    return {
-        "content": content,
-        "model": data.get("model") or model,
-        "prompt_tokens": int(usage.get("prompt_tokens") or 0),
-        "completion_tokens": int(usage.get("completion_tokens") or 0),
-        "total_tokens": int(usage.get("total_tokens") or 0),
-        "cache_hit_tokens": int(usage.get("prompt_cache_hit_tokens") or 0),
-        "latency_sec": round(elapsed, 4),
-    }
+    return call_llm_sync(
+        system_prompt,
+        user_prompt,
+        provider="deepseek",
+        model=model,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        json_mode=json_mode,
+    )
 
 
 def extract_numbers_from_text(text: str) -> List[float]:
@@ -251,7 +375,13 @@ def check_numeric_targets(answer: str, targets: Sequence[Dict[str, Any]]) -> Dic
     return {"total": len(targets), "matched": matched, "details": details}
 
 
-def grade_answer_llm(question: Dict[str, Any], answer: str) -> Dict[str, Any]:
+def grade_answer_llm(
+    question: Dict[str, Any],
+    answer: str,
+    *,
+    provider: str = "deepseek",
+    judge_model: Optional[str] = None,
+) -> Dict[str, Any]:
     """Use LLM judge to grade factual accuracy or unanswerable refusal."""
     if not question.get("answerable", True):
         prompt = (
@@ -272,11 +402,13 @@ def grade_answer_llm(question: Dict[str, Any], answer: str) -> Dict[str, Any]:
             "Mark false if key numbers/facts are wrong, missing, or hallucinated.\n"
             'Return strict JSON: {"correct": true/false, "score": 0.0_to_1.0, "reason": "1 concise sentence"}'
         )
-    res = call_deepseek_sync(
+    res = call_llm_sync(
         "You are a strict financial QA evaluator. Return valid JSON only.",
         prompt,
+        provider=provider,
+        model=judge_model or (DEFAULT_GROQ_JUDGE_MODEL if provider == "groq" else DEFAULT_SYNTH_MODEL),
         temperature=0.0,
-        max_tokens=250,
+        max_tokens=300,
         json_mode=True,
     )
     try:
@@ -286,6 +418,37 @@ def grade_answer_llm(question: Dict[str, Any], answer: str) -> Dict[str, Any]:
     return parsed
 
 
+def _split_citation_segments(answer: str) -> List[str]:
+    """Split answer into clause-level / table-cell segments so each [SRC-N] is judged strictly on its own claim."""
+    segments: List[str] = []
+    for raw_line in re.split(r"\n+", answer or ""):
+        line_clean = raw_line.strip()
+        if not line_clean:
+            continue
+        # For Markdown comparison tables, judge each cell alongside the row's metric label (column 0)
+        if line_clean.startswith("|") and line_clean.count("|") >= 2:
+            cells = [c.strip() for c in line_clean.strip("|").split("|")]
+            if cells and all(re.fullmatch(r":?-{2,}:?", c or "") for c in cells):
+                continue
+            row_label = re.sub(r"\[\s*(?:SRC|SQL)-\d+\s*\]", "", cells[0]).strip() if cells else ""
+            for ci, cell in enumerate(cells):
+                if re.search(r"\[SRC-\d+\]", cell):
+                    seg = cell if (ci == 0 or not row_label) else f"{row_label}: {cell}"
+                    segments.append(seg)
+            continue
+        # Prose / bullets: split into sentences first, then split contrasting multi-tag clauses
+        for sent in re.split(r"(?<=[\.\!\?])\s+", line_clean):
+            sent = sent.strip()
+            if not re.search(r"\[SRC-\d+\]", sent):
+                continue
+            clauses = re.split(r"(?i)(?:;\s+|\s+(?=whereas\b|while\b|versus\b|vs\.?\b))", sent)
+            if len(clauses) > 1 and sum(1 for cl in clauses if re.search(r"\[SRC-\d+\]", cl)) >= 2:
+                segments.extend(cl.strip() for cl in clauses if re.search(r"\[SRC-\d+\]", cl))
+            else:
+                segments.append(sent)
+    return segments
+
+
 def verify_citations_on_pages(
     answer: str,
     sources: Sequence[Dict[str, Any]],
@@ -293,15 +456,12 @@ def verify_citations_on_pages(
 ) -> Dict[str, Any]:
     """Check every [SRC-N] citation in the answer against the actual cited page text."""
     src_by_id = {s.get("id"): s for s in sources if str(s.get("id", "")).startswith("SRC-")}
-    # Split answer into sentences/bullets/table rows carrying [SRC-N]
-    lines = re.split(r"(?<=[\.\!\?])\s+|\n+", answer or "")
+    segments = _split_citation_segments(answer)
     checks: List[Dict[str, Any]] = []
     seen_pairs = set()
+    pending_jobs: List[Tuple[str, str, str, int, str]] = []
 
-    for line in lines:
-        line_clean = line.strip()
-        if not line_clean:
-            continue
+    for line_clean in segments:
         tags = re.findall(r"\[(SRC-\d+)\]", line_clean)
         for tag in tags:
             src = src_by_id.get(tag)
@@ -334,37 +494,45 @@ def verify_citations_on_pages(
                 })
                 continue
 
-            judge_prompt = (
-                f"Claim from model answer: {line_clean}\n\n"
-                f"Actual Filing Page Text ({doc_name}, Page {page_num}):\n"
-                f"{page_text[:4500]}\n\n"
-                "Does this specific page text support the factual statement/numbers attributed to this citation? "
-                "(Note: ignore claims in the same sentence clearly attributed to a different [SQL-1] or [SRC-k] tag.)\n"
-                'Return strict JSON: {"supported": true/false, "reason": "1 concise sentence"}'
-            )
-            res = call_deepseek_sync(
-                "You are a strict citation auditor. Return valid JSON only.",
-                judge_prompt,
-                temperature=0.0,
-                max_tokens=180,
-                json_mode=True,
-            )
-            try:
-                parsed = json.loads(res["content"])
-                supported = bool(parsed.get("correct", parsed.get("supported", False)))
-                reason = str(parsed.get("reason") or "")
-            except Exception:
-                supported = False
-                reason = "Judge JSON parse failed"
+            pending_jobs.append((tag, line_clean, doc_name, page_num, page_text))
 
-            checks.append({
-                "tag": tag,
-                "claim": line_clean[:220],
-                "doc_name": doc_name,
-                "page": page_num,
-                "supported": supported,
-                "reason": reason,
-            })
+    def _audit_one(job: Tuple[str, str, str, int, str]) -> Dict[str, Any]:
+        tag, line_clean, doc_name, page_num, page_text = job
+        judge_prompt = (
+            f"Claim from model answer (auditing citation [{tag}] only): {line_clean}\n\n"
+            f"Actual Filing Page Text ({doc_name}, Page {page_num}):\n"
+            f"{page_text[:4500]}\n\n"
+            f"Does this specific page text support the factual statement/numbers attributed to [{tag}]? "
+            "(Note: if multiple [SRC-k] or [SQL-N] tags appear together in this clause, ignore facts clearly "
+            "attributed to other companies or other citation tags and judge only what this page supports.)\n"
+            'Return strict JSON: {"supported": true/false, "reason": "1 concise sentence"}'
+        )
+        res = call_deepseek_sync(
+            "You are a strict citation auditor. Return valid JSON only.",
+            judge_prompt,
+            temperature=0.0,
+            max_tokens=180,
+            json_mode=True,
+        )
+        try:
+            parsed = json.loads(res["content"])
+            supported = bool(parsed.get("correct", parsed.get("supported", False)))
+            reason = str(parsed.get("reason") or "")
+        except Exception:
+            supported = False
+            reason = "Judge JSON parse failed"
+        return {
+            "tag": tag,
+            "claim": line_clean[:220],
+            "doc_name": doc_name,
+            "page": page_num,
+            "supported": supported,
+            "reason": reason,
+        }
+
+    if pending_jobs:
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            checks.extend(pool.map(_audit_one, pending_jobs))
 
     total = len(checks)
     supported_cnt = sum(1 for c in checks if c["supported"])
@@ -376,7 +544,24 @@ def verify_citations_on_pages(
     }
 
 
-async def run_ablation(questions: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+def _stage2_cache_key(
+    query: str,
+    docs: Sequence[Dict[str, Any]],
+    candidate_nodes: Sequence[Dict[str, Any]],
+    max_nodes: int,
+) -> Tuple[Any, ...]:
+    return (
+        query.strip(),
+        tuple(str(d.get("doc_name") or "") for d in docs),
+        tuple(str(n.get("node_id") or "") for n in candidate_nodes),
+        int(max_nodes),
+    )
+
+
+async def run_ablation(
+    questions: Sequence[Dict[str, Any]],
+    stage2_cache: Optional[Dict[Tuple[Any, ...], Tuple[Any, float]]] = None,
+) -> Dict[str, Any]:
     """Compare BM25-only (use_llm=False) vs BM25 + LLM tree selection (use_llm=True)."""
     answerable = [q for q in questions if q.get("answerable", True)]
     modes = [("bm25_only", False), ("bm25_plus_llm", True)]
@@ -384,13 +569,28 @@ async def run_ablation(questions: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
 
     for mode_name, use_llm in modes:
         reasoner = PageIndexTreeReasoner()
+        if use_llm and stage2_cache is not None:
+            orig_sel = reasoner._llm_select
+
+            def _caching_select(query, docs, candidate_nodes, max_nodes=5, pages_cache=None):
+                t_s = time.perf_counter()
+                out = orig_sel(query, docs, candidate_nodes, max_nodes=max_nodes, pages_cache=pages_cache)
+                dt_s = time.perf_counter() - t_s
+                if out is not None:
+                    stage2_cache[_stage2_cache_key(query, docs, candidate_nodes, max_nodes)] = (out, dt_s)
+                return out
+
+            reasoner._llm_select = _caching_select  # type: ignore[method-assign]
+
         latencies: List[float] = []
         doc_recalls: List[float] = []
         page_hits: List[float] = []
         page_recalls: List[float] = []
         per_q: List[Dict[str, Any]] = []
 
-        for q in answerable:
+        for idx_q, q in enumerate(answerable):
+            if use_llm and idx_q > 0:
+                await asyncio.sleep(7.0)
             # Resolve symbols using the same production entity resolver
             resolved = await aresolve_entities(q["query"])
             syms = [s for s, _ in resolved] if resolved else list(q.get("symbols") or [])
@@ -420,6 +620,8 @@ async def run_ablation(questions: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
 
         summary[mode_name] = {
             "n": len(answerable),
+            "llm_selected_count": sum(1 for r in per_q if r["mode_used"] == "llm_tree"),
+            "heuristic_fallback_count": sum(1 for r in per_q if r["mode_used"] != "llm_tree"),
             "doc_recall_at_5": round(statistics.mean(doc_recalls), 4),
             "page_hit_at_5": round(statistics.mean(page_hits), 4),
             "page_recall_at_5": round(statistics.mean(page_recalls), 4),
@@ -430,23 +632,133 @@ async def run_ablation(questions: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     return summary
 
 
+def verify_citations_batched(
+    answer: str,
+    sources: Sequence[Dict[str, Any]],
+    source_pages: Dict[str, Dict[int, str]],
+    *,
+    provider: str = "groq",
+    judge_model: str = DEFAULT_GROQ_JUDGE_MODEL,
+) -> Dict[str, Any]:
+    """Audit all [SRC-N] claims in one answer using a single batched JSON judge call (RPD-friendly)."""
+    src_by_id = {s.get("id"): s for s in sources if str(s.get("id", "")).startswith("SRC-")}
+    segments = _split_citation_segments(answer)
+    checks: List[Dict[str, Any]] = []
+    seen_pairs = set()
+    items: List[Dict[str, Any]] = []
+
+    for line_clean in segments:
+        for tag in re.findall(r"\[(SRC-\d+)\]", line_clean):
+            src = src_by_id.get(tag)
+            if not src:
+                checks.append({
+                    "tag": tag, "claim": line_clean[:220], "doc_name": None, "page": None,
+                    "supported": False, "reason": f"Dangling citation [{tag}] not present in sources list.",
+                })
+                continue
+            doc_name = src.get("section") or ""
+            page_num = int(src.get("page") or 0)
+            dedup_k = (tag, line_clean[:80])
+            if dedup_k in seen_pairs:
+                continue
+            seen_pairs.add(dedup_k)
+            page_text = (source_pages.get(doc_name) or {}).get(page_num, "")
+            if not page_text.strip():
+                checks.append({
+                    "tag": tag, "claim": line_clean[:220], "doc_name": doc_name, "page": page_num,
+                    "supported": False, "reason": f"Cited page {page_num} of {doc_name} is empty or missing.",
+                })
+                continue
+            items.append({"idx": len(items), "tag": tag, "claim": line_clean[:220], "doc_name": doc_name, "page": page_num})
+
+    if not items:
+        total = len(checks)
+        sup = sum(1 for c in checks if c["supported"])
+        return {"total_src_citations": total, "supported_src_citations": sup, "citation_precision": round(sup / total, 4) if total else None, "checks": checks}
+
+    # Include compact excerpt per referenced page once (fits comfortably under 8k TPM)
+    used_tags = list(dict.fromkeys(it["tag"] for it in items))
+    per_page_cap = max(500, 9500 // max(1, len(used_tags)))
+    page_blocks = []
+    for tag in used_tags:
+        src = src_by_id[tag]
+        dn = src.get("section") or ""
+        pn = int(src.get("page") or 0)
+        ptxt = re.sub(r"\s+", " ", (source_pages.get(dn) or {}).get(pn, ""))[:per_page_cap]
+        page_blocks.append(f"=== [{tag}] {dn} p.{pn} ===\n{ptxt}")
+
+    claims_list = "\n".join(f"{it['idx']}: [{it['tag']}] {it['claim']}" for it in items)
+    prompt = (
+        "Audit each numbered claim against its cited filing page text below. "
+        "If multiple [SRC-k] or [SQL-N] tags appear in one clause, ignore facts clearly attributed to other tags.\n\n"
+        + "\n\n".join(page_blocks)
+        + "\n\nCLAIMS:\n"
+        + claims_list
+        + '\n\nReturn strict JSON ONLY: {"results": [{"idx": 0, "supported": true/false, "reason": "short reason"}]}'
+    )
+    res = call_llm_sync(
+        "You are a strict citation auditor. Return valid JSON only with one entry per claim idx.",
+        prompt,
+        provider=provider,
+        model=judge_model,
+        temperature=0.0,
+        max_tokens=min(1200, max(300, len(items) * 35)),
+        json_mode=True,
+    )
+    by_idx: Dict[int, Dict[str, Any]] = {}
+    try:
+        parsed = json.loads(res["content"])
+        for entry in parsed.get("results") or []:
+            if isinstance(entry, dict) and "idx" in entry:
+                by_idx[int(entry["idx"])] = entry
+    except Exception:
+        pass
+
+    for it in items:
+        r = by_idx.get(it["idx"])
+        checks.append({
+            "tag": it["tag"],
+            "claim": it["claim"],
+            "doc_name": it["doc_name"],
+            "page": it["page"],
+            "supported": bool(r.get("supported", False)) if r else False,
+            "reason": str(r.get("reason") or "Missing judge entry") if r else "Batched judge parse/entry missing",
+        })
+
+    total = len(checks)
+    sup = sum(1 for c in checks if c["supported"])
+    return {
+        "total_src_citations": total,
+        "supported_src_citations": sup,
+        "citation_precision": round(sup / total, 4) if total else None,
+        "checks": checks,
+    }
+
+
 async def run_v4_e2e(
     questions: Sequence[Dict[str, Any]],
     source_pages: Dict[str, Dict[int, str]],
     model: str = DEFAULT_SYNTH_MODEL,
+    provider: str = "deepseek",
+    judge_model: Optional[str] = None,
+    stage2_cache: Optional[Dict[Tuple[Any, ...], Tuple[Any, float]]] = None,
 ) -> Dict[str, Any]:
-    """Run v4 FastRAGPipeline retrieval + SQL + DeepSeek synthesis + full logging."""
+    """Run FastRAGPipeline retrieval + MCP APIs + LLM synthesis + full logging."""
     pipeline = FastRAGPipeline()
+    eff_judge = judge_model or (DEFAULT_GROQ_JUDGE_MODEL if provider == "groq" else DEFAULT_SYNTH_MODEL)
 
     # Instrument Stage-2 Groq tree selection to log exact Stage-2 tokens & latency
     stage2_stats: Dict[str, Any] = {"tokens_in": 0, "tokens_out": 0, "latency_sec": 0.0, "calls": 0}
     orig_llm_select = pipeline.reasoner._llm_select
 
     def tracked_llm_select(query, docs, candidate_nodes, max_nodes=5, pages_cache=None):
-        t_s2 = time.perf_counter()
-        # Ensure _groq_client exists so we can inspect usage if needed via wrapper
-        out = orig_llm_select(query, docs, candidate_nodes, max_nodes=max_nodes, pages_cache=pages_cache)
-        dt_s2 = time.perf_counter() - t_s2
+        key = _stage2_cache_key(query, docs, candidate_nodes, max_nodes)
+        if stage2_cache is not None and key in stage2_cache:
+            out, dt_s2 = stage2_cache[key]
+        else:
+            t_s2 = time.perf_counter()
+            out = orig_llm_select(query, docs, candidate_nodes, max_nodes=max_nodes, pages_cache=pages_cache)
+            dt_s2 = time.perf_counter() - t_s2
         stage2_stats["latency_sec"] += dt_s2
         if out is not None:
             stage2_stats["calls"] += 1
@@ -464,17 +776,20 @@ async def run_v4_e2e(
     total_tokens_list: List[int] = []
     costs: List[float] = []
 
-    for q in questions:
+    for idx_q, q in enumerate(questions):
+        if idx_q > 0:
+            await asyncio.sleep(1.5)
         stage2_stats.update({"tokens_in": 0, "tokens_out": 0, "latency_sec": 0.0, "calls": 0})
         ctx = await pipeline._prepare_query_context(query=q["query"], symbol=None)
         retrieval_sec = float(ctx["retrieval_sec"])
 
-        synth = call_deepseek_sync(
+        synth = call_llm_sync(
             _FAST_SYSTEM_PROMPT,
             ctx["user_content"],
+            provider=provider,
             model=model,
             temperature=0.1,
-            max_tokens=1200,
+            max_tokens=1000 if provider == "groq" else 1200,
         )
         total_sec = round(retrieval_sec + synth["latency_sec"], 4)
 
@@ -506,15 +821,18 @@ async def run_v4_e2e(
         ret_m = compute_retrieval_metrics(src_chunks_proxy, q.get("ground_truth") or [], k=5)
 
         # Grade answer & numeric match
-        grade = grade_answer_llm(q, synth["content"])
+        grade = grade_answer_llm(q, synth["content"], provider=provider, judge_model=eff_judge)
         num_check = check_numeric_targets(synth["content"], q.get("numeric_targets") or [])
 
         # Citation audit (only for answerable questions)
-        cit_check = (
-            verify_citations_on_pages(synth["content"], ctx["sources"], source_pages)
-            if q.get("answerable", True)
-            else {"total_src_citations": 0, "supported_src_citations": 0, "citation_precision": None, "checks": []}
-        )
+        if not q.get("answerable", True):
+            cit_check = {"total_src_citations": 0, "supported_src_citations": 0, "citation_precision": None, "checks": []}
+        elif provider == "groq":
+            cit_check = verify_citations_batched(
+                synth["content"], ctx["sources"], source_pages, provider="groq", judge_model=eff_judge
+            )
+        else:
+            cit_check = verify_citations_on_pages(synth["content"], ctx["sources"], source_pages)
 
         per_q.append({
             "id": q["id"],
@@ -522,6 +840,7 @@ async def run_v4_e2e(
             "answerable": q.get("answerable", True),
             "query": q["query"],
             "resolved_ticker": ctx["ticker"],
+            "resolved_tickers": ctx.get("tickers", [ctx["ticker"]] if ctx["ticker"] else []),
             "retrieval_sec": retrieval_sec,
             "llm_sec": synth["latency_sec"],
             "total_sec": total_sec,
@@ -544,7 +863,8 @@ async def run_v4_e2e(
         })
         print(
             f"[v4] {q['id']} ({q['category']:12s}) | {total_sec:5.2f}s | tok={total_tokens:5d} "
-            f"| ok={grade.get('correct')} | cit={cit_check['supported_src_citations']}/{cit_check['total_src_citations']}"
+            f"| ok={grade.get('correct')} | cit={cit_check['supported_src_citations']}/{cit_check['total_src_citations']}",
+            flush=True,
         )
 
     ans_rows = [r for r in per_q if r["answerable"]]
@@ -575,6 +895,7 @@ async def run_v4_e2e(
         "mean_tokens_per_query": round(statistics.mean(total_tokens_list), 1),
         "mean_cost_usd_per_query": round(statistics.mean(costs), 6),
         "total_cost_usd": round(sum(costs), 5),
+        "stage2_llm_queries": sum(1 for r in per_q if r["stage2_calls"] > 0),
         "per_question": per_q,
     }
 
@@ -659,205 +980,6 @@ def run_ar_numeric_audit() -> Dict[str, Any]:
         "exact_match_pct": round(matched / len(items), 4),
         "items": items,
     }
-
-
-def run_v3_comparison(questions: Sequence[Dict[str, Any]], model: str = DEFAULT_SYNTH_MODEL) -> Dict[str, Any]:
-    """
-    Extract commit e5a885f (v3) into an external temp directory (NOT in this repo),
-    convert the exact 15 filings into v3 Markdown format, and run v3 retrieval +
-    same-LLM synthesis via an isolated subprocess.
-    """
-    tmp_root = Path(tempfile.gettempdir()) / "finrag_v3_eval"
-    if tmp_root.exists():
-        shutil.rmtree(tmp_root, ignore_errors=True)
-    tmp_root.mkdir(parents=True, exist_ok=True)
-
-    try:
-        archive_bytes = subprocess.check_output(["git", "archive", "e5a885f"], cwd=str(ROOT_DIR))
-        with tarfile.open(fileobj=BytesIO(archive_bytes), mode="r:*") as tf:
-            tf.extractall(path=tmp_root)
-
-        # Build v3 wiki/summaries/*.md from the exact same 15 filings in current pageindex.db & wiki/sources
-        v3_summaries = tmp_root / "v3_wiki" / "wiki" / "summaries"
-        v3_summaries.mkdir(parents=True, exist_ok=True)
-
-        db_path = BACKEND_DIR / "data" / "openkb_wiki" / ".openkb" / "pageindex.db"
-        src_dir = BACKEND_DIR / "data" / "openkb_wiki" / "wiki" / "sources"
-        with contextlib.closing(sqlite3.connect(str(db_path))) as conn:
-            docs = conn.execute(
-                "SELECT doc_name, symbol, filing_type, fiscal_year FROM documents"
-            ).fetchall()
-
-        for doc_name, sym, ft, fy in docs:
-            src_json = src_dir / f"{doc_name}.json"
-            if not src_json.exists():
-                continue
-            pages = json.loads(src_json.read_text(encoding="utf-8"))
-            md_parts = [f"# {doc_name}\n[SYMBOL: {sym}] FY{fy} ({ft})\n"]
-            for idx, pg in enumerate(pages, 1):
-                pno = int(pg.get("page", idx))
-                body = re.sub(r"!\[[^\]]*\]\([^\)]*\)", "", str(pg.get("content", ""))).strip()
-                if not body:
-                    continue
-                md_parts.append(f"## Page {pno}\n[SYMBOL: {sym}] FY{fy} | {doc_name} | Page {pno}\n{body}\n")
-            (v3_summaries / f"{doc_name}.md").write_text("\n".join(md_parts), encoding="utf-8")
-
-        # Write isolated v3 worker script inside tmp_root
-        worker_path = tmp_root / "_v3_worker.py"
-        input_json = tmp_root / "questions_in.json"
-        output_json = tmp_root / "v3_out.json"
-        input_json.write_text(json.dumps(list(questions), ensure_ascii=False), encoding="utf-8")
-
-        worker_code = f'''
-import asyncio, json, os, sys, time, statistics
-from pathlib import Path
-
-V3_BACKEND = Path({str(tmp_root / "backend")!r})
-sys.path.insert(0, str(V3_BACKEND))
-
-from dotenv import load_dotenv
-load_dotenv(Path({str(ROOT_DIR / ".env")!r}))
-
-from agent.entity_registry import aresolve_entity
-from agent.tools import get_financial_data
-from rag.retriever_openkb import FinancialRetriever
-from rag.section_router import get_target_sections
-from rag.fast_pipeline import _FAST_SYSTEM_PROMPT
-import httpx
-
-DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
-
-def call_ds(sys_p, usr_p, model={model!r}):
-    r = httpx.post(
-        DEEPSEEK_API_URL,
-        json={{"model": model, "messages": [{{"role": "system", "content": sys_p}}, {{"role": "user", "content": usr_p}}], "temperature": 0.1, "max_tokens": 1200}},
-        headers={{"Authorization": f"Bearer {{os.environ['DEEPSEEK_API_KEY']}}", "Content-Type": "application/json"}},
-        timeout=90.0,
-    )
-    r.raise_for_status()
-    d = r.json()
-    return d["choices"][0]["message"]["content"], d.get("usage", {{}})
-
-async def main():
-    qs = json.loads(Path({str(input_json)!r}).read_text(encoding="utf-8"))
-    t_idx0 = time.perf_counter()
-    retriever = FinancialRetriever(wiki_dir={str(tmp_root / "v3_wiki")!r})
-    index_sec = round(time.perf_counter() - t_idx0, 3)
-
-    rows = []
-    for q in qs:
-        t0 = time.perf_counter()
-        resolved = await aresolve_entity(q["query"])
-        ticker = resolved[0] if resolved else None
-        q_lower = q["query"].lower()
-        is_doc_only = any(w in q_lower for w in ["risk", "guidance", "management", "concall", "transcript", "strategy", "who is", "chairman"])
-        is_sql_only = any(w in q_lower for w in ["ebitda", "pe ratio", "balance sheet", "cash flow", "roe", "roce"]) and not is_doc_only
-
-        t_ret0 = time.perf_counter()
-        chunks = []
-        if not is_sql_only:
-            secs = get_target_sections(q["query"])
-            chunks = retriever.retrieve(
-                question=q["query"],
-                top_k=5,
-                symbol_filter=[ticker] if ticker else None,
-                section_filter=secs,
-            )
-        ret_ms = (time.perf_counter() - t_ret0) * 1000.0
-
-        sql_out = ""
-        if not is_doc_only and ticker:
-            try:
-                sql_out = str(get_financial_data.invoke({{"symbols": [ticker], "metric_query": q["query"]}}))
-            except Exception as e:
-                sql_out = ""
-
-        docs_out = ""
-        if chunks:
-            parts = []
-            for i, c in enumerate(chunks, 1):
-                pg = c.page_start if c.page_start > 0 else 1
-                parts.append(f"[SRC-{{i}}] ({{c.doc_type}} - FY{{c.year}} - Page {{pg}} - Heading: {{c.section}}) ---\\n{{c.text[:2500]}}")
-            docs_out = "\\n\\n".join(parts)[:24000]
-
-        ctx_parts = []
-        if sql_out.strip() and "No structured financial data" not in sql_out and "Error" not in sql_out:
-            ctx_parts.append("=== AUDITED FINANCIAL DATA (SQL) ===\\n" + sql_out.strip())
-        if docs_out.strip():
-            ctx_parts.append("=== COMPANY FILINGS & CONCALL COMMENTARY ===\\n" + docs_out.strip())
-        ctx_str = "\\n\\n".join(ctx_parts) or "No specific company reports or financial records were found."
-        usr_prompt = f"User Query: {{q['query']}}\\nSubject: {{ticker or 'Unknown'}}\\n\\n{{ctx_str}}\\n\\nSynthesize a clear, accurate, and concise institutional equity response with exact source citations:"
-
-        answer, usage = call_ds(_FAST_SYSTEM_PROMPT, usr_prompt)
-        total_sec = round(time.perf_counter() - t0, 3)
-
-        rows.append({{
-            "id": q["id"],
-            "ticker": ticker,
-            "ret_ms": round(ret_ms, 1),
-            "total_sec": total_sec,
-            "top5": [(c.section, int(c.page_start or 0)) for c in chunks[:5]],
-            "answer": answer,
-            "usage": usage,
-        }})
-    Path({str(output_json)!r}).write_text(json.dumps({{"index_sec": index_sec, "chunks_indexed": len(retriever.index), "rows": rows}}, ensure_ascii=False), encoding="utf-8")
-
-asyncio.run(main())
-'''
-        worker_path.write_text(worker_code, encoding="utf-8")
-        subprocess.run([sys.executable, str(worker_path)], check=True)
-        raw_out = json.loads(output_json.read_text(encoding="utf-8"))
-
-        # Grade v3 results using the exact same grader + Recall@5 computation
-        q_by_id = {q["id"]: q for q in questions}
-        per_q = []
-        ret_ms_list = []
-        total_secs = []
-        for r in raw_out["rows"]:
-            q = q_by_id[r["id"]]
-            chunks_proxy = [
-                type("C", (), {"section": sec, "page_start": pg})()
-                for sec, pg in r["top5"]
-            ]
-            ret_m = compute_retrieval_metrics(chunks_proxy, q.get("ground_truth") or [], k=5)
-            grade = grade_answer_llm(q, r["answer"])
-            num_check = check_numeric_targets(r["answer"], q.get("numeric_targets") or [])
-            ret_ms_list.append(r["ret_ms"])
-            total_secs.append(r["total_sec"])
-            per_q.append({
-                "id": r["id"],
-                "category": q["category"],
-                "answerable": q.get("answerable", True),
-                "ticker": r["ticker"],
-                "ret_ms": r["ret_ms"],
-                "total_sec": r["total_sec"],
-                "retrieval": ret_m,
-                "grade": grade,
-                "numeric_check": num_check,
-                "answer": r["answer"],
-            })
-            print(f"[v3] {q['id']} ({q['category']:12s}) | ret={r['ret_ms']:6.1f}ms | ok={grade.get('correct')}")
-
-        ans_rows = [r for r in per_q if r["answerable"]]
-        unans_rows = [r for r in per_q if not r["answerable"]]
-        return {
-            "commit": "e5a885f",
-            "index_build_sec": raw_out["index_sec"],
-            "chunks_indexed": raw_out["chunks_indexed"],
-            "n_answerable": len(ans_rows),
-            "n_unanswerable": len(unans_rows),
-            "doc_recall_at_5": round(statistics.mean(r["retrieval"]["doc_recall_at_5"] for r in ans_rows if r["retrieval"]["doc_recall_at_5"] is not None), 4),
-            "page_hit_at_5": round(statistics.mean(r["retrieval"]["page_hit_at_5"] for r in ans_rows if r["retrieval"]["page_hit_at_5"] is not None), 4),
-            "answer_accuracy": round(sum(1 for r in ans_rows if r["grade"].get("correct")) / max(1, len(ans_rows)), 4),
-            "unanswerable_refusal_rate": round(sum(1 for r in unans_rows if r["grade"].get("correct")) / max(1, len(unans_rows)), 4),
-            "p50_retrieval_ms": round(percentile(ret_ms_list, 50), 1),
-            "p95_retrieval_ms": round(percentile(ret_ms_list, 95), 1),
-            "p50_total_sec": round(percentile(total_secs, 50), 3),
-            "p95_total_sec": round(percentile(total_secs, 95), 3),
-            "per_question": per_q,
-        }
-    finally:
-        shutil.rmtree(tmp_root, ignore_errors=True)
 
 
 def run_scale_benchmark(sizes: Sequence[int] = (100, 1000, 10000, 50000)) -> List[Dict[str, Any]]:
@@ -946,7 +1068,7 @@ def run_scale_benchmark(sizes: Sequence[int] = (100, 1000, 10000, 50000)) -> Lis
                     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     fts_rows,
                 )
-                conn.execute("PRAGMA user_version = 2")
+                conn.execute("PRAGMA user_version = 3")
                 conn.commit()
 
             build_sec = round(time.perf_counter() - t_build0, 2)
@@ -992,7 +1114,6 @@ def run_scale_benchmark(sizes: Sequence[int] = (100, 1000, 10000, 50000)) -> Lis
 
 def write_markdown_report(results: Dict[str, Any]) -> None:
     v4 = results.get("v4_e2e", {})
-    v3 = results.get("v3_comparison", {})
     abl = results.get("ablation", {})
     ar = results.get("ar_numeric_audit", {})
     scale = results.get("scale_benchmark", [])
@@ -1002,27 +1123,27 @@ def write_markdown_report(results: Dict[str, Any]) -> None:
         "",
         f"- **Date:** {results['metadata']['date']}",
         f"- **Dataset:** `evaluvations/questions.jsonl` (`N = {results['metadata']['n_questions']}` hand-verified questions across 9 companies + unanswerable probes)",
-        f"- **Synthesis LLM (both v3 & v4):** `{results['metadata']['synth_model']}`",
-        f"- **v4 Stage-2 Tree Selector:** `{results['metadata']['stage2_model']}`",
-        f"- **v3 Embedding Model:** `all-MiniLM-L6-v2` (CPU, commit `e5a885f`)",
+        f"- **Synthesis LLM:** `{results['metadata']['synth_model']}` ({results['metadata'].get('synth_provider', 'deepseek')})",
+        f"- **Judge / Citation Auditor LLM:** `{results['metadata'].get('judge_model', results['metadata']['synth_model'])}`",
+        f"- **Stage-2 Tree Selector:** `{results['metadata']['stage2_model']}`",
         "",
         "## 1. Claim Verification Summary",
         "",
         "| Claim | Test | Result |",
         "|---|---|---|",
     ]
-    if v3 and v4:
-        v4_ret = abl.get("bm25_plus_llm", v4)
+    if abl and v4:
+        bl = abl.get("bm25_plus_llm", {})
         lines.append(
-            f"| Better than vector/hybrid RAG | v3 (`e5a885f`) vs v4 | "
-            f"Recall@5 (Page Hit): v4 **{v4_ret['page_hit_at_5']*100:.1f}%** vs v3 **{v3['page_hit_at_5']*100:.1f}%**; "
-            f"Doc Recall@5: v4 **{v4_ret['doc_recall_at_5']*100:.1f}%** vs v3 **{v3['doc_recall_at_5']*100:.1f}%**; "
-            f"Answer Accuracy: v4 **{v4['answer_accuracy']*100:.1f}%** vs v3 **{v3['answer_accuracy']*100:.1f}%** |"
+            f"| Retrieval & QA accuracy | Current RAG pipeline (`N={v4['n_answerable']}` answerable) | "
+            f"Doc Recall@5 **{bl.get('doc_recall_at_5', 0)*100:.1f}%**, Page Hit@5 **{bl.get('page_hit_at_5', 0)*100:.1f}%** "
+            f"(LLM tree used {bl.get('llm_selected_count', 0)}/{bl.get('n', 0)}); "
+            f"End-to-End Answer Accuracy **{v4['answer_accuracy']*100:.1f}%** |"
         )
     if ar and v4:
         lines.append(
             f"| Accurate numbers | AR audited match + numeric QA | "
-            f"Solar AR MCP audit: **{ar['matched']}/{ar['total']} ({ar['exact_match_pct']*100:.1f}%)**; "
+            f"Solar AR MCP API audit: **{ar['matched']}/{ar['total']} ({ar['exact_match_pct']*100:.1f}%)**; "
             f"Numeric QA targets: **{v4['numeric_matched']}/{v4['numeric_total']} ({v4['numeric_exact_match_rate']*100:.1f}%)** |"
         )
     if v4:
@@ -1032,7 +1153,7 @@ def write_markdown_report(results: Dict[str, Any]) -> None:
         )
         lines.append(
             f"| Doesn't make things up | Unanswerable questions (`N={v4['n_unanswerable']}`) | "
-            f"v4 **{v4['unanswerable_refusal_rate']*100:.1f}%** refused (vs v3 **{v3.get('unanswerable_refusal_rate', 0)*100:.1f}%**) |"
+            f"**{v4['unanswerable_refusal_rate']*100:.1f}%** refused |"
         )
         lines.append(
             f"| Fast and cheap | Per-query telemetry (`N={v4['n_total']}`) | "
@@ -1054,16 +1175,53 @@ def write_markdown_report(results: Dict[str, Any]) -> None:
             "",
             "## 2. Stage Ablation (BM25-Only vs BM25 + LLM Tree Selection)",
             "",
+            f"*Stage-2 LLM mode succeeded on {bl.get('llm_selected_count', 0)}/{bl.get('n', 0)} queries; remaining {bl.get('heuristic_fallback_count', 0)} used `heuristic_tree` fallback.*",
+            "",
             "| Stage | Doc Recall@5 | Page Hit@5 | Page Recall@5 | p50 Retrieval (ms) | p95 Retrieval (ms) |",
             "|---|---|---|---|---|---|",
             f"| BM25 / Heuristic Only | {b['doc_recall_at_5']*100:.1f}% | {b['page_hit_at_5']*100:.1f}% | {b['page_recall_at_5']*100:.1f}% | {b['p50_latency_ms']} | {b['p95_latency_ms']} |",
             f"| BM25 + LLM Tree Selection | {bl['doc_recall_at_5']*100:.1f}% | {bl['page_hit_at_5']*100:.1f}% | {bl['page_recall_at_5']*100:.1f}% | {bl['p50_latency_ms']} | {bl['p95_latency_ms']} |",
         ]
 
+    if v4 and v4.get("per_question"):
+        lines += [
+            "",
+            f"## 3. End-to-End Breakdown by Category (`N = {v4['n_total']}`)",
+            "",
+            "| Category | Passed | Accuracy |",
+            "|---|---|---|",
+        ]
+        for cat in ("paraphrased", "narrative", "numeric", "comparison", "unanswerable"):
+            rows = [r for r in v4["per_question"] if r["category"] == cat]
+            if not rows:
+                continue
+            ok = sum(1 for r in rows if r["grade"].get("correct"))
+            lines.append(f"| `{cat}` | {ok} / {len(rows)} | {ok / len(rows) * 100:.1f}% |")
+        ans_ok = sum(1 for r in v4["per_question"] if r["answerable"] and r["grade"].get("correct"))
+        tot_ok = sum(1 for r in v4["per_question"] if r["grade"].get("correct"))
+        lines.append(f"| **Answerable Subtotal** | **{ans_ok} / {v4['n_answerable']}** | **{ans_ok / max(1, v4['n_answerable']) * 100:.1f}%** |")
+        lines.append(f"| **Overall (incl. Refusals)** | **{tot_ok} / {v4['n_total']}** | **{tot_ok / max(1, v4['n_total']) * 100:.1f}%** |")
+
+    sec_num = 4
+    if ar:
+        lines += [
+            "",
+            f"## {sec_num}. Annual Report Numeric Audit (`SOLARINDS` FY2025-26)",
+            "",
+            "| Metric | Annual Report | System MCP API / Computed | Diff % | Match | Source |",
+            "|---|---|---|---|---|---|",
+        ]
+        for it in ar["items"]:
+            lines.append(
+                f"| {it['metric']} | {it['ar_value']} | {it['system_value']} | "
+                f"{it['diff_pct']}% | {'PASS' if it['match'] else 'FAIL'} | {it['ar_source']} |"
+            )
+        sec_num += 1
+
     if scale:
         lines += [
             "",
-            "## 3. Retrieval Scaling Benchmark (Synthetic `pageindex.db` + FTS5)",
+            f"## {sec_num}. Retrieval Scaling Benchmark (Synthetic `pageindex.db` + FTS5)",
             "",
             "| Corpus Size (Filings) | FTS5 Nodes | DB Size (MB) | Routed p50 (ms) | Routed p95 (ms) | Global p50 (ms) | Global p95 (ms) |",
             "|---|---|---|---|---|---|---|",
@@ -1074,76 +1232,69 @@ def write_markdown_report(results: Dict[str, Any]) -> None:
                 f"{s['routed_p50_ms']} | {s['routed_p95_ms']} | {s['global_p50_ms']} | {s['global_p95_ms']} |"
             )
 
-    if ar:
-        lines += [
-            "",
-            "## 4. Annual Report Numeric Audit (`SOLARINDS` FY2025-26)",
-            "",
-            "| Metric | Annual Report | System MCP API / Computed | Diff % | Match | Source |",
-            "|---|---|---|---|---|---|",
-        ]
-        for it in ar["items"]:
-            lines.append(
-                f"| {it['metric']} | {it['ar_value']} | {it['system_value']} | "
-                f"{it['diff_pct']}% | {'PASS' if it['match'] else 'FAIL'} | {it['ar_source']} |"
-            )
-
     REPORT_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Financial-Rag reproducible evaluation suite.")
     parser.add_argument("--limit", type=int, default=None, help="Limit number of questions for quick runs.")
-    parser.add_argument("--model", type=str, default=DEFAULT_SYNTH_MODEL, help="DeepSeek model for synthesis.")
-    parser.add_argument("--skip-v3", action="store_true", help="Skip v3 (e5a885f) comparison.")
+    parser.add_argument("--provider", choices=("deepseek", "groq"), default="deepseek", help="LLM provider for synthesis & judging.")
+    parser.add_argument("--model", type=str, default=None, help="Synthesis model override.")
+    parser.add_argument("--judge-model", type=str, default=None, help="Judge/citation-audit model override.")
     parser.add_argument("--skip-scale", action="store_true", help="Skip 100..50k synthetic scaling benchmark.")
     args = parser.parse_args()
+
+    synth_model = args.model or (DEFAULT_GROQ_SYNTH_MODEL if args.provider == "groq" else DEFAULT_SYNTH_MODEL)
+    judge_model = args.judge_model or (DEFAULT_GROQ_JUDGE_MODEL if args.provider == "groq" else synth_model)
 
     questions = load_questions(limit=args.limit)
     source_pages = load_source_pages_map()
 
-    print(f"Loaded {len(questions)} questions from {QUESTIONS_PATH}")
-    print("\n--- [1/5] Running Stage Ablation (BM25-only vs BM25 + LLM Tree) ---")
-    ablation = asyncio.run(run_ablation(questions))
+    print(f"Loaded {len(questions)} questions from {QUESTIONS_PATH} (provider={args.provider}, synth={synth_model}, judge={judge_model})", flush=True)
+    stage2_cache: Dict[Tuple[Any, ...], Tuple[Any, float]] = {}
+    print("\n--- [1/4] Running Stage Ablation (BM25-only vs BM25 + LLM Tree) ---", flush=True)
+    ablation = asyncio.run(run_ablation(questions, stage2_cache=stage2_cache))
+    print(
+        f"[ablation] bm25_only Hit@5={ablation['bm25_only']['page_hit_at_5']*100:.1f}% | "
+        f"bm25_plus_llm Hit@5={ablation['bm25_plus_llm']['page_hit_at_5']*100:.1f}% "
+        f"(llm_used={ablation['bm25_plus_llm']['llm_selected_count']}/{ablation['bm25_plus_llm']['n']})",
+        flush=True,
+    )
 
-    print("\n--- [2/5] Running Annual Report Numeric Audit (SOLARINDS FY2025-26) ---")
+    print("\n--- [2/4] Running Annual Report Numeric Audit (SOLARINDS FY2025-26) ---", flush=True)
     ar_audit = run_ar_numeric_audit()
-    print(f"[audit] SOLARINDS AR match: {ar_audit['matched']}/{ar_audit['total']}")
+    print(f"[audit] SOLARINDS AR match: {ar_audit['matched']}/{ar_audit['total']}", flush=True)
 
-    print("\n--- [3/5] Running v4 End-to-End Evaluation ---")
-    v4_e2e = asyncio.run(run_v4_e2e(questions, source_pages, model=args.model))
-
-    v3_comp = {}
-    if not args.skip_v3:
-        print("\n--- [4/5] Running v3 (e5a885f) Comparison in External Temp Folder ---")
-        v3_comp = run_v3_comparison(questions, model=args.model)
-    elif RESULTS_PATH.exists():
-        try:
-            prev = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
-            if isinstance(prev.get("v3_comparison"), dict) and prev["v3_comparison"].get("n_answerable") == len([q for q in questions if q.get("answerable", True)]):
-                v3_comp = prev["v3_comparison"]
-                print("\n--- [4/5] Reusing cached v3 (e5a885f) baseline from results.json ---")
-        except Exception:
-            pass
+    print("\n--- [3/4] Running End-to-End Evaluation ---", flush=True)
+    v4_e2e = asyncio.run(
+        run_v4_e2e(
+            questions,
+            source_pages,
+            model=synth_model,
+            provider=args.provider,
+            judge_model=judge_model,
+            stage2_cache=stage2_cache,
+        )
+    )
 
     scale_bench: List[Dict[str, Any]] = []
     if not args.skip_scale:
-        print("\n--- [5/5] Running Synthetic Scaling Benchmark (100, 1k, 10k, 50k) ---")
+        print("\n--- [4/4] Running Synthetic Scaling Benchmark (100, 1k, 10k, 50k) ---", flush=True)
         scale_bench = run_scale_benchmark((100, 1000, 10000, 50000))
 
     results = {
         "metadata": {
             "date": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
             "n_questions": len(questions),
-            "synth_model": args.model,
+            "synth_provider": args.provider,
+            "synth_model": synth_model,
+            "judge_model": judge_model,
             "stage2_model": PageIndexTreeReasoner().model,
-            "v3_commit": "e5a885f",
             "pricing_usd_per_1m": PRICING_USD_PER_1M,
         },
         "ablation": ablation,
         "ar_numeric_audit": ar_audit,
         "v4_e2e": v4_e2e,
-        "v3_comparison": v3_comp,
         "scale_benchmark": scale_bench,
     }
 

@@ -39,7 +39,7 @@ _HISTORICAL_RE = re.compile(
 _SYMBOL_TAG_RE = re.compile(r"\[SYMBOL:\s*([A-Za-z0-9_-]+)\]")
 _YAML_SYMBOL_RE = re.compile(r'(?mi)^symbol:\s*["\']?([A-Za-z0-9_&-]+)["\']?\s*$')
 _PREFIX_SYM_RE = re.compile(r"^(?=[A-Z0-9&\-]*[A-Z])([A-Z0-9&\-]{2,15})_")
-CHUNK_TEXT_LIMIT = 2400
+CHUNK_TEXT_LIMIT = 4000
 
 _BOILERPLATE_TITLE_TOKENS = (
     "agm",
@@ -89,20 +89,24 @@ _SYNONYMS: Dict[str, List[str]] = {
     "customer":       ["client", "buyer", "consumer", "subscriber", "borrower", "patient"],
     "produce":        ["manufacture", "make", "build", "develop", "fabricate", "supply", "deliver"],
     "product":        ["products", "offering", "portfolio", "solution", "platform", "service", "brand"],
-    "revenue":        ["income", "turnover", "sales", "topline", "nii", "fee"],
+    "revenue":        ["income", "turnover", "sales", "topline"],
     "profit":         ["earnings", "pat", "net income", "bottomline", "ebitda"],
-    "margin":         ["ebitda", "opm", "npm", "nim", "spread", "profitability", "gross"],
+    "margin":         ["ebitda", "opm", "npm", "profitability", "gross"],
     "debt":           ["borrowing", "borrowings", "leverage", "loan", "liability"],
     "cash":           ["liquidity", "fcf", "cashflow", "reserves", "treasury"],
     "capex":          ["capital expenditure", "expansion", "capacity", "greenfield", "brownfield", "plant", "investment", "invest"],
     "investment":     ["capex", "capital expenditure", "expansion", "capacity"],
-    "capacity":       ["utilization", "plant", "facility", "output", "volume", "throughput"],
+    "capacity":       ["plant", "expansion", "capex"],
     "supplier":       ["vendor", "partner", "raw material", "procurement", "sourcing"],
-    "order":          ["contract", "deal", "tcv", "backlog", "pipeline", "booking", "presales"],
-    "backlog":        ["orderbook", "order book", "pipeline", "tcv", "unexecuted"],
+    "order":          ["contract", "backlog", "pipeline", "orderbook"],
+    "backlog":        ["orderbook", "order book", "pipeline", "unexecuted"],
     "growth":         ["increase", "expansion", "improvement", "surge", "uptick", "cagr"],
     "guidance":       ["outlook", "forecast", "target", "projection", "expectation"],
-    "risk":           ["headwind", "challenge", "volatility", "regulatory", "compliance", "threat"],
+    "risk":           ["headwind", "headwinds", "challenge", "volatility", "regulatory", "compliance", "threat"],
+    "headwind":       ["inflationary", "commodity", "pressure", "raw", "risk"],
+    "headwinds":      ["inflationary", "commodity", "pressure", "raw", "risk"],
+    "raw":            ["commodity", "steel", "rubber", "metals", "oil", "inflationary", "input"],
+    "pricing":        ["price", "hike", "increase"],
     "subsidiary":     ["unit", "arm", "division", "associate", "joint venture"],
     "acquisition":    ["purchase", "takeover", "buyout", "merger", "amalgamation"],
     "export":         ["overseas", "international", "global", "foreign", "geography"],
@@ -176,7 +180,11 @@ class RetrievedChunk:
 
 def _resolve_wiki_dir(wiki_dir: str = "backend/data/openkb_wiki") -> Path:
     candidate = Path(wiki_dir)
-    if not (candidate / "wiki").exists() and not (candidate / ".openkb").exists():
+    if (
+        wiki_dir == "backend/data/openkb_wiki"
+        and not (candidate / "wiki").exists()
+        and not (candidate / ".openkb").exists()
+    ):
         pkg_fallback = Path(__file__).resolve().parent.parent / "data" / "openkb_wiki"
         if (pkg_fallback / "wiki").exists() or (pkg_fallback / ".openkb").exists():
             candidate = pkg_fallback
@@ -187,19 +195,41 @@ def _tokenize_words(text: str) -> List[str]:
     return _TOKEN_RE.findall((text or "").lower())
 
 
-def _expand_query_tokens(query: str, stopwords: FrozenSet[str] = frozenset()) -> List[str]:
-    """Tokenize query and expand domain synonyms deterministically ($0 tokens)."""
-    tokens = [
-        t for t in _tokenize_words(re.sub(r"[_/]+", " ", query))
+_BANKING_QUERY_TOKENS = frozenset({
+    "bank", "banking", "nbfc", "lender", "loan", "loans", "deposit", "deposits",
+    "npa", "gnpa", "nnpa", "nim", "nii", "casa", "aum", "credit",
+})
+
+
+def _extract_orig_tokens(query: str, stopwords: FrozenSet[str] = frozenset()) -> List[str]:
+    """Return deduplicated original query tokens, preserving key slash/ampersand acronyms."""
+    raw = query or ""
+    extra: List[str] = []
+    if re.search(r"(?i)\bo\s*&\s*m\b", raw):
+        extra.extend(["operation", "maintenance"])
+    if re.search(r"(?i)\br\s*&\s*d\b", raw):
+        extra.extend(["research", "development"])
+    base = [
+        t for t in _tokenize_words(re.sub(r"[_/]+", " ", raw))
         if len(t) > 1 and t not in stopwords
     ]
-    expanded: List[str] = []
-    seen: Set[str] = set()
+    return list(dict.fromkeys(base + extra))
+
+
+def _expand_query_tokens(query: str, stopwords: FrozenSet[str] = frozenset()) -> List[str]:
+    """Tokenize query keeping ALL original tokens first, then appending domain synonyms."""
+    tokens = _extract_orig_tokens(query, stopwords=stopwords)
+    is_banking = bool(set(tokens) & _BANKING_QUERY_TOKENS)
+
+    expanded: List[str] = list(tokens)
+    seen: Set[str] = set(tokens)
     for tok in tokens:
-        if tok not in seen:
-            seen.add(tok)
-            expanded.append(tok)
-        for syn in _SYNONYMS.get(tok, ()):
+        syns = list(_SYNONYMS.get(tok, ()))
+        if is_banking and tok == "revenue":
+            syns.extend(["nii", "fee"])
+        elif is_banking and tok == "margin":
+            syns.extend(["nim", "spread"])
+        for syn in syns:
             for st in _tokenize_words(syn):
                 if len(st) > 1 and st not in seen:
                     seen.add(st)
@@ -261,9 +291,13 @@ def _is_boilerplate_node(title: str, breadcrumb: str = "") -> bool:
 
 
 def _bm25_rank_pages(
-    span_pages: Sequence[Tuple[int, str]], q_tokens: Sequence[str], k1: float = 1.5, b: float = 0.75
+    span_pages: Sequence[Tuple[int, str]],
+    q_tokens: Sequence[str],
+    k1: float = 1.5,
+    b: float = 0.75,
+    orig_tokens: Optional[Set[str]] = None,
 ) -> List[Tuple[int, str]]:
-    """Rank pages inside a wide node using BM25 so rare terms & concise pages win."""
+    """Rank pages inside a wide node using BM25 (weighting original terms over synonyms)."""
     if len(span_pages) <= 1 or not q_tokens:
         return list(span_pages)
 
@@ -288,9 +322,10 @@ def _bm25_rank_pages(
             f = tf.get(qt, 0)
             if f == 0:
                 continue
+            w = 1.0 if (orig_tokens is None or qt in orig_tokens) else 0.35
             idf = math.log(1.0 + (n_docs - df[qt] + 0.5) / (df[qt] + 0.5))
             denom = f + k1 * (1.0 - b + b * (dl / max(1.0, avgdl)))
-            score += idf * ((f * (k1 + 1.0)) / max(1e-9, denom))
+            score += w * idf * ((f * (k1 + 1.0)) / max(1e-9, denom))
         scored.append((score, pno, txt))
 
     scored.sort(key=lambda item: (item[0], -item[1]), reverse=True)
@@ -510,7 +545,10 @@ def _is_toc_page(text: str) -> bool:
 
 
 def _locate_sections_in_pages(
-    pages: Sequence[Dict[str, Any]], titles: Sequence[str]
+    pages: Sequence[Dict[str, Any]],
+    titles: Sequence[str],
+    *,
+    fallback_titles: Sequence[str] = (),
 ) -> List[Tuple[int, str]]:
     """Find actual PDF 1-based start pages for printed/canonical section titles."""
     anchors: List[Tuple[int, str]] = []
@@ -530,6 +568,24 @@ def _locate_sections_in_pages(
                 anchors.append((pno, title))
                 used_pages.add(pno)
                 last_page = pno + 1
+                break
+
+    # Second pass for canonical headings (e.g., Financial Overview) that fall between TOC entries
+    matched_norm = {re.sub(r"[’']", "'", t).lower() for _, t in anchors}
+    for title in fallback_titles:
+        t_norm = re.sub(r"[’']", "'", title).lower()
+        if t_norm in matched_norm:
+            continue
+        t_re = re.compile(r"\b" + re.escape(t_norm) + r"\b", re.IGNORECASE)
+        for p in pages:
+            pno = int(p.get("page", 0))
+            if pno in used_pages or pno in toc_pages:
+                continue
+            head_chunk = re.sub(r"[’']", "'", str(p.get("content", ""))[:350])
+            if t_re.search(head_chunk):
+                anchors.append((pno, title))
+                used_pages.add(pno)
+                matched_norm.add(t_norm)
                 break
     return anchors
 
@@ -561,11 +617,15 @@ def build_pageindex_structure(
 
     # Tier 2: Printed TOC titles + canonical financial-report section anchors
     toc_titles = _extract_toc_candidates_from_pages(pages)
-    combined_titles = toc_titles + [
+    extra_known = [
         t for t in _KNOWN_REPORT_SECTIONS
         if t.lower() not in {x.lower() for x in toc_titles}
     ]
-    anchors = _locate_sections_in_pages(pages, combined_titles) if doc_type != "concall" else []
+    anchors = (
+        _locate_sections_in_pages(pages, toc_titles, fallback_titles=extra_known)
+        if doc_type != "concall"
+        else []
+    )
 
     first_pg = int(pages[0].get("page", 1)) if pages else 1
     last_pg = int(pages[-1].get("page", total_pages)) if pages else total_pages
@@ -734,20 +794,25 @@ def _tree_file_path(
 def _build_node_fts_text(
     node: Dict[str, Any],
     pages_by_num: Optional[Dict[int, str]] = None,
-    max_chars: int = 2400,
+    max_chars: int = 16000,
 ) -> str:
-    """Combine node summary with its page-span text so FTS5 indexes speaker/Q&A topics."""
+    """Combine node summary with balanced snippets across ALL pages in the node span."""
     summary = str(node.get("summary") or "").strip()
     if not pages_by_num:
         return summary
 
     s_idx = int(node.get("start_index") or 1)
     e_idx = max(s_idx, int(node.get("end_index") or s_idx))
-    span_cap = min(e_idx, s_idx + 14)
+    page_nums = list(range(s_idx, e_idx + 1))
+    # Cap sampled pages at 30 with even stride so even 100-page nodes cover start, middle, and end
+    if len(page_nums) > 30:
+        step = len(page_nums) / 30.0
+        page_nums = [page_nums[int(i * step)] for i in range(30)]
 
+    per_page_budget = max(250, max_chars // max(1, len(page_nums)))
     snippets: List[str] = []
     used = 0
-    for pno in range(s_idx, span_cap + 1):
+    for pno in page_nums:
         raw = str(pages_by_num.get(pno) or "").strip()
         if not raw:
             continue
@@ -755,7 +820,7 @@ def _build_node_fts_text(
         cleaned = re.sub(r"\s+", " ", cleaned).strip()
         if not cleaned:
             continue
-        take = min(len(cleaned), max(250, (max_chars - used)))
+        take = min(len(cleaned), per_page_budget)
         snippets.append(cleaned[:take])
         used += take
         if used >= max_chars:
@@ -833,7 +898,7 @@ def _migrate_existing_documents(conn: sqlite3.Connection) -> None:
     if not rows:
         return
 
-    needs_fts = (fts_count == 0) or (fts_count > 0 and fts_version < 2)
+    needs_fts = (fts_count == 0) or (fts_count > 0 and fts_version < 3)
     changed = False
     for doc_id, doc_name, desc, file_path, cur_sym, cur_ft, cur_yr, cur_q, struct_raw, pages_raw in rows:
         sym_needs_fix = cur_sym in (None, "", "UNKNOWN", "Unknown") or str(cur_sym).isdigit()
@@ -893,7 +958,7 @@ def _migrate_existing_documents(conn: sqlite3.Connection) -> None:
             except Exception:
                 pass
     if needs_fts and fts_count >= 0:
-        conn.execute("PRAGMA user_version = 2")
+        conn.execute("PRAGMA user_version = 3")
         changed = True
     if changed:
         conn.commit()
@@ -1028,7 +1093,7 @@ def upsert_pageindex_document(
             pages=pages,
         )
         try:
-            conn.execute("PRAGMA user_version = 2")
+            conn.execute("PRAGMA user_version = 3")
         except sqlite3.OperationalError:
             pass
         conn.commit()
@@ -1259,6 +1324,7 @@ class PageIndexTreeReasoner:
             rows = conn.execute(sql, params).fetchall()
 
         per_bucket_counts: Dict[Tuple[str, str], int] = {}
+        seen_logical_docs: Set[Tuple[str, str, str]] = set()
         for row in rows:
             try:
                 structure = json.loads(row["structure"] or "[]")
@@ -1271,11 +1337,16 @@ class PageIndexTreeReasoner:
             yr = int(row["fiscal_year"] or 0)
             qtr = row["quarter"] or ""
             if recency_limits and dt in recency_limits:
-                bucket = (sym, dt)
-                cnt = per_bucket_counts.get(bucket, 0)
-                if cnt >= recency_limits[dt]:
-                    continue
-                per_bucket_counts[bucket] = cnt + 1
+                # Group split multi-part filings (e.g., *_part1, *_part2) as one logical filing
+                base_stem = re.sub(r"(?i)[_\-\s]+part\s*\d+$", "", str(row["doc_name"] or ""))
+                logical_key = (sym, dt, base_stem.lower())
+                if logical_key not in seen_logical_docs:
+                    bucket = (sym, dt)
+                    cnt = per_bucket_counts.get(bucket, 0)
+                    if cnt >= recency_limits[dt]:
+                        continue
+                    per_bucket_counts[bucket] = cnt + 1
+                    seen_logical_docs.add(logical_key)
             matched.append({
                 "doc_id": row["doc_id"] or "",
                 "doc_name": row["doc_name"],
@@ -1388,7 +1459,10 @@ class PageIndexTreeReasoner:
 
     @staticmethod
     def _heuristic_select(
-        query: str, all_nodes: Sequence[Dict[str, Any]], max_nodes: int = 4
+        query: str,
+        all_nodes: Sequence[Dict[str, Any]],
+        max_nodes: int = 4,
+        fts_ranks: Optional[Dict[Tuple[str, str], int]] = None,
     ) -> Tuple[List[Dict[str, Any]], str]:
         expanded = set(_expand_query_tokens(query))
 
@@ -1402,6 +1476,10 @@ class PageIndexTreeReasoner:
             t_hits = len(title_toks & expanded)
             s_hits = len(sum_toks & expanded)
             score = (t_hits * 3.0) + (s_hits * 1.0)
+            if fts_ranks is not None:
+                rank_idx = fts_ranks.get((node["doc_name"], node["node_id"]))
+                if rank_idx is not None:
+                    score += max(1.0, 7.0 - rank_idx * 0.35)
             if "notice" in title_only_low or "auditor" in title_only_low:
                 score *= 0.35
             if any(k in title_only_low for k in _LOW_VALUE_TITLE_TOKENS):
@@ -1444,6 +1522,8 @@ class PageIndexTreeReasoner:
                     grouped.setdefault(d_idx, []).append(n)
 
             local_pages = pages_cache if pages_cache is not None else {}
+            orig_q_toks = _extract_orig_tokens(query, stopwords=self._STOPWORDS)
+            orig_q_set = set(orig_q_toks)
             lines: List[str] = []
             node_lookup: Dict[str, Dict[str, Any]] = {}
             per_doc_line_cap = max(8, 40 // max(1, len(grouped)))
@@ -1451,7 +1531,10 @@ class PageIndexTreeReasoner:
                 nodes_for_doc = grouped.get(d_idx)
                 if not nodes_for_doc:
                     continue
-                if any(not n.get("summary") for n in nodes_for_doc) and doc["doc_name"] not in local_pages:
+                if any(
+                    (not n.get("summary")) or (n["end_index"] > n["start_index"])
+                    for n in nodes_for_doc
+                ) and doc["doc_name"] not in local_pages:
                     local_pages[doc["doc_name"]] = self._load_doc_pages(doc)
                 page_map = local_pages.get(doc["doc_name"], {})
 
@@ -1461,11 +1544,26 @@ class PageIndexTreeReasoner:
                 for n in nodes_for_doc[:per_doc_line_cap]:
                     key = f"D{d_idx}:{n['node_id']}"
                     node_lookup[key] = n
-                    preview = n["summary"][:260]
+                    preview = ""
+                    if page_map and n["end_index"] > n["start_index"] and orig_q_toks:
+                        # Prefer the best BM25-matching page inside multi-page nodes so speaker greetings don't hide numbers
+                        span_p = [
+                            (pno, str(page_map.get(pno, "") or ""))
+                            for pno in range(n["start_index"], n["end_index"] + 1)
+                            if page_map.get(pno, "")
+                        ]
+                        if span_p:
+                            best_pno, best_raw = _bm25_rank_pages(span_p, orig_q_toks, orig_tokens=orig_q_set)[0]
+                            clean_p = re.sub(r"!\[[^\]]*\]\([^\)]*\)", " ", best_raw)
+                            clean_p = re.sub(r"\s+", " ", clean_p).strip()
+                            if clean_p:
+                                preview = clean_p[:130]
+                    if not preview:
+                        preview = n["summary"][:130]
                     if not preview and page_map:
                         raw_p = str(page_map.get(n["start_index"], "") or "")
                         clean_p = re.sub(r"!\[[^\]]*\]\([^\)]*\)", " ", raw_p)
-                        preview = re.sub(r"\s+", " ", clean_p).strip()[:260]
+                        preview = re.sub(r"\s+", " ", clean_p).strip()[:130]
                     lines.append(
                         f"  [{key}] {n['breadcrumb']} (pp.{n['start_index']}-{n['end_index']}): {preview}"
                     )
@@ -1473,7 +1571,7 @@ class PageIndexTreeReasoner:
             if not node_lookup:
                 return None
 
-            outline = "\n".join(lines)[:14000]
+            outline = "\n".join(lines)[:9000]
             multi_hint = (
                 " Ensure you select nodes covering EACH company being compared."
                 if len({d["symbol"] for d in docs}) >= 2
@@ -1510,7 +1608,7 @@ class PageIndexTreeReasoner:
                 return None
             return chosen, str(parsed.get("thinking") or "LLM tree reasoning")
         except Exception as exc:
-            log.debug(f"[pageindex] LLM tree reasoning fallback to heuristic: {exc}")
+            log.warning(f"[pageindex] LLM tree reasoning fallback to heuristic: {exc}")
             return None
 
     def _load_doc_pages(self, doc: Dict[str, Any]) -> Dict[int, str]:
@@ -1580,6 +1678,19 @@ class PageIndexTreeReasoner:
             doc_names=global_doc_names or None,
             limit=20 if (not symbol_filter and not global_doc_names) else None,
         )
+        # In multi-company comparisons, a period mentioned for Company A (e.g. "2026 Annual Report")
+        # must not silently drop Company B when Company B only has filings from another FY/quarter.
+        if symbol_filter and (fiscal_years or quarters) and len({s.upper() for s in symbol_filter if s}) >= 2:
+            loaded_syms = {d["symbol"].upper() for d in docs}
+            missing_syms = [s.upper() for s in dict.fromkeys(symbol_filter) if s and s.upper() not in loaded_syms]
+            if missing_syms:
+                extra_docs = self._load_matching_docs(
+                    missing_syms,
+                    doc_type_filter=doc_type,
+                    recency_limits={"annual_report": 1, "concall": 3},
+                )
+                seen_dn = {d["doc_name"] for d in docs}
+                docs.extend(ed for ed in extra_docs if ed["doc_name"] not in seen_dn)
         # Graceful fallback if strict year/quarter filter matched no ingested docs
         if not docs and (fiscal_years or quarters):
             fallback_doc_names: Optional[List[str]] = None
@@ -1674,16 +1785,38 @@ class PageIndexTreeReasoner:
             else None
         )
         if llm_res:
-            selected_nodes, thinking = llm_res
+            llm_nodes, thinking = llm_res
             mode = "llm_tree"
+            # Fuse Stage-2 LLM selections with Stage-1 FTS5 BM25 via RRF so LLM never discards #1/#2 BM25 hits
+            if fts_candidates:
+                rrf_k = 4.0
+                llm_rank = {(n["doc_name"], n["node_id"]): idx for idx, n in enumerate(llm_nodes)}
+                fts_rank = {(n["doc_name"], n["node_id"]): idx for idx, n in enumerate(fts_candidates)}
+                pool_by_key: Dict[Tuple[str, str], Dict[str, Any]] = {}
+                for n in (*llm_nodes, *fts_candidates):
+                    pool_by_key.setdefault((n["doc_name"], n["node_id"]), n)
+                fused_keys = sorted(
+                    pool_by_key.keys(),
+                    key=lambda k: (
+                        (1.0 / (rrf_k + llm_rank[k]) if k in llm_rank else 0.0)
+                        + (1.0 / (rrf_k + fts_rank[k]) if k in fts_rank else 0.0)
+                    ),
+                    reverse=True,
+                )
+                fused_nodes = [pool_by_key[k] for k in fused_keys[:max(target_max_nodes, 6)]]
+                # Preserve any LLM node that was high-confidence and top FTS hit
+                selected_nodes = fused_nodes
+            else:
+                selected_nodes = llm_nodes
         elif fts_candidates and not is_overview:
-            selected_nodes = fts_candidates[:target_max_nodes]
+            selected_nodes = fts_candidates[:max(target_max_nodes, 6)]
             titles = ", ".join(f"{n['node_id']}:{n['title']}" for n in selected_nodes)
             thinking = f"FTS5 BM25 tree match selected [{titles}]"
             mode = "heuristic_tree"
         else:
+            fts_ranks = {(n["doc_name"], n["node_id"]): idx for idx, n in enumerate(fts_candidates)}
             selected_nodes, thinking = self._heuristic_select(
-                query, candidate_nodes, max_nodes=target_max_nodes
+                query, candidate_nodes, max_nodes=max(target_max_nodes, 6), fts_ranks=fts_ranks
             )
             mode = "heuristic_tree"
 
@@ -1720,8 +1853,20 @@ class PageIndexTreeReasoner:
                         interleaved.append(bucket.pop(0))
             selected_nodes = interleaved
 
+        # Deprioritize low-value cover/header/moderator nodes when content nodes exist
+        content_nodes = [
+            n for n in selected_nodes
+            if not any(tok in n["title"].lower() for tok in _LOW_VALUE_TITLE_TOKENS)
+            and not (n["start_index"] <= 1 and n["end_index"] <= 2 and len(selected_nodes) > 1)
+        ]
+        if content_nodes:
+            low_val_nodes = [n for n in selected_nodes if n not in content_nodes]
+            selected_nodes = content_nodes + low_val_nodes
+
         chunks: List[RetrievedChunk] = []
         seen_pages: Set[Tuple[str, int]] = set()
+        orig_q_tokens = _extract_orig_tokens(query, stopwords=self._STOPWORDS)
+        orig_q_set = set(orig_q_tokens)
         expanded_q_tokens = _expand_query_tokens(query, stopwords=self._STOPWORDS) or q_toks_list
         if len(selected_nodes) == 1:
             per_node_limit = min(max(3, top_k), 6)
@@ -1730,12 +1875,12 @@ class PageIndexTreeReasoner:
         per_sym_chunk_cap = max(2, (top_k + len(doc_symbols) - 1) // len(doc_symbols)) if is_multi_company else top_k
         sym_chunk_counts: Dict[str, int] = {}
 
+        # Precompute ranked pages per selected node so we can interleave 1st-best page across nodes
+        # before taking 2nd/3rd pages (prevents one node from crowding out other winning nodes/docs).
+        node_ranked_pages: List[Tuple[int, Dict[str, Any], Dict[str, Any], int, str, List[Tuple[int, str]]]] = []
         for node_rank, node in enumerate(selected_nodes):
             d_name = node["doc_name"]
             doc = doc_by_name[d_name]
-            n_sym = doc["symbol"]
-            if is_multi_company and sym_chunk_counts.get(n_sym, 0) >= per_sym_chunk_cap:
-                continue
             if d_name not in pages_cache:
                 pages_cache[d_name] = self._load_doc_pages(doc)
             page_map = pages_cache[d_name]
@@ -1747,18 +1892,28 @@ class PageIndexTreeReasoner:
                 for pno in range(node["start_index"], node["end_index"] + 1)
                 if page_map.get(pno, "").strip()
             ]
-            # Rank pages inside multi-page nodes with synonym-expanded BM25, keeping top per_node_limit
             if len(span_pages) > 1:
-                span_pages = _bm25_rank_pages(span_pages, expanded_q_tokens)[:per_node_limit]
+                span_pages = _bm25_rank_pages(
+                    span_pages, expanded_q_tokens, orig_tokens=orig_q_set
+                )[:per_node_limit]
+            node_ranked_pages.append((node_rank, node, doc, doc_total_pages, doc_id_val, span_pages))
 
-            base_score = 18.0 - (node_rank * 1.5)
-            for p_offset, (pno, txt) in enumerate(span_pages):
+        for p_offset in range(per_node_limit):
+            if len(chunks) >= top_k:
+                break
+            for node_rank, node, doc, doc_total_pages, doc_id_val, span_pages in node_ranked_pages:
+                if p_offset >= len(span_pages):
+                    continue
+                d_name = node["doc_name"]
+                n_sym = doc["symbol"]
+                if is_multi_company and sym_chunk_counts.get(n_sym, 0) >= per_sym_chunk_cap:
+                    continue
+                pno, txt = span_pages[p_offset]
                 if (d_name, pno) in seen_pages:
                     continue
-                if is_multi_company and sym_chunk_counts.get(n_sym, 0) >= per_sym_chunk_cap:
-                    break
                 seen_pages.add((d_name, pno))
                 sym_chunk_counts[n_sym] = sym_chunk_counts.get(n_sym, 0) + 1
+                base_score = 18.0 - (node_rank * 1.5)
                 chunks.append(
                     RetrievedChunk(
                         text=f"{node['breadcrumb']} (Page {pno})\n{txt[:CHUNK_TEXT_LIMIT]}",
@@ -1776,8 +1931,55 @@ class PageIndexTreeReasoner:
                 )
                 if len(chunks) >= top_k:
                     break
-            if len(chunks) >= top_k:
-                break
+
+        # If winning nodes left empty slots (e.g. narrow 1-page node), backfill with extra FTS candidates
+        if len(chunks) < top_k and fts_candidates:
+            sel_keys = {(n["doc_name"], n["node_id"]) for n in selected_nodes}
+            for extra_n in fts_candidates:
+                if len(chunks) >= top_k:
+                    break
+                ek = (extra_n["doc_name"], extra_n["node_id"])
+                if ek in sel_keys:
+                    continue
+                d_name = extra_n["doc_name"]
+                doc = doc_by_name[d_name]
+                n_sym = doc["symbol"]
+                if is_multi_company and sym_chunk_counts.get(n_sym, 0) >= per_sym_chunk_cap:
+                    continue
+                if d_name not in pages_cache:
+                    pages_cache[d_name] = self._load_doc_pages(doc)
+                page_map = pages_cache[d_name]
+                span_pages = [
+                    (pno, page_map.get(pno, ""))
+                    for pno in range(extra_n["start_index"], extra_n["end_index"] + 1)
+                    if page_map.get(pno, "").strip()
+                ]
+                if len(span_pages) > 1:
+                    span_pages = _bm25_rank_pages(
+                        span_pages, expanded_q_tokens, orig_tokens=orig_q_set
+                    )[:1]
+                for pno, txt in span_pages:
+                    if (d_name, pno) in seen_pages:
+                        continue
+                    seen_pages.add((d_name, pno))
+                    sym_chunk_counts[n_sym] = sym_chunk_counts.get(n_sym, 0) + 1
+                    chunks.append(
+                        RetrievedChunk(
+                            text=f"{extra_n['breadcrumb']} (Page {pno})\n{txt[:CHUNK_TEXT_LIMIT]}",
+                            section=d_name,
+                            symbol=doc["symbol"],
+                            year=doc["year"],
+                            doc_type=doc["doc_type"],
+                            page_start=pno,
+                            section_type=classify_section(f"{extra_n['breadcrumb']} {txt[:400]}", d_name),
+                            importance_score=8.0,
+                            heading=extra_n["breadcrumb"],
+                            doc_id=str(doc.get("doc_id") or ""),
+                            total_pages=max(page_map.keys(), default=0),
+                        )
+                    )
+                    if len(chunks) >= top_k:
+                        break
 
         log.info(
             f"[pageindex] mode={mode} | docs={len(docs)} | nodes={[n['node_id'] for n in selected_nodes]} "
