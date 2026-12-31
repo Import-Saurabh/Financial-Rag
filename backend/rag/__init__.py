@@ -1,1 +1,3 @@
-from .rag_engine import generate_answer, RAGResponse
+from .rag_engine import RAGResponse, generate_answer
+
+__all__ = ["RAGResponse", "generate_answer"]

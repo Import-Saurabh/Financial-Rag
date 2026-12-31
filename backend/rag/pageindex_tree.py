@@ -1633,30 +1633,64 @@ class PageIndexTreeReasoner:
                 pages_list = []
         return {int(p.get("page", i)): str(p.get("content", "")) for i, p in enumerate(pages_list, 1)}
 
-    def retrieve(
+    @staticmethod
+    def _fuse_rrf_nodes(
+        llm_nodes: Sequence[Dict[str, Any]],
+        fts_candidates: Sequence[Dict[str, Any]],
+        *,
+        max_nodes: int,
+        rrf_k: float = 4.0,
+    ) -> List[Dict[str, Any]]:
+        """Fuse Stage-2 LLM selections with Stage-1 FTS5 BM25 hits via RRF."""
+        if not fts_candidates:
+            return list(llm_nodes)
+        llm_rank = {(n["doc_name"], n["node_id"]): idx for idx, n in enumerate(llm_nodes)}
+        fts_rank = {(n["doc_name"], n["node_id"]): idx for idx, n in enumerate(fts_candidates)}
+        pool_by_key: Dict[Tuple[str, str], Dict[str, Any]] = {}
+        for n in (*llm_nodes, *fts_candidates):
+            pool_by_key.setdefault((n["doc_name"], n["node_id"]), n)
+        fused_keys = sorted(
+            pool_by_key.keys(),
+            key=lambda k: (
+                (1.0 / (rrf_k + llm_rank[k]) if k in llm_rank else 0.0)
+                + (1.0 / (rrf_k + fts_rank[k]) if k in fts_rank else 0.0)
+            ),
+            reverse=True,
+        )
+        return [pool_by_key[k] for k in fused_keys[:max_nodes]]
+
+    @staticmethod
+    def _deprioritize_low_value_nodes(
+        selected_nodes: Sequence[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """Move cover/header/moderator nodes behind substantive content nodes."""
+        content_nodes = [
+            n for n in selected_nodes
+            if not any(tok in n["title"].lower() for tok in _LOW_VALUE_TITLE_TOKENS)
+            and not (n["start_index"] <= 1 and n["end_index"] <= 2 and len(selected_nodes) > 1)
+        ]
+        if not content_nodes:
+            return list(selected_nodes)
+        low_val_nodes = [n for n in selected_nodes if n not in content_nodes]
+        return content_nodes + low_val_nodes
+
+    def _route_documents(
         self,
         query: str,
         *,
         symbol_filter: Optional[Sequence[str]] = None,
         doc_type: str = "both",
-        top_k: int = 6,
-        use_llm: bool = True,
         year: Optional[int] = None,
         quarter: Optional[str] = None,
-    ) -> TreeReasoningResult:
-        if not query.strip() or not self.db_path.exists():
-            return TreeReasoningResult()
-
-        # Stage 0: Deterministic Metadata & Period Router ($0 tokens)
+        allow_boilerplate: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """Stage 0: Deterministic metadata & period routing with multi-company & empty-filter fallbacks."""
         fiscal_years, quarters, is_historical = _extract_query_period_filters(
             query, explicit_year=year, explicit_quarter=quarter
         )
         recency_limits: Optional[Dict[str, int]] = None
         if not fiscal_years and not quarters and not is_historical:
             recency_limits = {"annual_report": 1, "concall": 3}
-
-        q_toks_list = _tokenize_words(re.sub(r"[_/]+", " ", query))
-        allow_boilerplate = bool(set(q_toks_list) & _BOILERPLATE_QUERY_TOKENS)
 
         global_doc_names: Optional[List[str]] = None
         if not symbol_filter:
@@ -1682,7 +1716,10 @@ class PageIndexTreeReasoner:
         # must not silently drop Company B when Company B only has filings from another FY/quarter.
         if symbol_filter and (fiscal_years or quarters) and len({s.upper() for s in symbol_filter if s}) >= 2:
             loaded_syms = {d["symbol"].upper() for d in docs}
-            missing_syms = [s.upper() for s in dict.fromkeys(symbol_filter) if s and s.upper() not in loaded_syms]
+            missing_syms = [
+                s.upper() for s in dict.fromkeys(symbol_filter)
+                if s and s.upper() not in loaded_syms
+            ]
             if missing_syms:
                 extra_docs = self._load_matching_docs(
                     missing_syms,
@@ -1691,34 +1728,53 @@ class PageIndexTreeReasoner:
                 )
                 seen_dn = {d["doc_name"] for d in docs}
                 docs.extend(ed for ed in extra_docs if ed["doc_name"] not in seen_dn)
-        # Graceful fallback if strict year/quarter filter matched no ingested docs
+
+        # Graceful fallback if strict year/quarter filter matched no ingested docs.
         if not docs and (fiscal_years or quarters):
-            fallback_doc_names: Optional[List[str]] = None
-            if not symbol_filter:
-                fallback_doc_names = self._fts_global_doc_names(
-                    query,
-                    doc_type_filter=doc_type,
-                    allow_boilerplate=allow_boilerplate,
-                    max_docs=4,
-                )
-            docs = self._load_matching_docs(
-                symbol_filter,
-                doc_type_filter=doc_type,
-                recency_limits={"annual_report": 1, "concall": 3} if symbol_filter else None,
-                doc_names=fallback_doc_names or None,
-                limit=20 if (not symbol_filter and not fallback_doc_names) else None,
+            docs = self._load_fallback_documents(
+                query,
+                symbol_filter=symbol_filter,
+                doc_type=doc_type,
+                allow_boilerplate=allow_boilerplate,
             )
-        if not docs:
-            return TreeReasoningResult()
+        return docs
 
-        doc_by_name = {d["doc_name"]: d for d in docs}
-        all_nodes: List[Dict[str, Any]] = []
-        for d in docs:
-            all_nodes.extend(self._get_flat_nodes(d))
-        if not all_nodes:
-            return TreeReasoningResult()
+    def _load_fallback_documents(
+        self,
+        query: str,
+        *,
+        symbol_filter: Optional[Sequence[str]] = None,
+        doc_type: str = "both",
+        allow_boilerplate: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """Reload matching docs without strict fiscal-year/quarter filters."""
+        fallback_doc_names: Optional[List[str]] = None
+        if not symbol_filter:
+            fallback_doc_names = self._fts_global_doc_names(
+                query,
+                doc_type_filter=doc_type,
+                allow_boilerplate=allow_boilerplate,
+                max_docs=4,
+            )
+        return self._load_matching_docs(
+            symbol_filter,
+            doc_type_filter=doc_type,
+            recency_limits={"annual_report": 1, "concall": 3} if symbol_filter else None,
+            doc_names=fallback_doc_names or None,
+            limit=20 if (not symbol_filter and not fallback_doc_names) else None,
+        )
 
-        # Stage 1: FTS5 BM25 node pre-filter ($0 tokens)
+    def _select_candidates(
+        self,
+        query: str,
+        docs: Sequence[Dict[str, Any]],
+        all_nodes: Sequence[Dict[str, Any]],
+        *,
+        symbol_filter: Optional[Sequence[str]] = None,
+        q_toks_list: Sequence[str] = (),
+        allow_boilerplate: bool = False,
+    ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[str], bool, bool]:
+        """Stage 1: FTS5 BM25 node pre-filter with diverse structural blending for overview/compact trees."""
         doc_symbols = list(dict.fromkeys(d["symbol"] for d in docs))
         is_multi_company = bool(symbol_filter and len(doc_symbols) >= 2)
         if is_multi_company:
@@ -1738,10 +1794,9 @@ class PageIndexTreeReasoner:
             fts_candidates = self._fts_select_nodes(
                 query, docs, allow_boilerplate=allow_boilerplate, max_candidates=28
             )
+
         is_overview = bool(set(q_toks_list) & _OVERVIEW_QUERY_TOKENS) or is_multi_company
 
-        # Blend FTS hits with diverse early/structural nodes across docs for overview queries,
-        # multi-company comparisons, or compact trees.
         if fts_candidates and not is_overview and len(all_nodes) > 80:
             candidate_nodes = fts_candidates
         else:
@@ -1765,13 +1820,74 @@ class PageIndexTreeReasoner:
                         seen_nk.add(nk)
                         blended.append(n)
                         added += 1
-            candidate_nodes = blended or all_nodes
+            candidate_nodes = blended or list(all_nodes)
 
-        pages_cache: Dict[str, Dict[int, str]] = {}
+        return candidate_nodes, fts_candidates, doc_symbols, is_multi_company, is_overview
 
-        # Stage 2: LLM tree reasoning across Annual Reports, Concalls, and Investor PPTs
-        # whenever candidate selection has >=2 nodes to choose between or is an overview query.
-        target_max_nodes = max(8, min(10, len(doc_symbols) * 4)) if is_multi_company else (5 if is_overview else 4)
+    def _balance_multi_company_nodes(
+        self,
+        selected_nodes: Sequence[Dict[str, Any]],
+        candidate_nodes: Sequence[Dict[str, Any]],
+        docs: Sequence[Dict[str, Any]],
+        doc_by_name: Dict[str, Dict[str, Any]],
+        doc_symbols: Sequence[str],
+        *,
+        allow_boilerplate: bool = False,
+    ) -> List[Dict[str, Any]]:
+        """Ensure every matched company keeps >=2 nodes and interleave in round-robin symbol order."""
+        balanced = list(selected_nodes)
+        selected_keys = {(n["doc_name"], n["node_id"]) for n in balanced}
+        for sym in doc_symbols:
+            sym_sel = [n for n in balanced if doc_by_name[n["doc_name"]]["symbol"] == sym]
+            if len(sym_sel) < 2:
+                sym_cands = [n for n in candidate_nodes if doc_by_name[n["doc_name"]]["symbol"] == sym]
+                if not sym_cands:
+                    sym_cands = [
+                        n for d in docs if d["symbol"] == sym
+                        for n in self._get_flat_nodes(d)
+                        if allow_boilerplate or not _is_boilerplate_node(n["title"], n["breadcrumb"])
+                    ]
+                for cand in sym_cands:
+                    ck = (cand["doc_name"], cand["node_id"])
+                    if ck not in selected_keys:
+                        balanced.append(cand)
+                        selected_keys.add(ck)
+                        sym_sel.append(cand)
+                        if len(sym_sel) >= 2:
+                            break
+
+        by_sym_nodes: Dict[str, List[Dict[str, Any]]] = {sym: [] for sym in doc_symbols}
+        for n in balanced:
+            by_sym_nodes.setdefault(doc_by_name[n["doc_name"]]["symbol"], []).append(n)
+        interleaved: List[Dict[str, Any]] = []
+        while any(by_sym_nodes.values()):
+            for sym in doc_symbols:
+                bucket = by_sym_nodes.get(sym)
+                if bucket:
+                    interleaved.append(bucket.pop(0))
+        return interleaved
+
+    def _rank_and_select_nodes(
+        self,
+        query: str,
+        docs: Sequence[Dict[str, Any]],
+        doc_by_name: Dict[str, Dict[str, Any]],
+        candidate_nodes: Sequence[Dict[str, Any]],
+        fts_candidates: Sequence[Dict[str, Any]],
+        doc_symbols: Sequence[str],
+        *,
+        is_multi_company: bool = False,
+        is_overview: bool = False,
+        allow_boilerplate: bool = False,
+        use_llm: bool = True,
+        pages_cache: Optional[Dict[str, Dict[int, str]]] = None,
+    ) -> Tuple[List[Dict[str, Any]], str, str]:
+        """Stage 2: LLM tree reasoning fused with FTS5 via RRF, with heuristic fallback and balancing."""
+        target_max_nodes = (
+            max(8, min(10, len(doc_symbols) * 4))
+            if is_multi_company
+            else (5 if is_overview else 4)
+        )
         needs_llm_reasoning = use_llm and (len(candidate_nodes) >= 2 or is_overview)
         llm_res = (
             self._llm_select(
@@ -1779,7 +1895,7 @@ class PageIndexTreeReasoner:
                 docs,
                 candidate_nodes,
                 max_nodes=target_max_nodes,
-                pages_cache=pages_cache,
+                pages_cache=pages_cache if pages_cache is not None else {},
             )
             if needs_llm_reasoning
             else None
@@ -1787,29 +1903,13 @@ class PageIndexTreeReasoner:
         if llm_res:
             llm_nodes, thinking = llm_res
             mode = "llm_tree"
-            # Fuse Stage-2 LLM selections with Stage-1 FTS5 BM25 via RRF so LLM never discards #1/#2 BM25 hits
-            if fts_candidates:
-                rrf_k = 4.0
-                llm_rank = {(n["doc_name"], n["node_id"]): idx for idx, n in enumerate(llm_nodes)}
-                fts_rank = {(n["doc_name"], n["node_id"]): idx for idx, n in enumerate(fts_candidates)}
-                pool_by_key: Dict[Tuple[str, str], Dict[str, Any]] = {}
-                for n in (*llm_nodes, *fts_candidates):
-                    pool_by_key.setdefault((n["doc_name"], n["node_id"]), n)
-                fused_keys = sorted(
-                    pool_by_key.keys(),
-                    key=lambda k: (
-                        (1.0 / (rrf_k + llm_rank[k]) if k in llm_rank else 0.0)
-                        + (1.0 / (rrf_k + fts_rank[k]) if k in fts_rank else 0.0)
-                    ),
-                    reverse=True,
-                )
-                fused_nodes = [pool_by_key[k] for k in fused_keys[:max(target_max_nodes, 6)]]
-                # Preserve any LLM node that was high-confidence and top FTS hit
-                selected_nodes = fused_nodes
-            else:
-                selected_nodes = llm_nodes
+            selected_nodes = self._fuse_rrf_nodes(
+                llm_nodes,
+                fts_candidates,
+                max_nodes=max(target_max_nodes, 6),
+            )
         elif fts_candidates and not is_overview:
-            selected_nodes = fts_candidates[:max(target_max_nodes, 6)]
+            selected_nodes = list(fts_candidates[:max(target_max_nodes, 6)])
             titles = ", ".join(f"{n['node_id']}:{n['title']}" for n in selected_nodes)
             thinking = f"FTS5 BM25 tree match selected [{titles}]"
             mode = "heuristic_tree"
@@ -1820,70 +1920,60 @@ class PageIndexTreeReasoner:
             )
             mode = "heuristic_tree"
 
-        # Multi-company balance guarantee: ensure every matched company keeps >=2 nodes & round-robin order
         if is_multi_company:
-            selected_keys = {(n["doc_name"], n["node_id"]) for n in selected_nodes}
-            for sym in doc_symbols:
-                sym_sel = [n for n in selected_nodes if doc_by_name[n["doc_name"]]["symbol"] == sym]
-                if len(sym_sel) < 2:
-                    sym_cands = [n for n in candidate_nodes if doc_by_name[n["doc_name"]]["symbol"] == sym]
-                    if not sym_cands:
-                        sym_cands = [
-                            n for d in docs if d["symbol"] == sym
-                            for n in self._get_flat_nodes(d)
-                            if allow_boilerplate or not _is_boilerplate_node(n["title"], n["breadcrumb"])
-                        ]
-                    for cand in sym_cands:
-                        ck = (cand["doc_name"], cand["node_id"])
-                        if ck not in selected_keys:
-                            selected_nodes.append(cand)
-                            selected_keys.add(ck)
-                            sym_sel.append(cand)
-                            if len(sym_sel) >= 2:
-                                break
+            selected_nodes = self._balance_multi_company_nodes(
+                selected_nodes,
+                candidate_nodes,
+                docs,
+                doc_by_name,
+                doc_symbols,
+                allow_boilerplate=allow_boilerplate,
+            )
 
-            by_sym_nodes: Dict[str, List[Dict[str, Any]]] = {sym: [] for sym in doc_symbols}
-            for n in selected_nodes:
-                by_sym_nodes.setdefault(doc_by_name[n["doc_name"]]["symbol"], []).append(n)
-            interleaved: List[Dict[str, Any]] = []
-            while any(by_sym_nodes.values()):
-                for sym in doc_symbols:
-                    bucket = by_sym_nodes.get(sym)
-                    if bucket:
-                        interleaved.append(bucket.pop(0))
-            selected_nodes = interleaved
+        selected_nodes = self._deprioritize_low_value_nodes(selected_nodes)
+        return selected_nodes, thinking, mode
 
-        # Deprioritize low-value cover/header/moderator nodes when content nodes exist
-        content_nodes = [
-            n for n in selected_nodes
-            if not any(tok in n["title"].lower() for tok in _LOW_VALUE_TITLE_TOKENS)
-            and not (n["start_index"] <= 1 and n["end_index"] <= 2 and len(selected_nodes) > 1)
-        ]
-        if content_nodes:
-            low_val_nodes = [n for n in selected_nodes if n not in content_nodes]
-            selected_nodes = content_nodes + low_val_nodes
-
+    def _build_ranked_chunks(
+        self,
+        query: str,
+        selected_nodes: Sequence[Dict[str, Any]],
+        doc_by_name: Dict[str, Dict[str, Any]],
+        fts_candidates: Sequence[Dict[str, Any]],
+        doc_symbols: Sequence[str],
+        *,
+        q_toks_list: Sequence[str] = (),
+        top_k: int = 6,
+        is_multi_company: bool = False,
+        pages_cache: Optional[Dict[str, Dict[int, str]]] = None,
+    ) -> List[RetrievedChunk]:
+        """Stage 3: Rank pages inside winning nodes, interleave across nodes, and backfill from FTS."""
+        cache = pages_cache if pages_cache is not None else {}
         chunks: List[RetrievedChunk] = []
         seen_pages: Set[Tuple[str, int]] = set()
         orig_q_tokens = _extract_orig_tokens(query, stopwords=self._STOPWORDS)
         orig_q_set = set(orig_q_tokens)
-        expanded_q_tokens = _expand_query_tokens(query, stopwords=self._STOPWORDS) or q_toks_list
+        expanded_q_tokens = _expand_query_tokens(query, stopwords=self._STOPWORDS) or list(q_toks_list)
+
         if len(selected_nodes) == 1:
             per_node_limit = min(max(3, top_k), 6)
         else:
             per_node_limit = 2 if (len(selected_nodes) >= 3 and top_k >= 6) else 3
-        per_sym_chunk_cap = max(2, (top_k + len(doc_symbols) - 1) // len(doc_symbols)) if is_multi_company else top_k
+        per_sym_chunk_cap = (
+            max(2, (top_k + len(doc_symbols) - 1) // len(doc_symbols))
+            if is_multi_company
+            else top_k
+        )
         sym_chunk_counts: Dict[str, int] = {}
 
-        # Precompute ranked pages per selected node so we can interleave 1st-best page across nodes
+        # Precompute ranked pages per selected node so we interleave 1st-best page across nodes
         # before taking 2nd/3rd pages (prevents one node from crowding out other winning nodes/docs).
         node_ranked_pages: List[Tuple[int, Dict[str, Any], Dict[str, Any], int, str, List[Tuple[int, str]]]] = []
         for node_rank, node in enumerate(selected_nodes):
             d_name = node["doc_name"]
             doc = doc_by_name[d_name]
-            if d_name not in pages_cache:
-                pages_cache[d_name] = self._load_doc_pages(doc)
-            page_map = pages_cache[d_name]
+            if d_name not in cache:
+                cache[d_name] = self._load_doc_pages(doc)
+            page_map = cache[d_name]
             doc_total_pages = max(page_map.keys(), default=0)
             doc_id_val = str(doc.get("doc_id") or "")
 
@@ -1932,7 +2022,6 @@ class PageIndexTreeReasoner:
                 if len(chunks) >= top_k:
                     break
 
-        # If winning nodes left empty slots (e.g. narrow 1-page node), backfill with extra FTS candidates
         if len(chunks) < top_k and fts_candidates:
             sel_keys = {(n["doc_name"], n["node_id"]) for n in selected_nodes}
             for extra_n in fts_candidates:
@@ -1946,9 +2035,9 @@ class PageIndexTreeReasoner:
                 n_sym = doc["symbol"]
                 if is_multi_company and sym_chunk_counts.get(n_sym, 0) >= per_sym_chunk_cap:
                     continue
-                if d_name not in pages_cache:
-                    pages_cache[d_name] = self._load_doc_pages(doc)
-                page_map = pages_cache[d_name]
+                if d_name not in cache:
+                    cache[d_name] = self._load_doc_pages(doc)
+                page_map = cache[d_name]
                 span_pages = [
                     (pno, page_map.get(pno, ""))
                     for pno in range(extra_n["start_index"], extra_n["end_index"] + 1)
@@ -1980,6 +2069,85 @@ class PageIndexTreeReasoner:
                     )
                     if len(chunks) >= top_k:
                         break
+        return chunks
+
+    def retrieve(
+        self,
+        query: str,
+        *,
+        symbol_filter: Optional[Sequence[str]] = None,
+        doc_type: str = "both",
+        top_k: int = 6,
+        use_llm: bool = True,
+        year: Optional[int] = None,
+        quarter: Optional[str] = None,
+    ) -> TreeReasoningResult:
+        if not query.strip() or not self.db_path.exists():
+            return TreeReasoningResult()
+
+        q_toks_list = _tokenize_words(re.sub(r"[_/]+", " ", query))
+        allow_boilerplate = bool(set(q_toks_list) & _BOILERPLATE_QUERY_TOKENS)
+
+        # Stage 0: Deterministic metadata & period routing (+ fallbacks)
+        docs = self._route_documents(
+            query,
+            symbol_filter=symbol_filter,
+            doc_type=doc_type,
+            year=year,
+            quarter=quarter,
+            allow_boilerplate=allow_boilerplate,
+        )
+        if not docs:
+            return TreeReasoningResult()
+
+        doc_by_name = {d["doc_name"]: d for d in docs}
+        all_nodes: List[Dict[str, Any]] = []
+        for d in docs:
+            all_nodes.extend(self._get_flat_nodes(d))
+        if not all_nodes:
+            return TreeReasoningResult()
+
+        # Stage 1: FTS5 BM25 candidate selection (+ structural blending)
+        candidate_nodes, fts_candidates, doc_symbols, is_multi_company, is_overview = (
+            self._select_candidates(
+                query,
+                docs,
+                all_nodes,
+                symbol_filter=symbol_filter,
+                q_toks_list=q_toks_list,
+                allow_boilerplate=allow_boilerplate,
+            )
+        )
+
+        pages_cache: Dict[str, Dict[int, str]] = {}
+
+        # Stage 2: LLM tree reasoning / RRF fusion / heuristic fallback / balancing
+        selected_nodes, thinking, mode = self._rank_and_select_nodes(
+            query,
+            docs,
+            doc_by_name,
+            candidate_nodes,
+            fts_candidates,
+            doc_symbols,
+            is_multi_company=is_multi_company,
+            is_overview=is_overview,
+            allow_boilerplate=allow_boilerplate,
+            use_llm=use_llm,
+            pages_cache=pages_cache,
+        )
+
+        # Stage 3: Page ranking, interleaving & FTS backfill
+        chunks = self._build_ranked_chunks(
+            query,
+            selected_nodes,
+            doc_by_name,
+            fts_candidates,
+            doc_symbols,
+            q_toks_list=q_toks_list,
+            top_k=top_k,
+            is_multi_company=is_multi_company,
+            pages_cache=pages_cache,
+        )
 
         log.info(
             f"[pageindex] mode={mode} | docs={len(docs)} | nodes={[n['node_id'] for n in selected_nodes]} "

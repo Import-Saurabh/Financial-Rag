@@ -16,7 +16,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from datetime import datetime
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .http_client import ResilientExchangeClient
 from .symbol_resolver import EquityMasterResolver, get_symbol_resolver

@@ -53,7 +53,7 @@ class DocumentPagePreviewTests(unittest.TestCase):
                 "page": 2,
                 "content": (
                     "Q2 F27 Consolidated M&M Results: Revenue Rs 57,553 Cr\n"
-                    f"![image](C:\\Users\\fake\\images\\p2_img0.png)"
+                    "![image](C:\\Users\\fake\\images\\p2_img0.png)"
                 ),
                 "images": [{"path": str(self.extracted_png), "width": 120, "height": 80}],
             },

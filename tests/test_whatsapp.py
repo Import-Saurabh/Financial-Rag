@@ -9,9 +9,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
 
 from whatsapp.formatter import format_for_whatsapp, split_message
 from whatsapp.guardrails import (
-    auth_guard,
     sanitize_input,
-    rate_limit_check,
     filter_output,
     enforce_grounding,
     add_disclaimer_if_needed,

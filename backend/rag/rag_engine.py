@@ -337,7 +337,7 @@ def _validate_via_completion(entry: "ProviderEntry") -> Tuple[bool, str]:
         if r.status_code in (401, 403):
             return False, f"Auth error ({r.status_code})"
         if r.status_code == 404:
-            return False, f"Model not found (404)"
+            return False, "Model not found (404)"
         r.raise_for_status()
         return True, ""
     except Exception as e:

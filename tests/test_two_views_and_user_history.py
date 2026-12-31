@@ -8,7 +8,6 @@ Validates:
 5. Admin dashboard ready verification (all endpoints functional).
 """
 
-import os
 import sys
 from pathlib import Path
 from fastapi.testclient import TestClient

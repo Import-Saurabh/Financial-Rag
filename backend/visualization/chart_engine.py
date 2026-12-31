@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import json
 import math
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 try:
     import plotly.graph_objects as go
-    import plotly.express as px
     _HAS_PLOTLY = True
 except ImportError:
     _HAS_PLOTLY = False
@@ -362,7 +360,7 @@ class FinancialChartEngine:
                 })
             if total_growth_pct is not None and len(values) > 2:
                 kpis.append({
-                    "label": f"Total Growth",
+                    "label": "Total Growth",
                     "value": f"{'+' if total_growth_pct > 0 else ''}{total_growth_pct:.1f}%",
                     "type": "positive" if total_growth_pct > 0 else "negative",
                 })

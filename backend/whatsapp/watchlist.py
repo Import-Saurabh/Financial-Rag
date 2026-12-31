@@ -4,7 +4,6 @@ Allows WhatsApp users to maintain personal equity watchlists, track upcoming con
 monitor annual report publication statuses, and receive instant management meeting alerts.
 """
 
-import os
 import json
 import logging
 import re
@@ -198,7 +197,7 @@ class WatchlistManager:
             )
 
         msg = f"📋 *Your Financial Watchlist ({len(symbols)} Stocks)*\n"
-        msg += f"──────────────────────\n"
+        msg += "──────────────────────\n"
 
         for sym in symbols:
             sym_events = [e for e in all_events if e.get("symbol", "").upper() == sym]
@@ -206,7 +205,7 @@ class WatchlistManager:
 
             if not sym_events:
                 msg += "  • _No corporate meetings announced yet._\n"
-                msg += f"  • Latest filing status: Up to date in OpenKB index.\n"
+                msg += "  • Latest filing status: Up to date in OpenKB index.\n"
                 continue
 
             for ev in sym_events:

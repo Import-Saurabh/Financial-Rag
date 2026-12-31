@@ -4,7 +4,7 @@ import os
 # Add backend to path
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "backend"))
 
-from visualization.chart_engine import FinancialChartEngine, calculate_cagr, calculate_yoy_growth
+from visualization.chart_engine import FinancialChartEngine
 
 def test_chart_engine():
     engine = FinancialChartEngine()

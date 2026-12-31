@@ -14,8 +14,7 @@ Dependencies:
     pip install mysql-connector-python
 """
 
-import mysql.connector
-from mysql.connector import pooling, Error as MySQLError
+from mysql.connector import pooling
 from contextlib import contextmanager
 from typing import Optional, List, Dict, Any
 

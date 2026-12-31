@@ -46,15 +46,12 @@ REPORT_PATH = EVAL_DIR / "REPORT.md"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from config.settings import GROQ_API_KEY  # noqa: E402
 from agent.entity_registry import aresolve_entities  # noqa: E402
 from agent.tools import get_financial_data  # noqa: E402
 from rag.fast_pipeline import FastRAGPipeline, _FAST_SYSTEM_PROMPT  # noqa: E402
 from rag.pageindex_tree import (  # noqa: E402
     PageIndexTreeReasoner,
     _ensure_pageindex_schema,
-    _sync_doc_fts_nodes,
-    _tree_file_path,
 )
 
 DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"

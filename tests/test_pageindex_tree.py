@@ -454,7 +454,7 @@ class TestPageIndexTreeReasoning(unittest.TestCase):
 
             # 2. With use_llm=True on multi-node concalls, _llm_select runs and outline includes page preview text
             reasoner.groq_api_key = "dummy-key"
-            captured_prompts: List[str] = []
+            captured_prompts: list[str] = []
 
             def _fake_create(**kwargs):
                 captured_prompts.append(kwargs["messages"][1]["content"])

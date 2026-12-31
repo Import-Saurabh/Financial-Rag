@@ -100,7 +100,7 @@ class TestDirectPageIndexPipeline(unittest.TestCase):
                 proc = MagicMock()
                 proc.stdout = iter(
                     [
-                        f"[pageindex] mode=pageindex_local model=deepseek/deepseek-flash pages=1\n",
+                        "[pageindex] mode=pageindex_local model=deepseek/deepseek-flash pages=1\n",
                         "start find_toc_pages\n",
                         "start generate_toc_init\n",
                         "start verify_toc\n",

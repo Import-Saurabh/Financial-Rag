@@ -57,7 +57,7 @@ import argparse
 import json
 import sys
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 try:
     import requests
@@ -323,7 +323,7 @@ def _print_confidence_and_warnings(data: Dict[str, Any]) -> None:
 
     warnings = data.get("warnings") or []
     if warnings:
-        print(f"\n  ⚠ WARNINGS:")
+        print("\n  ⚠ WARNINGS:")
         for w in warnings:
             print(f"      • {w}")
 
@@ -347,7 +347,7 @@ def _print_timing(data: Dict[str, Any], client_elapsed: float) -> None:
 
 
 def _print_meta(data: Dict[str, Any]) -> None:
-    print(f"\n── Meta ──")
+    print("\n── Meta ──")
     print(f"  Model  : {data.get('model_used', _NA)}")
     print(f"  Mode   : {data.get('pipeline_mode', _NA)}")
     print(f"  SQL rows: {data.get('sql_rows', _NA)}  |  Insights: {data.get('insights', _NA)}")
