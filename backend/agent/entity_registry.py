@@ -709,7 +709,8 @@ class EntityRegistry:
             for m in re.finditer(r"[A-Za-z0-9&-]+", query):
                 if _overlaps(m.start(), m.end()):
                     continue
-                tok = m.group(0).lower()
+                raw_tok = m.group(0)
+                tok = raw_tok.lower()
                 if tok in self.acronyms:
                     _record(m.start(), m.end(), self.acronyms[tok])
                 elif (
@@ -717,6 +718,11 @@ class EntityRegistry:
                     and tok.upper() in self.entities
                     and tok not in COMMON_FINANCIAL_TOKENS
                     and "etf" not in self.entities[tok.upper()]["tokens"]
+                    and (
+                        raw_tok.isupper()
+                        or tok.upper() in self.wiki_symbols
+                        or len(self.entities[tok.upper()]["tokens"]) == 1
+                    )
                 ):
                     _record(m.start(), m.end(), tok.upper())
 

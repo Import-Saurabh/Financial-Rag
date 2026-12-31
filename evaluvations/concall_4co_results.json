@@ -1,0 +1,3212 @@
+{
+  "metadata": {
+    "date": "2026-12-31 13:38 UTC",
+    "n_questions": 10,
+    "synth_provider": "nvidia",
+    "synth_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "judge_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "stage2_model": "openai/gpt-oss-20b",
+    "pricing_usd_per_1m": {
+      "deepseek-chat": {
+        "input_miss": 0.27,
+        "input_hit": 0.07,
+        "output": 1.1
+      },
+      "openai/gpt-oss-20b": {
+        "input_miss": 0.1,
+        "input_hit": 0.1,
+        "output": 0.5
+      },
+      "openai/gpt-oss-120b": {
+        "input_miss": 0.15,
+        "input_hit": 0.15,
+        "output": 0.6
+      },
+      "qwen/qwen3.8-27b": {
+        "input_miss": 0.2,
+        "input_hit": 0.2,
+        "output": 0.6
+      },
+      "nvidia/nemotron-3.5-lightning-30b-a3b": {
+        "input_miss": 0.0,
+        "input_hit": 0.0,
+        "output": 0.0
+      }
+    }
+  },
+  "ablation": {
+    "bm25_only": {
+      "n": 10,
+      "llm_selected_count": 0,
+      "heuristic_fallback_count": 10,
+      "doc_recall_at_5": 1.0,
+      "page_hit_at_5": 0.9,
+      "page_recall_at_5": 0.9,
+      "p50_latency_ms": 16.5,
+      "p95_latency_ms": 26.2,
+      "per_question": [
+        {
+          "id": "C01",
+          "category": "numeric",
+          "resolved_symbols": [
+            "M&M"
+          ],
+          "mode_used": "heuristic_tree",
+          "latency_ms": 26.3,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              44
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              3
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              61
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              63
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              4
+            ]
+          ]
+        },
+        {
+          "id": "C02",
+          "category": "paraphrased",
+          "resolved_symbols": [
+            "M&M"
+          ],
+          "mode_used": "heuristic_tree",
+          "latency_ms": 17.0,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              59
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              9
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              48
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              2
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              58
+            ]
+          ]
+        },
+        {
+          "id": "C03",
+          "category": "narrative",
+          "resolved_symbols": [
+            "M&M"
+          ],
+          "mode_used": "heuristic_tree",
+          "latency_ms": 17.1,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 0.0,
+          "page_recall_at_5": 0.0,
+          "retrieved_pairs": [
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              2
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              6
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              3
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              9
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              62
+            ]
+          ]
+        },
+        {
+          "id": "C04",
+          "category": "numeric",
+          "resolved_symbols": [
+            "PARAS"
+          ],
+          "mode_used": "heuristic_tree",
+          "latency_ms": 15.0,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              8
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              4
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              12
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              9
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              7
+            ]
+          ]
+        },
+        {
+          "id": "C05",
+          "category": "narrative",
+          "resolved_symbols": [
+            "PARAS"
+          ],
+          "mode_used": "heuristic_tree",
+          "latency_ms": 15.6,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              16
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              7
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              17
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              3
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              15
+            ]
+          ]
+        },
+        {
+          "id": "C06",
+          "category": "numeric",
+          "resolved_symbols": [
+            "NETWEB"
+          ],
+          "mode_used": "heuristic_tree",
+          "latency_ms": 15.0,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              22
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              11
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              7
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              5
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              21
+            ]
+          ]
+        },
+        {
+          "id": "C07",
+          "category": "numeric",
+          "resolved_symbols": [
+            "NETWEB"
+          ],
+          "mode_used": "heuristic_tree",
+          "latency_ms": 14.5,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              15
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              5
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              6
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              18
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              16
+            ]
+          ]
+        },
+        {
+          "id": "C08",
+          "category": "numeric",
+          "resolved_symbols": [
+            "SOLARINDS"
+          ],
+          "mode_used": "heuristic_tree",
+          "latency_ms": 16.0,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              5
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              3
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              8
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              9
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              4
+            ]
+          ]
+        },
+        {
+          "id": "C09",
+          "category": "narrative",
+          "resolved_symbols": [
+            "SOLARINDS"
+          ],
+          "mode_used": "heuristic_tree",
+          "latency_ms": 18.2,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              6
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              10
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              7
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              11
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              12
+            ]
+          ]
+        },
+        {
+          "id": "C10",
+          "category": "comparison",
+          "resolved_symbols": [
+            "SOLARINDS",
+            "NETWEB"
+          ],
+          "mode_used": "heuristic_tree",
+          "latency_ms": 26.2,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              5
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              4
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              8
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              10
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              6
+            ]
+          ]
+        }
+      ]
+    },
+    "bm25_plus_llm": {
+      "n": 10,
+      "llm_selected_count": 10,
+      "heuristic_fallback_count": 0,
+      "doc_recall_at_5": 1.0,
+      "page_hit_at_5": 1.0,
+      "page_recall_at_5": 1.0,
+      "p50_latency_ms": 1127.9,
+      "p95_latency_ms": 12211.7,
+      "per_question": [
+        {
+          "id": "C01",
+          "category": "numeric",
+          "resolved_symbols": [
+            "M&M"
+          ],
+          "mode_used": "llm_tree",
+          "latency_ms": 1129.5,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              61
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              63
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              44
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              3
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              4
+            ]
+          ]
+        },
+        {
+          "id": "C02",
+          "category": "paraphrased",
+          "resolved_symbols": [
+            "M&M"
+          ],
+          "mode_used": "llm_tree",
+          "latency_ms": 1126.2,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              48
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              59
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              9
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              49
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              58
+            ]
+          ]
+        },
+        {
+          "id": "C03",
+          "category": "narrative",
+          "resolved_symbols": [
+            "M&M"
+          ],
+          "mode_used": "llm_tree",
+          "latency_ms": 955.8,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              7
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              49
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              50
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              2
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              28
+            ]
+          ]
+        },
+        {
+          "id": "C04",
+          "category": "numeric",
+          "resolved_symbols": [
+            "PARAS"
+          ],
+          "mode_used": "llm_tree",
+          "latency_ms": 689.2,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              8
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              9
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              13
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              4
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              10
+            ]
+          ]
+        },
+        {
+          "id": "C05",
+          "category": "narrative",
+          "resolved_symbols": [
+            "PARAS"
+          ],
+          "mode_used": "llm_tree",
+          "latency_ms": 818.0,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              16
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              17
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              7
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              3
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              15
+            ]
+          ]
+        },
+        {
+          "id": "C06",
+          "category": "numeric",
+          "resolved_symbols": [
+            "NETWEB"
+          ],
+          "mode_used": "llm_tree",
+          "latency_ms": 5202.2,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              7
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              5
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              22
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              11
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              8
+            ]
+          ]
+        },
+        {
+          "id": "C07",
+          "category": "numeric",
+          "resolved_symbols": [
+            "NETWEB"
+          ],
+          "mode_used": "llm_tree",
+          "latency_ms": 988.3,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              15
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              5
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              6
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              18
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              16
+            ]
+          ]
+        },
+        {
+          "id": "C08",
+          "category": "numeric",
+          "resolved_symbols": [
+            "SOLARINDS"
+          ],
+          "mode_used": "llm_tree",
+          "latency_ms": 6199.4,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              5
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              6
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              4
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              8
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              3
+            ]
+          ]
+        },
+        {
+          "id": "C09",
+          "category": "narrative",
+          "resolved_symbols": [
+            "SOLARINDS"
+          ],
+          "mode_used": "llm_tree",
+          "latency_ms": 12109.6,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              6
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              10
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              7
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              11
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              8
+            ]
+          ]
+        },
+        {
+          "id": "C10",
+          "category": "comparison",
+          "resolved_symbols": [
+            "SOLARINDS",
+            "NETWEB"
+          ],
+          "mode_used": "llm_tree",
+          "latency_ms": 12295.3,
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              5
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              4
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              15
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              10
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              6
+            ]
+          ]
+        }
+      ]
+    }
+  },
+  "v4_e2e": {
+    "n_total": 10,
+    "n_answerable": 10,
+    "n_unanswerable": 0,
+    "answer_accuracy": 1.0,
+    "numeric_exact_match_rate": 0.9412,
+    "numeric_matched": 32,
+    "numeric_total": 34,
+    "citation_support_rate": 0.0567,
+    "citation_supported": 8,
+    "citation_total": 141,
+    "unanswerable_refusal_rate": 0.0,
+    "doc_recall_at_5": 1.0,
+    "page_hit_at_5": 1.0,
+    "p50_retrieval_sec": 0.8,
+    "p95_retrieval_sec": 4.181,
+    "p50_total_sec": 17.747,
+    "p95_total_sec": 32.867,
+    "mean_tokens_per_query": 11473.7,
+    "mean_cost_usd_per_query": 0.000294,
+    "total_cost_usd": 0.00294,
+    "stage2_llm_queries": 10,
+    "per_question": [
+      {
+        "id": "C01",
+        "category": "numeric",
+        "answerable": true,
+        "query": "What were Mahindra & Mahindra's Q2 FY27 and YTD H1 FY27 consolidated revenue and PAT, along with their YoY growth rates, according to its Q2 FY27 presentation?",
+        "resolved_ticker": "M&M",
+        "resolved_tickers": [
+          "M&M"
+        ],
+        "retrieval_sec": 4.24,
+        "llm_sec": 10.4328,
+        "total_sec": 14.6728,
+        "synth_prompt_tokens": 7229,
+        "synth_completion_tokens": 887,
+        "synth_cache_hit_tokens": 0,
+        "stage2_calls": 1,
+        "stage2_est_tokens": 2605,
+        "total_tokens": 10721,
+        "cost_usd": 0.000291,
+        "answer": "**Mahindra & Mahindra (M&M) – Q2 FY27 & YTD H1 FY27 Consolidated Performance**\n\nBased on the Q2 FY27 Analyst Meet presentation and MCP Financial API data, the consolidated results are as follows:\n\n### **Executive Summary**\n- **Q2 FY27 Consolidated Revenue:** ₹57,553 Cr, up **25%** YoY.\n- **Q2 FY27 Consolidated PAT:** ₹4,588 Cr, up **25%** YoY.\n- **YTD H1 FY27 Consolidated PAT:** ₹10,042 Cr, up **29%** YoY.\n- **YTD H1 FY27 Consolidated Revenue:** ₹1,15,741 Cr, up **26%** YoY.\n\n*Source: [SRC-1][SRC-5]*\n\n### **Key Metrics & YoY Growth Rates**\n\n| Metric | Q2 FY26 | Q2 FY27 | YoY Growth | YTD H1 FY26 | YTD H1 FY27 | YoY Growth |\n|---|---|---|---|---|---|---|\n| **Revenue (₹ Cr)** | 46,106 | 57,553 | **+25%** | 91,564 | 1,15,741 | **+26%** |\n| **PAT (₹ Cr)** | 3,673 | 4,588 | **+25%** | 7,757 | 10,042 | **+29%** |\n\n*Source: [SRC-1][SRC-5][SQL- Quarterly Results]*\n\n### **Segmental Breakdown of Q2 FY27 PAT (₹ Cr)**\n- **Auto:** 2,388 (vs 1,536 in Q2 FY26)\n- **Farm:** 1,053 (vs 1,163 in Q2 FY26)\n- **TechM:** 445 (vs 335 in Q2 FY26)\n- **Mahindra Finance (MMFSL):** 477 (vs 296 in Q2 FY26)\n- **Growth Gems:** 168 (vs 61 in Q2 FY26)\n- **Investments:** 56 (vs 282 in Q2 FY26)\n- **(-) Monetisation:** 110\n\n*Source: [SRC-6]*\n\n### **Management Commentary (Anish Shah, Group CEO & MD)**\n- Revenue growth driven by resilience across multiple businesses.\n- Auto up 55%; Mahindra Finance up 61%; Growth Gems up 3X.\n- YTD profits up 29%, reflecting a good start to H1 FY27 despite commodity and geopolitical headwinds.\n- ROE stood at 21% for the quarter.\n\n*Source: [SRC-4]*\n\n### **Guidance & Forward Outlook**\n- No specific forward guidance for FY27 revenue or PAT was included in the retrieved excerpts. The management commentary focused on segmental trends, capacity expansion plans, and long-term multi-X growth targets (e.g., Farm 3X, Finance 4-5X AUM, Truck & Bus 10-12% market share).\n\n---\n\n**Data Verification:**\n- Revenue and PAT figures are derived from the MCP Financial API Quarterly Results block and cross-verified against concall presentation slides ([SRC-1][SRC-5]).\n- YoY growth rates are explicitly stated in the presentation commentary ([SRC-4]) and confirmed by the API data ([SQL- Quarterly Results]).\n- Segmental PAT split is derived from the detailed bridge chart in [SRC-6].\n\n**Note:** All figures are in ₹ Crore unless otherwise stated. YoY growth is calculated on a year-over-year basis comparing Q2 FY26 vs Q2 FY27 and H1 FY26 vs H1 FY27.",
+        "grade": {
+          "correct": true,
+          "score": 1.0,
+          "reason": "The model answer accurately reports all key figures (Q2 FY27 revenue PAT, YTD H1 revenue PAT) and YoY growth rates matching the expected ground truth, with no factual errors or omissions."
+        },
+        "numeric_check": {
+          "total": 4,
+          "matched": 4,
+          "details": [
+            {
+              "label": "Q2 Revenue",
+              "expected": 57553,
+              "matched": true,
+              "found": 57553.0
+            },
+            {
+              "label": "YTD Revenue",
+              "expected": 115741,
+              "matched": true,
+              "found": 115741.0
+            },
+            {
+              "label": "Q2 PAT",
+              "expected": 4588,
+              "matched": true,
+              "found": 4588.0
+            },
+            {
+              "label": "YTD PAT",
+              "expected": 10042,
+              "matched": true,
+              "found": 10042.0
+            }
+          ]
+        },
+        "retrieval": {
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              61
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              63
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              44
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              3
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              4
+            ]
+          ]
+        },
+        "citations": {
+          "total_src_citations": 10,
+          "supported_src_citations": 0,
+          "citation_precision": 0.0,
+          "checks": [
+            {
+              "tag": "SRC-1",
+              "claim": "*Source: [SRC-1][SRC-5]*",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 61,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "*Source: [SRC-1][SRC-5]*",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 4,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "*Source: [SRC-1][SRC-5][SQL- Quarterly Results]*",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 61,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "*Source: [SRC-1][SRC-5][SQL- Quarterly Results]*",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 4,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "*Source: [SRC-6]*",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 62,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "*Source: [SRC-4]*",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 3,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "- Revenue and PAT figures are derived from the MCP Financial API Quarterly Results block and cross-verified against concall presentation slides ([SRC-1][SRC-5]).",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 61,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "- Revenue and PAT figures are derived from the MCP Financial API Quarterly Results block and cross-verified against concall presentation slides ([SRC-1][SRC-5]).",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 4,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "- YoY growth rates are explicitly stated in the presentation commentary ([SRC-4]) and confirmed by the API data ([SQL- Quarterly Results]).",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 3,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "- Segmental PAT split is derived from the detailed bridge chart in [SRC-6].",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 62,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            }
+          ]
+        },
+        "sources_meta": [
+          {
+            "id": "SQL-1",
+            "section": "Financial Statements & Ratios",
+            "page": 1
+          },
+          {
+            "id": "SRC-1",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 61
+          },
+          {
+            "id": "SRC-2",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 63
+          },
+          {
+            "id": "SRC-3",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 44
+          },
+          {
+            "id": "SRC-4",
+            "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+            "page": 3
+          },
+          {
+            "id": "SRC-5",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 4
+          },
+          {
+            "id": "SRC-6",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 62
+          },
+          {
+            "id": "SRC-7",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 45
+          },
+          {
+            "id": "SRC-8",
+            "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+            "page": 5
+          }
+        ]
+      },
+      {
+        "id": "C02",
+        "category": "paraphrased",
+        "answerable": true,
+        "query": "Which YoY commodity inflation percentages did M&M's Group CFO cite during the Q2 FY27 analyst meet, and what full-year industry/company outlook did management give for tractors, SUVs, and LCVs?",
+        "resolved_ticker": "M&M",
+        "resolved_tickers": [
+          "M&M"
+        ],
+        "retrieval_sec": 0.1,
+        "llm_sec": 10.6271,
+        "total_sec": 10.7271,
+        "synth_prompt_tokens": 5749,
+        "synth_completion_tokens": 563,
+        "synth_cache_hit_tokens": 0,
+        "stage2_calls": 1,
+        "stage2_est_tokens": 2605,
+        "total_tokens": 8917,
+        "cost_usd": 0.000291,
+        "answer": "**YoY Commodity Inflation Cited by M&M Group CFO (Amarjyoti Barua)**\n\nDuring the Q2 FY27 Analyst Meet, Group CFO **Amarjyoti Barua** cited the following year-over-year commodity inflation figures to illustrate the \"significant inflation\" impacting the business:\n\n*   **Steel:** Up 17% YoY\n*   **Copper:** Up 42% YoY\n*   **Rubber:** Up 40% YoY\n\n**[SRC-3]** notes that Mr. Barua stated: *\"Number three, those challenges are not out yet. We hope they will get better... underlying this 25% growth was significant inflation as you all know. There was, just to throw out three numbers there to give you a sense of how dramatic the inflation has been. Steel is up 17% year-over-year, copper is up 42%, rubber is up 40%...\"*\n\nDespite this sharp inflationary pressure, management highlighted proactive pricing actions and resilience. Auto consolidated margins declined only 50 bps YoY despite commodity price hikes, as noted in **[SRC-4]**.\n\n**Full-Year Industry & Company Outlook (Tractors, SUVs, LCVs)**\n\nManagement provided the following forward-outlook for FY27:\n\n*   **Tractors:** Industry expected to remain **flattish** in FY27. **[SRC-2]** and **[SRC-3]** confirm: *\"To summarize the outlook on tractors, we’ve talked about the industry, flattish for the full year.\"*\n*   **SUVs:** M&M expects **mid to high teen growth** in FY27. **[SRC-2]** and **[SRC-3]** confirm: *\"For SUVs, Mahindra outlook, mid to high teens, we maintain that.\"*\n*   **LCVs (<3.5T):** Double-digit industry growth expected for FY27. Management noted they are \"increasing it slightly to double digit for the industry, based on the fact that first half has been better than what we thought it would be.\" **[SRC-2]** and **[SRC-3]** confirm: *\"LCVs, we are increasing it slightly to double digit for the industry...\"*\n\n**[SRC-2]** and **[SRC-3]** collectively summarize the FY27 outlook as: Tractors (flattish), SUVs (mid-to-high teen growth), and LCVs (double-digit industry growth).\n\n***\n\n**Guidance & Forward Outlook:** No qualitative guidance beyond the FY27 outlook cited above was found in the retrieved excerpts.",
+        "grade": {
+          "correct": true,
+          "score": 1.0,
+          "reason": "The model answer accurately cites the CFO's YoY inflation figures (steel 17%, copper 42%, rubber 40%) and the full-year outlooks (tractors flattish, SUVs mid-to-high teens, LCVs double digit) matching the expected ground truth."
+        },
+        "numeric_check": {
+          "total": 3,
+          "matched": 3,
+          "details": [
+            {
+              "label": "Steel inflation",
+              "expected": 17,
+              "matched": true,
+              "found": 17.0
+            },
+            {
+              "label": "Copper inflation",
+              "expected": 42,
+              "matched": true,
+              "found": 42.0
+            },
+            {
+              "label": "Rubber inflation",
+              "expected": 40,
+              "matched": true,
+              "found": 40.0
+            }
+          ]
+        },
+        "retrieval": {
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              48
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              59
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              9
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              49
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              58
+            ]
+          ]
+        },
+        "citations": {
+          "total_src_citations": 10,
+          "supported_src_citations": 0,
+          "citation_precision": 0.0,
+          "checks": [
+            {
+              "tag": "SRC-3",
+              "claim": "**[SRC-3]** notes that Mr.",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "Auto consolidated margins declined only 50 bps YoY despite commodity price hikes, as noted in **[SRC-4]**.",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 49,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "**[SRC-2]** and **[SRC-3]** confirm: *\"To summarize the outlook on tractors, we’ve talked about the industry, flattish for the full year.\"*",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 59,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "**[SRC-2]** and **[SRC-3]** confirm: *\"To summarize the outlook on tractors, we’ve talked about the industry, flattish for the full year.\"*",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "**[SRC-2]** and **[SRC-3]** confirm: *\"For SUVs, Mahindra outlook, mid to high teens, we maintain that.\"*",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 59,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "**[SRC-2]** and **[SRC-3]** confirm: *\"For SUVs, Mahindra outlook, mid to high teens, we maintain that.\"*",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "Management noted they are \"increasing it slightly to double digit for the industry, based on the fact that first half has been better than what we thought it would be.\" **[SRC-2]** and **[SRC-3]** confirm: *\"LCVs, we are",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 59,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "Management noted they are \"increasing it slightly to double digit for the industry, based on the fact that first half has been better than what we thought it would be.\" **[SRC-2]** and **[SRC-3]** confirm: *\"LCVs, we are",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "**[SRC-2]** and **[SRC-3]** collectively summarize the FY27 outlook as: Tractors (flattish), SUVs (mid-to-high teen growth), and LCVs (double-digit industry growth).",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 59,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "**[SRC-2]** and **[SRC-3]** collectively summarize the FY27 outlook as: Tractors (flattish), SUVs (mid-to-high teen growth), and LCVs (double-digit industry growth).",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            }
+          ]
+        },
+        "sources_meta": [
+          {
+            "id": "SRC-1",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 48
+          },
+          {
+            "id": "SRC-2",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 59
+          },
+          {
+            "id": "SRC-3",
+            "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+            "page": 9
+          },
+          {
+            "id": "SRC-4",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 49
+          },
+          {
+            "id": "SRC-5",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 58
+          },
+          {
+            "id": "SRC-6",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 60
+          },
+          {
+            "id": "SRC-7",
+            "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+            "page": 6
+          },
+          {
+            "id": "SRC-8",
+            "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+            "page": 3
+          }
+        ]
+      },
+      {
+        "id": "C03",
+        "category": "narrative",
+        "answerable": true,
+        "query": "How did M&M's Auto and Farm segments perform on Q2 FY27 consolidated PAT, and what challenges and mitigating actions did management list for each?",
+        "resolved_ticker": "M&M",
+        "resolved_tickers": [
+          "M&M"
+        ],
+        "retrieval_sec": 4.02,
+        "llm_sec": 18.5042,
+        "total_sec": 22.5242,
+        "synth_prompt_tokens": 7444,
+        "synth_completion_tokens": 1101,
+        "synth_cache_hit_tokens": 0,
+        "stage2_calls": 1,
+        "stage2_est_tokens": 2660,
+        "total_tokens": 11205,
+        "cost_usd": 0.000296,
+        "answer": "**Executive Summary**\nIn Q2 FY27, M&M's consolidated PAT grew 25% YoY to ₹4,588 Cr. The **Auto segment** delivered strong volume growth and margin resilience despite commodity inflation, while the **Farm segment** declined 9% YoY due to a seasonal shift and global subs stress, though management highlighted mitigating actions on pricing and international exits.\n\n---\n\n### 1. Auto Segment (Q2 FY27 Performance)\n*   **PAT Contribution:** Auto consolidated PAT grew 56% YoY to **₹2,388 Cr** (from ₹1,536 Cr in Q2 FY26) [SRC-3].\n*   **Revenue & Margins:** Auto consolidated revenue rose 25% YoY to **₹37,756 Cr**. Auto consolidated PBIT margin declined only 50 bps YoY to **8.8%** despite commodity price hikes, demonstrating effective pricing and product mix management [SRC-2][SRC-3].\n*   **Volume Drivers:** Strong SUV volume growth; demand continuing to be robust [SRC-7].\n*   **Challenges:** Commodity inflation (Steel +17% YoY, Copper +42% YoY, Rubber +40% YoY) [SRC-8]; short-term margin pressure [SRC-1].\n\n**Mitigating Actions:**\n*   **Pricing & Hedging:** Management stated price increases were taken on time in tractors and Auto to maintain healthy margins relative to industry downsizing [SRC-6].\n*   **Product Mix:** Focus on SUV demand and PLI (Production Linked Incentive) offsetting commodity cost pressures [SRC-7].\n*   **Capacity Expansion:** Capacity to increase by 27% by F27 exit [SRC-1].\n\n---\n\n### 2. Farm Segment (Q2 FY27 Performance)\n*   **PAT Contribution:** Farm consolidated PAT declined 9% YoY to **₹1,053 Cr** (from ₹1,163 Cr in Q2 FY26) [SRC-5][SRC-3].\n*   **Revenue & Margins:** Farm consolidated revenue declined 6% YoY to **₹9,572 Cr**. PBIT declined 14% YoY; margin contraction of 9% observed [SRC-5].\n*   **Volume Drivers:** Tractor market growth; beginning to gain share in the harvester segment [SRC-6].\n*   **Challenges:** Seasonal shift (quarter performance impacted by timing); monsoon deficit; commodity inflation; stress in global subsidiaries (US -15%, Brazil -18%, Turkey -36% industry slowdown) [SRC-6][SRC-8].\n\n**Mitigating Actions:**\n*   **Pricing:** Price increases taken on time in tractors to maintain margins [SRC-6].\n*   **International Exits:** Three subsidiaries restructured (Sampo complete; Erkunt Foundry complete; Mitsubishi Mahindra Ag Machinery in Japan nearing closure by Q4 FY27) to stem losses [SRC-6].\n*   **Harvester Gains:** Gaining share in the high-value harvester segment, a previously weak area [SRC-6].\n*   **Base Effect:** International subsidiary drag from the second half of the prior year will not repeat in H2 FY27 [SRC-8].\n\n---\n\n### 3. Consolidated PAT Context\n*   **Total Q2 FY27 Consolidated PAT:** **₹5,167 Cr** (per MCP API) [SQL-1].\n*   **Growth Drivers:** Auto (+55%), Mahindra Finance (+61%), Tech M, and Growth Gems contributed significantly to the 25% consolidated PAT growth, offsetting the Farm decline [SRC-7].\n\n---\n\n### Guidance & Forward Outlook\n*   **Auto:** SUV outlook maintained at \"mid to high teens\" volume growth for the industry; LCV industry outlook increased slightly to double digits [SRC-8].\n*   **Farm:** Full-year tractor industry outlook maintained as \"flattish.\" Management reduced the full-year outlook (not for H2 specifically) due to global subs stress but highlighted faster-than-contemplated exits and base effects in H2 FY27 as positive catalysts [SRC-6][SRC-8].\n\n---\n\n### Data Verification & Notes\n*   **Auto PAT Q2 FY27:** ₹2,388 Cr [SRC-3, Image p50_img0].\n*   **Farm PAT Q2 FY27:** ₹1,053 Cr [SRC-5, Image p28_img0].\n*   **Consolidated PAT Q2 FY27 (MCP API):** ₹5,167 Cr [SQL-1].\n*   **Missing Data:** Specific segment-level PBIT margins for Farm are not explicitly provided in the text excerpts; only directional declines (-14% PBIT, -6% Revenue) are stated [SRC-5].",
+        "grade": {
+          "correct": true,
+          "score": 1.0,
+          "reason": "All key financial figures, YoY changes, challenges, and mitigating actions from the expected ground truth are accurately reflected in the model answer with no hallucinations or critical omissions."
+        },
+        "numeric_check": {
+          "total": 2,
+          "matched": 2,
+          "details": [
+            {
+              "label": "Auto PAT",
+              "expected": 2388,
+              "matched": true,
+              "found": 2388.0
+            },
+            {
+              "label": "Farm PAT",
+              "expected": 1053,
+              "matched": true,
+              "found": 1053.0
+            }
+          ]
+        },
+        "retrieval": {
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              7
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              49
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              50
+            ],
+            [
+              "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              2
+            ],
+            [
+              "M&M_M_M_Nov_2026_PPT_4ec67a",
+              28
+            ]
+          ]
+        },
+        "citations": {
+          "total_src_citations": 24,
+          "supported_src_citations": 0,
+          "citation_precision": 0.0,
+          "checks": [
+            {
+              "tag": "SRC-3",
+              "claim": "*   **PAT Contribution:** Auto consolidated PAT grew 56% YoY to **₹2,388 Cr** (from ₹1,536 Cr in Q2 FY26) [SRC-3].",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 50,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "Auto consolidated PBIT margin declined only 50 bps YoY to **8.8%** despite commodity price hikes, demonstrating effective pricing and product mix management [SRC-2][SRC-3].",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 49,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "Auto consolidated PBIT margin declined only 50 bps YoY to **8.8%** despite commodity price hikes, demonstrating effective pricing and product mix management [SRC-2][SRC-3].",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 50,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-7",
+              "claim": "*   **Volume Drivers:** Strong SUV volume growth; demand continuing to be robust [SRC-7].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 3,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-8",
+              "claim": "*   **Challenges:** Commodity inflation (Steel +17% YoY, Copper +42% YoY, Rubber +40% YoY) [SRC-8]",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "short-term margin pressure [SRC-1].",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "*   **Pricing & Hedging:** Management stated price increases were taken on time in tractors and Auto to maintain healthy margins relative to industry downsizing [SRC-6].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-7",
+              "claim": "*   **Product Mix:** Focus on SUV demand and PLI (Production Linked Incentive) offsetting commodity cost pressures [SRC-7].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 3,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "*   **Capacity Expansion:** Capacity to increase by 27% by F27 exit [SRC-1].",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "*   **PAT Contribution:** Farm consolidated PAT declined 9% YoY to **₹1,053 Cr** (from ₹1,163 Cr in Q2 FY26) [SRC-5][SRC-3].",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 28,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "*   **PAT Contribution:** Farm consolidated PAT declined 9% YoY to **₹1,053 Cr** (from ₹1,163 Cr in Q2 FY26) [SRC-5][SRC-3].",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 50,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "PBIT declined 14% YoY; margin contraction of 9% observed [SRC-5].",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 28,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "*   **Volume Drivers:** Tractor market growth; beginning to gain share in the harvester segment [SRC-6].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "*   **Challenges:** Seasonal shift (quarter performance impacted by timing); monsoon deficit; commodity inflation; stress in global subsidiaries (US -15%, Brazil -18%, Turkey -36% industry slowdown) [SRC-6][SRC-8].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-8",
+              "claim": "*   **Challenges:** Seasonal shift (quarter performance impacted by timing); monsoon deficit; commodity inflation; stress in global subsidiaries (US -15%, Brazil -18%, Turkey -36% industry slowdown) [SRC-6][SRC-8].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "*   **Pricing:** Price increases taken on time in tractors to maintain margins [SRC-6].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "*   **International Exits:** Three subsidiaries restructured (Sampo complete; Erkunt Foundry complete; Mitsubishi Mahindra Ag Machinery in Japan nearing closure by Q4 FY27) to stem losses [SRC-6].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "*   **Harvester Gains:** Gaining share in the high-value harvester segment, a previously weak area [SRC-6].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-8",
+              "claim": "*   **Base Effect:** International subsidiary drag from the second half of the prior year will not repeat in H2 FY27 [SRC-8].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-7",
+              "claim": "*   **Growth Drivers:** Auto (+55%), Mahindra Finance (+61%), Tech M, and Growth Gems contributed significantly to the 25% consolidated PAT growth, offsetting the Farm decline [SRC-7].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 3,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-8",
+              "claim": "*   **Auto:** SUV outlook maintained at \"mid to high teens\" volume growth for the industry; LCV industry outlook increased slightly to double digits [SRC-8].",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "*   **Farm:** Full-year tractor industry outlook maintained as \"flattish.\" Management reduced the full-year outlook (not for H2 specifically) due to global subs stress but highlighted faster-than-contemplated exits and b",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-8",
+              "claim": "*   **Farm:** Full-year tractor industry outlook maintained as \"flattish.\" Management reduced the full-year outlook (not for H2 specifically) due to global subs stress but highlighted faster-than-contemplated exits and b",
+              "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "*   **Missing Data:** Specific segment-level PBIT margins for Farm are not explicitly provided in the text excerpts; only directional declines (-14% PBIT, -6% Revenue) are stated [SRC-5].",
+              "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+              "page": 28,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            }
+          ]
+        },
+        "sources_meta": [
+          {
+            "id": "SQL-1",
+            "section": "Financial Statements & Ratios",
+            "page": 1
+          },
+          {
+            "id": "SRC-1",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 7
+          },
+          {
+            "id": "SRC-2",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 49
+          },
+          {
+            "id": "SRC-3",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 50
+          },
+          {
+            "id": "SRC-4",
+            "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+            "page": 2
+          },
+          {
+            "id": "SRC-5",
+            "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+            "page": 28
+          },
+          {
+            "id": "SRC-6",
+            "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+            "page": 6
+          },
+          {
+            "id": "SRC-7",
+            "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+            "page": 3
+          },
+          {
+            "id": "SRC-8",
+            "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+            "page": 9
+          }
+        ]
+      },
+      {
+        "id": "C04",
+        "category": "numeric",
+        "answerable": true,
+        "query": "What business potential or funnel sizes does Paras Defence report for ElectroMagnetic Protection solutions, its Border Defence System, and Sight-25HD optical systems in its February 2026 presentation?",
+        "resolved_ticker": "PARAS",
+        "resolved_tickers": [
+          "PARAS"
+        ],
+        "retrieval_sec": 0.06,
+        "llm_sec": 10.3868,
+        "total_sec": 10.4468,
+        "synth_prompt_tokens": 8890,
+        "synth_completion_tokens": 464,
+        "synth_cache_hit_tokens": 0,
+        "stage2_calls": 1,
+        "stage2_est_tokens": 3155,
+        "total_tokens": 12509,
+        "cost_usd": 0.000345,
+        "answer": "**Paras Defence And Space Technologies (PARAS) — Business Funnel Analysis: February 2026 Presentation**\n\nBased on the verified filings from the FY2026 concall presentation, the following business potentials and funnel sizes are reported for the specified solution categories:\n\n*   **ElectroMagnetic Protection Solutions:** Huge business potential with a funnel of **350+ Crore** over the next **2 to 3 Years**. Paras Defence is the only Indian company offering turnkey electromagnetic (EM) protection solutions, including certified high-performance protection against EMP threats and semi/full anechoic chambers for EM measurements. [SRC-1]\n*   **Border Defence System:** Huge domestic business potential of **4,000+ Nos.** over the next **5 to 7 Years**, in addition to the global market. This is the first Indian border defence system, rugged and field-trialed, providing surveillance, weapon, and control units, developed in collaboration with DRDO. [SRC-2]\n*   **Sight-25HD Optical Systems:** Estimated opportunity size of **6,000+ Units** over the next **3 to 5 Years**. The Sight-25HD system is positioned for integration across armoured vehicles, BMPs, FRCV, FICV, and LAMVs, with applications in RCWS on MBT Arjun and other platforms. [SRC-3]\n\n***\n\n**Guidance & Forward Outlook**\nNo specific qualitative guidance beyond the funnel sizes and unit estimates mentioned above was found in the retrieved excerpts for the requested categories.\n\n***\n\n**Source Citations:**\n*   **[SRC-1]** ElectroMagnetic Protection Solutions funnel: \"Huge Business Potential with Funnel of 350+ Cr. Over the next 2 to 3 Years.\"\n*   **[SRC-2]** Border Defence System funnel: \"Huge Domestic Business Potential of 4000 Nos. over the next 5 to 7 Years + Global Market.\"\n*   **[SRC-3]** Sight-25HD opportunity size: \"Estimated Opportunity Size of 6000+ Units over the next 3 to 5 Years.\"",
+        "grade": {
+          "correct": true,
+          "score": 1.0,
+          "reason": "The model answer accurately reports the funnel sizes for all three categories (ElectroMagnetic Protection 350+ Crore, Border Defence System 4,000+ units, Sight-25HD 6,000+ units) with correct timeframes and additional context, matching the expected ground truth answer."
+        },
+        "numeric_check": {
+          "total": 3,
+          "matched": 2,
+          "details": [
+            {
+              "label": "EMP funnel",
+              "expected": 350,
+              "matched": true,
+              "found": 350.0
+            },
+            {
+              "label": "Border Defence units",
+              "expected": 4000,
+              "matched": true,
+              "found": 4000.0
+            },
+            {
+              "label": "Sight-25HD units",
+              "expected": 5000,
+              "matched": false,
+              "found": null
+            }
+          ]
+        },
+        "retrieval": {
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              8
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              9
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              13
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              4
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              10
+            ]
+          ]
+        },
+        "citations": {
+          "total_src_citations": 6,
+          "supported_src_citations": 3,
+          "citation_precision": 0.5,
+          "checks": [
+            {
+              "tag": "SRC-1",
+              "claim": "[SRC-1]",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 8,
+              "supported": true,
+              "reason": "Claim references [SRC-1] and text confirms 'Huge Business Potential with Funnel of 350+ Cr.'"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "[SRC-2]",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 9,
+              "supported": true,
+              "reason": "Claim references [SRC-2] and text confirms 'Huge Domestic Business Potential of 4000 Nos.'"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "[SRC-3]",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 13,
+              "supported": true,
+              "reason": "Claim references [SRC-3] and text confirms 'Estimated Opportunity Size of 6000+ Units over the next 3 to 5 Years.'"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "*   **[SRC-1]** ElectroMagnetic Protection Solutions funnel: \"Huge Business Potential with Funnel of 350+ Cr.",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 8,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "*   **[SRC-2]** Border Defence System funnel: \"Huge Domestic Business Potential of 4000 Nos.",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "*   **[SRC-3]** Sight-25HD opportunity size: \"Estimated Opportunity Size of 6000+ Units over the next 3 to 5 Years.\"",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 13,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            }
+          ]
+        },
+        "sources_meta": [
+          {
+            "id": "SRC-1",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 8
+          },
+          {
+            "id": "SRC-2",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 9
+          },
+          {
+            "id": "SRC-3",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 13
+          },
+          {
+            "id": "SRC-4",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 4
+          },
+          {
+            "id": "SRC-5",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 10
+          },
+          {
+            "id": "SRC-6",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 14
+          },
+          {
+            "id": "SRC-7",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 7
+          },
+          {
+            "id": "SRC-8",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 3
+          }
+        ]
+      },
+      {
+        "id": "C05",
+        "category": "narrative",
+        "answerable": true,
+        "query": "What are the flight time, payload, and partner details for Paras Defence's hydrogen-powered drones, and what makes its Hyper-Spectral Camera unique?",
+        "resolved_ticker": "PARAS",
+        "resolved_tickers": [
+          "PARAS"
+        ],
+        "retrieval_sec": 1.5,
+        "llm_sec": 13.0393,
+        "total_sec": 14.5393,
+        "synth_prompt_tokens": 7869,
+        "synth_completion_tokens": 895,
+        "synth_cache_hit_tokens": 0,
+        "stage2_calls": 1,
+        "stage2_est_tokens": 3155,
+        "total_tokens": 11919,
+        "cost_usd": 0.000345,
+        "answer": "**Paras Defence And Space Technologies (PARAS): Hydrogen-Powered Drones & Hyper-Spectral Camera Analysis**\n\n### 1. Flight Time & Payload Details\nParas Defence's hydrogen-powered drones, developed through its JV with **Heven Drones, Israel**, offer the following specifications across its product portfolio:\n\n*   **Endurance & Lift Capacity:** The flagship \"Raider Lift & Deliver\" model provides **12+ hours of flight time** with a **22+ Kg payload capacity** and a Max Take-Off Weight of **118+ Kgs** [SRC-2].\n*   **Tactical Variants:**\n    *   **H2D250 (Compact & Tactical):** 10+ hours flight endurance, 4.5+ Kg payload, 25 Kg Max Take-Off Weight [SRC-2].\n    *   **H2D55 (Endure the Heights):** 2+ hours flight endurance, 4.5+ Kg payload, 30 Kg Max Take-Off Weight [SRC-2].\n*   **Key Advantages:** The hydrogen propulsion system offers **High Energy Density, Fast Refueling, and Quiet Operation** [SRC-1].\n*   **Indigenous Manufacturing:** Drones are \"Made in India\" with **very high Indigenous Content** in collaboration with Heven Drones [SRC-1].\n*   **Market Positioning:** The technology addresses the \"constant need for High Flying Time with heavier Payloads\" for defense and industrial applications [SRC-1].\n\n### 2. Partner Details\n*   **Joint Venture Partner:** **Heven Drones, Israel** — described as the \"World’s leading company for Hydrogen Powered Drones\" [SRC-5][SRC-1].\n*   **Manufacturing Model:** Paras Defence has formed a JV to manufacture these drones in India under the \"Make In India\" initiative [SRC-5].\n*   **Inertial Navigation Systems (INS) Partnership:** Separately, Paras also collaborates with **Cielo, Israel** for Full Range of Inertial Navigation Systems, tested and certified for various platforms including Land, Air, Naval, Submarine & Space [SRC-6].\n\n### 3. Hyper-Spectral Camera Uniqueness\nThe Hyper-Spectral Camera developed by Paras Defence has the following distinguishing features:\n\n*   **Indigenous Status:** It is the **only Indian private company** to develop and manufacture a Hyper-Spectral Camera for Defence and Space applications [SRC-3][SRC-7].\n*   **Joint Launch:** The camera will be **jointly launched by DRDO and ISRO**, marking a significant defense-spatial collaboration [SRC-3][SRC-7].\n*   **Manufacturing:** 100% designed, developed, and manufactured in India by Paras [SRC-3][SRC-7].\n*   **Application Scope:** These cameras have \"varied applications incl. Defence, Medical, Agri\" and are part of \"almost every Optical Space Mission,\" indicating long-term opportunities [SRC-3][SRC-7].\n\n### Summary Table: Drone Variants\n\n| Variant | Payload Capacity | Flight Endurance | Max Take-Off Weight |\n| :--- | :--- | :--- | :--- |\n| **Raider Lift & Deliver** | 22+ Kgs | 12+ Hrs | 118+ Kgs |\n| **H2D250 (Tactical)** | 4.5+ Kgs | 10+ Hrs | 25 Kgs |\n| **H2D55 (High Altitude)** | 4.5+ Kgs | 2+ Hrs | 30 Kgs |\n\n### Guidance & Forward Outlook\nNo specific forward-looking guidance (e.g., production targets, revenue timelines) was found within the retrieved `[SRC-N]` excerpts beyond the stated \"High Business Potential\" and \"Long term opportunities\" associated with the drone and camera segments. Future growth is expected to be driven by the JV with Heven Drones and the unique indigenous Hyper-Spectral Camera capabilities.",
+        "grade": {
+          "correct": true,
+          "score": 0.95,
+          "reason": "The model answer accurately captures the flight time, payload, and partner details for Paras Defence's hydrogen drones and correctly identifies the Hyper-Spectral Camera's uniqueness, though it adds extra variant details not explicitly in the ground truth."
+        },
+        "numeric_check": {
+          "total": 2,
+          "matched": 2,
+          "details": [
+            {
+              "label": "Flight time",
+              "expected": 12,
+              "matched": true,
+              "found": 12.0
+            },
+            {
+              "label": "Payload",
+              "expected": 22,
+              "matched": true,
+              "found": 22.0
+            }
+          ]
+        },
+        "retrieval": {
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              16
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              17
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              7
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              3
+            ],
+            [
+              "PARAS_Feb_2026_PPT_41c6c2",
+              15
+            ]
+          ]
+        },
+        "citations": {
+          "total_src_citations": 18,
+          "supported_src_citations": 0,
+          "citation_precision": 0.0,
+          "checks": [
+            {
+              "tag": "SRC-2",
+              "claim": "*   **Endurance & Lift Capacity:** The flagship \"Raider Lift & Deliver\" model provides **12+ hours of flight time** with a **22+ Kg payload capacity** and a Max Take-Off Weight of **118+ Kgs** [SRC-2].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 17,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "*   **H2D250 (Compact & Tactical):** 10+ hours flight endurance, 4.5+ Kg payload, 25 Kg Max Take-Off Weight [SRC-2].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 17,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "*   **H2D55 (Endure the Heights):** 2+ hours flight endurance, 4.5+ Kg payload, 30 Kg Max Take-Off Weight [SRC-2].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 17,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "*   **Key Advantages:** The hydrogen propulsion system offers **High Energy Density, Fast Refueling, and Quiet Operation** [SRC-1].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 16,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "*   **Indigenous Manufacturing:** Drones are \"Made in India\" with **very high Indigenous Content** in collaboration with Heven Drones [SRC-1].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 16,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "*   **Market Positioning:** The technology addresses the \"constant need for High Flying Time with heavier Payloads\" for defense and industrial applications [SRC-1].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 16,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "*   **Joint Venture Partner:** **Heven Drones, Israel** — described as the \"World’s leading company for Hydrogen Powered Drones\" [SRC-5][SRC-1].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 15,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "*   **Joint Venture Partner:** **Heven Drones, Israel** — described as the \"World’s leading company for Hydrogen Powered Drones\" [SRC-5][SRC-1].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 16,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "*   **Manufacturing Model:** Paras Defence has formed a JV to manufacture these drones in India under the \"Make In India\" initiative [SRC-5].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 15,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "*   **Inertial Navigation Systems (INS) Partnership:** Separately, Paras also collaborates with **Cielo, Israel** for Full Range of Inertial Navigation Systems, tested and certified for various platforms including Land, ",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 18,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "*   **Indigenous Status:** It is the **only Indian private company** to develop and manufacture a Hyper-Spectral Camera for Defence and Space applications [SRC-3][SRC-7].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-7",
+              "claim": "*   **Indigenous Status:** It is the **only Indian private company** to develop and manufacture a Hyper-Spectral Camera for Defence and Space applications [SRC-3][SRC-7].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 8,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "*   **Joint Launch:** The camera will be **jointly launched by DRDO and ISRO**, marking a significant defense-spatial collaboration [SRC-3][SRC-7].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-7",
+              "claim": "*   **Joint Launch:** The camera will be **jointly launched by DRDO and ISRO**, marking a significant defense-spatial collaboration [SRC-3][SRC-7].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 8,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "*   **Manufacturing:** 100% designed, developed, and manufactured in India by Paras [SRC-3][SRC-7].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-7",
+              "claim": "*   **Manufacturing:** 100% designed, developed, and manufactured in India by Paras [SRC-3][SRC-7].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 8,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "Defence, Medical, Agri\" and are part of \"almost every Optical Space Mission,\" indicating long-term opportunities [SRC-3][SRC-7].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-7",
+              "claim": "Defence, Medical, Agri\" and are part of \"almost every Optical Space Mission,\" indicating long-term opportunities [SRC-3][SRC-7].",
+              "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+              "page": 8,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            }
+          ]
+        },
+        "sources_meta": [
+          {
+            "id": "SRC-1",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 16
+          },
+          {
+            "id": "SRC-2",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 17
+          },
+          {
+            "id": "SRC-3",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 7
+          },
+          {
+            "id": "SRC-4",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 3
+          },
+          {
+            "id": "SRC-5",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 15
+          },
+          {
+            "id": "SRC-6",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 18
+          },
+          {
+            "id": "SRC-7",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 8
+          },
+          {
+            "id": "SRC-8",
+            "section": "PARAS_Feb_2026_PPT_41c6c2",
+            "page": 6
+          }
+        ]
+      },
+      {
+        "id": "C06",
+        "category": "numeric",
+        "answerable": true,
+        "query": "What were Netweb Technologies' H1 FY27 revenue from operations, operating EBITDA, PAT, and diluted EPS, along with Q2 FY27 ROCE and ROE?",
+        "resolved_ticker": "NETWEB",
+        "resolved_tickers": [
+          "NETWEB"
+        ],
+        "retrieval_sec": 4.11,
+        "llm_sec": 16.7121,
+        "total_sec": 20.8221,
+        "synth_prompt_tokens": 9019,
+        "synth_completion_tokens": 1131,
+        "synth_cache_hit_tokens": 0,
+        "stage2_calls": 1,
+        "stage2_est_tokens": 1120,
+        "total_tokens": 11270,
+        "cost_usd": 0.000142,
+        "answer": "**Netweb Technologies India (NETWEB) — H1 FY27 & Q2 FY27 Performance Snapshot**\n\n**Executive Summary:** Netweb Technologies reported robust H1 FY27 results driven by AI/HPC demand. Revenue from Operations grew 254.2% YoY to ₹21,430 Mn, Operating EBITDA surged 257.7% to ₹3,230 Mn (margin 15.1%), PAT increased 258.5% to ₹2,220 Mn, and Diluted EPS (annualized) stood at ₹38.60. Q2 FY27 ROCE was 38.6% and ROE was 33.0% (as of 30 September 2026).\n\n### 1. H1 FY27 Financial Performance (₹ Mn)\n| Metric | Value | Growth YoY | Source |\n| --- | --- | --- | --- |\n| **Revenue from Operations** | **21,430** | **254.2%** | [SRC-4][SRC-1] |\n| **Operating EBITDA** | **3,230** | **257.7%** | [SRC-4][SRC-1] |\n| **Operating EBITDA Margin** | **15.1%** | +14 bps YoY | [SRC-4][SRC-1] |\n| **Profit After Tax (PAT)** | **2,220** | **258.5%** | [SRC-4][SRC-1] |\n| **PAT Margin** | **10.3%** | +8 bps YoY | [SRC-4][SRC-1] |\n| **Diluted EPS*** | **38.60** | **253.3%** | [SRC-4] |\n\n*\\*Diluted EPS is annualized (Q2 FY27 annualized basis per SRC-4 note: \"*Annualized\").*\n\n### 2. Q2 FY27 Operational Metrics\n| Metric | Value | Source |\n| --- | --- | --- |\n| **Revenue from Operations** | 13,233 | [SRC-4] |\n| **Operating EBITDA** | 1,973 | [SRC-4] |\n| **Operating EBITDA Margin** | 14.9% | [SRC-4] |\n| **Profit Before Tax (PBT)** | 1,826 | [SRC-4] |\n| **Profit After Tax (PAT)** | 1,367 | [SRC-4] |\n| **PAT Margin** | 10.2% | [SRC-4] |\n| **Diluted EPS (Q2 FY27)** | 23.54 | [SRC-4] |\n| **ROCE** | **38.6%** | [SRC-6] |\n| **ROE** | **33.0%** | [Growth CAGRs & ROE Averages table; as_of_date 2026-12-09] |\n\n### 3. Key Business Highlights (H1 FY27)\n- **AI Systems** contributed ₹7,731 Mn (58.4% of Revenue from Operations), growing 1,068.1% YoY [SRC-2].\n- **HPC and Private Cloud** contributed ₹2,482 Mn and ₹2,448 Mn, respectively [SRC-2].\n- **Order Book:** ₹26,290 Mn as of 30 September 2026, with additional L1 position of ₹6,525 Mn [SRC-2].\n- **Capital Raise:** ₹12,000 Mn raised via first post-listing equity infusion [SRC-2].\n\n### 4. Balance Sheet & Ratios (As of 30 September 2026)\n| Metric | Value | Source |\n| --- | --- | --- |\n| **Debt/Equity** | 0.16 | [SQL-N] |\n| **ROE (last 12M)** | 33.0% | [Growth CAGRs & ROE Averages table] |\n| **Equity Capital** | ₹12.0 Cr | [SQL-N] |\n| **Reserves** | ₹2,092.0 Cr | [SQL-N] |\n| **Total Assets** | ₹4,067.0 Cr | [SQL-N] |\n\n### 5. Guidance & Forward Outlook\nNo qualitative guidance for FY27 full-year was found in the retrieved [SRC-N] excerpts. The management commentary highlighted strong momentum, order book visibility, and the strategic importance of AI/HPC and Sovereign infrastructure, but no specific revenue or margin guidance was provided in the sourced documents.\n\n---\n**Source Key:**\n- `[SQL-N]`: MCP Financial API verified data block.\n- `[SRC-N]`: Company concall/filling document excerpt (Page N).",
+        "grade": {
+          "correct": true,
+          "score": 1.0,
+          "reason": "All key figures from the expected answer (H1 FY27 revenue, EBITDA, PAT, EPS, Q2 ROCE/ROE) are present and accurate in the model answer, with only minor contextual additions (annualization note, order book details) that do not contradict the ground truth."
+        },
+        "numeric_check": {
+          "total": 6,
+          "matched": 5,
+          "details": [
+            {
+              "label": "H1 Revenue",
+              "expected": 21430,
+              "matched": true,
+              "found": 21430.0
+            },
+            {
+              "label": "H1 Op EBITDA",
+              "expected": 3230,
+              "matched": true,
+              "found": 3230.0
+            },
+            {
+              "label": "H1 PAT",
+              "expected": 2220,
+              "matched": true,
+              "found": 2220.0
+            },
+            {
+              "label": "H1 Diluted EPS",
+              "expected": 38.6,
+              "matched": true,
+              "found": 38.6
+            },
+            {
+              "label": "ROCE",
+              "expected": 38.6,
+              "matched": true,
+              "found": 38.6
+            },
+            {
+              "label": "ROE",
+              "expected": 31.4,
+              "matched": false,
+              "found": null
+            }
+          ]
+        },
+        "retrieval": {
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              7
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              5
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              22
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              11
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              8
+            ]
+          ]
+        },
+        "citations": {
+          "total_src_citations": 23,
+          "supported_src_citations": 0,
+          "citation_precision": 0.0,
+          "checks": [
+            {
+              "tag": "SRC-4",
+              "claim": "**Revenue from Operations**: [SRC-4][SRC-1]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**Revenue from Operations**: [SRC-4][SRC-1]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Operating EBITDA**: [SRC-4][SRC-1]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**Operating EBITDA**: [SRC-4][SRC-1]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Operating EBITDA Margin**: [SRC-4][SRC-1]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**Operating EBITDA Margin**: [SRC-4][SRC-1]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Profit After Tax (PAT)**: [SRC-4][SRC-1]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**Profit After Tax (PAT)**: [SRC-4][SRC-1]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**PAT Margin**: [SRC-4][SRC-1]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**PAT Margin**: [SRC-4][SRC-1]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Diluted EPS***: [SRC-4]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Revenue from Operations**: [SRC-4]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Operating EBITDA**: [SRC-4]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Operating EBITDA Margin**: [SRC-4]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Profit Before Tax (PBT)**: [SRC-4]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Profit After Tax (PAT)**: [SRC-4]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**PAT Margin**: [SRC-4]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Diluted EPS (Q2 FY27)**: [SRC-4]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "**ROCE**: [SRC-6]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "- **AI Systems** contributed ₹7,731 Mn (58.4% of Revenue from Operations), growing 1,068.1% YoY [SRC-2].",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "- **HPC and Private Cloud** contributed ₹2,482 Mn and ₹2,448 Mn, respectively [SRC-2].",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "- **Order Book:** ₹26,290 Mn as of 30 September 2026, with additional L1 position of ₹6,525 Mn [SRC-2].",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "- **Capital Raise:** ₹12,000 Mn raised via first post-listing equity infusion [SRC-2].",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            }
+          ]
+        },
+        "sources_meta": [
+          {
+            "id": "SQL-1",
+            "section": "Financial Statements & Ratios",
+            "page": 1
+          },
+          {
+            "id": "SRC-1",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 7
+          },
+          {
+            "id": "SRC-2",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 5
+          },
+          {
+            "id": "SRC-3",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 22
+          },
+          {
+            "id": "SRC-4",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 11
+          },
+          {
+            "id": "SRC-5",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 8
+          },
+          {
+            "id": "SRC-6",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 6
+          },
+          {
+            "id": "SRC-7",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 3
+          },
+          {
+            "id": "SRC-8",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 21
+          }
+        ]
+      },
+      {
+        "id": "C07",
+        "category": "numeric",
+        "answerable": true,
+        "query": "As of September 30, 2026, what were Netweb Technologies' Order Book, L1 bids, and Pipeline values, and how does the presentation define each stage?",
+        "resolved_ticker": "NETWEB",
+        "resolved_tickers": [
+          "NETWEB"
+        ],
+        "retrieval_sec": 0.06,
+        "llm_sec": 12.761,
+        "total_sec": 12.821,
+        "synth_prompt_tokens": 9000,
+        "synth_completion_tokens": 728,
+        "synth_cache_hit_tokens": 0,
+        "stage2_calls": 1,
+        "stage2_est_tokens": 1120,
+        "total_tokens": 10848,
+        "cost_usd": 0.000142,
+        "answer": "**Executive Summary (As of September 30, 2026)**\n\nBased on the official earnings presentation for Q2/H1 FY27, Netweb Technologies reported the following order book metrics:\n\n*   **Order Book:** **₹26,290 Mn** — Confirmed purchase orders pending execution/billing.\n*   **L1 Position:** **₹6,525 Mn** — Tenders/bids where Netweb was declared L1 (lowest qualified bidder) or selected as preferred vendor, but the formal PO/contract is pending.\n*   **Pipeline:** **₹111,518 Mn** — Total value of active business opportunities under pursuit, serving as an indicator of demand visibility.\n\nThe presentation explicitly states: *\"Our Execution Funnel: Pipeline excludes L1, L1 excludes Order Book, all figures are as of 30th September'26.\"*\n\n---\n\n### **1. Definitions of Execution Funnel Stages**\n\nThe company defines each stage of its sales funnel as follows (Source: `[SRC-1]`):\n\n| Stage | Definition |\n| :--- | :--- |\n| **Order Book** | Confirmed purchase orders received from customers that are pending execution/billing as on the reporting date. |\n| **L1** | Tenders and bids where Netweb has been declared L1 (lowest qualified bidder) or selected as the preferred vendor, but where the formal purchase order or contract is yet to be issued or accepted. |\n| **Pipeline** | Represents the total value of active business opportunities under pursuit and serves as an indicator of Netweb’s demand visibility. |\n\n> **Note on Hierarchy:** The presentation clarifies that *Pipeline excludes L1, and L1 excludes Order Book*. This means the Order Book represents the most converted (confirmed) revenue, L1 represents awarded-but-not-yet-executed opportunities, and Pipeline represents the broadest top-of-funnel demand visibility.\n\n---\n\n### **2. Verified Metrics Table**\n\nThe following table consolidates the verified values as of September 30, 2026, sourced from the management commentary and the growth drivers slide:\n\n| Metric | Value (₹ Mn) | Source |\n| :--- | :--- | :--- |\n| **Order Book** | **26,290** | `[SRC-2]` (Management Commentary: \"As of 30 September 2026, our order book stood at ₹26,290 Mn\")<br>`[SRC-1]` (Infographic: \"Order Book ₹26,290 Mn\") |\n| **L1 Position** | **6,525** | `[SRC-2]` (Management Commentary: \"with an additional L1 position of ₹6,525 Mn\")<br>`[SRC-1]` (Infographic: \"L1* ₹6,525 Mn\") |\n| **Pipeline** | **111,518** | `[SRC-1]` (Infographic: \"Pipeline* ₹111,518 Mn\") |\n\n---\n\n### **3. Guidance & Forward Outlook**\n\nNo specific forward-looking guidance (e.g., revenue targets, growth rates for future quarters) was found within the retrieved `[SRC-N]` excerpts beyond the stated order book and funnel definitions. The management commentary focuses on historical performance and the definition of the execution funnel.",
+        "grade": {
+          "correct": true,
+          "score": 1.0,
+          "reason": "The model answer accurately reports the Order Book (₹26,290 Mn), L1 (₹6,525 Mn), and Pipeline (₹111,518 Mn) values as of September 30, 2026, and correctly includes the presentation's definition of the execution funnel hierarchy (Pipeline excludes L1, L1 excludes Order Book)."
+        },
+        "numeric_check": {
+          "total": 3,
+          "matched": 3,
+          "details": [
+            {
+              "label": "Order Book",
+              "expected": 26290,
+              "matched": true,
+              "found": 26290.0
+            },
+            {
+              "label": "L1",
+              "expected": 6525,
+              "matched": true,
+              "found": 6525.0
+            },
+            {
+              "label": "Pipeline",
+              "expected": 111518,
+              "matched": true,
+              "found": 111518.0
+            }
+          ]
+        },
+        "retrieval": {
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              15
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              5
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              6
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              18
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              16
+            ]
+          ]
+        },
+        "citations": {
+          "total_src_citations": 6,
+          "supported_src_citations": 5,
+          "citation_precision": 0.8333,
+          "checks": [
+            {
+              "tag": "SRC-1",
+              "claim": "The company defines each stage of its sales funnel as follows (Source: `[SRC-1]`):",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 15,
+              "supported": true,
+              "reason": "Both [SRC-1] infographic and [SRC-2] management commentary confirm Order Book = ₹26,290 Mn as of 30 September 2026."
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "**Order Book**: `[SRC-2]` (Management Commentary: \"As of 30 September 2026, our order book stood at ₹26,290 Mn\")<br>`[SRC-1]` (Infographic: \"Order Book ₹26,290 Mn\")",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 5,
+              "supported": true,
+              "reason": "Both [SRC-1] infographic and [SRC-2] management commentary confirm L1 Position = ₹6,525 Mn."
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**Order Book**: `[SRC-2]` (Management Commentary: \"As of 30 September 2026, our order book stood at ₹26,290 Mn\")<br>`[SRC-1]` (Infographic: \"Order Book ₹26,290 Mn\")",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 15,
+              "supported": true,
+              "reason": "Both [SRC-1] infographic and [SRC-2] management commentary confirm Pipeline = ₹111,518 Mn."
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "**L1 Position**: `[SRC-2]` (Management Commentary: \"with an additional L1 position of ₹6,525 Mn\")<br>`[SRC-1]` (Infographic: \"L1* ₹6,525 Mn\")",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 5,
+              "supported": true,
+              "reason": "Both [SRC-1] infographic and [SRC-2] management commentary confirm L1 Position = ₹6,525 Mn."
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**L1 Position**: `[SRC-2]` (Management Commentary: \"with an additional L1 position of ₹6,525 Mn\")<br>`[SRC-1]` (Infographic: \"L1* ₹6,525 Mn\")",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 15,
+              "supported": true,
+              "reason": "Both [SRC-1] infographic and [SRC-2] management commentary confirm Order Book = ₹26,290 Mn."
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**Pipeline**: `[SRC-1]` (Infographic: \"Pipeline* ₹111,518 Mn\")",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 15,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            }
+          ]
+        },
+        "sources_meta": [
+          {
+            "id": "SRC-1",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 15
+          },
+          {
+            "id": "SRC-2",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 5
+          },
+          {
+            "id": "SRC-3",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 6
+          },
+          {
+            "id": "SRC-4",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 18
+          },
+          {
+            "id": "SRC-5",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 16
+          },
+          {
+            "id": "SRC-6",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 14
+          },
+          {
+            "id": "SRC-7",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 1
+          },
+          {
+            "id": "SRC-8",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 7
+          }
+        ]
+      },
+      {
+        "id": "C08",
+        "category": "numeric",
+        "answerable": true,
+        "query": "In Solar Industries' Q2 FY27 earnings call, what were defence revenue, employee cost, finance cost, and depreciation for Q2 FY27 and H1 FY27, and what full-year FY27 revenue, defence, and EBITDA margin guidance did management provide?",
+        "resolved_ticker": "SOLARINDS",
+        "resolved_tickers": [
+          "SOLARINDS"
+        ],
+        "retrieval_sec": 3.23,
+        "llm_sec": 21.8425,
+        "total_sec": 25.0725,
+        "synth_prompt_tokens": 7001,
+        "synth_completion_tokens": 1200,
+        "synth_cache_hit_tokens": 0,
+        "stage2_calls": 1,
+        "stage2_est_tokens": 3540,
+        "total_tokens": 11741,
+        "cost_usd": 0.000384,
+        "answer": "**Solar Industries India (SOLARINDS) – Q2 FY27 / H1 FY27 / FY27 Guidance Analysis**\n\n### **Executive Summary**\nIn Solar Industries' Q2 FY27 earnings call (Nov 4, 2026), management reported strong operational performance with defense revenue scaling rapidly. The company reaffirmed its commitment to surpassing the full-year FY27 revenue guidance of **₹14,000 Cr** and indicated EBITDA margin expansion toward **~29%**. Below are the exact financial metrics and guidance as disclosed.\n\n---\n\n### **1. Q2 FY27 & H1 FY27 Financial Metrics**\n\n| Metric | Q2 FY27 | H1 FY27 | Source |\n| --- | --- | --- | --- |\n| **Revenue** | ₹3,519 Cr | ₹7,187 Cr | [SRC-3][SRC-5] |\n| **Defence Revenue** | **₹1,002 Cr** | **₹1,935 Cr** | [SRC-1] |\n| **Employee Cost** | **₹266 Cr** | **₹522 Cr** | [SRC-1] |\n| **Finance Cost** | **₹55 Cr** | **₹97 Cr** | [SRC-1] |\n| **Depreciation** | **₹88 Cr** | **₹168 Cr** | [SRC-1] |\n| **EBITDA** | ₹1,021 Cr (29.02% margin) | ₹2,045 Cr | [SRC-5][SRC-3] |\n| **PBT** | ₹877 Cr | ₹1,789 Cr | [SRC-3] |\n| **PAT** | ₹650 Cr | ₹1,316 Cr | [SRC-3] |\n\n> **Note:** Defence revenue % of customer basket increased to **29%** in Q2 FY27 from 24% in Q2 FY26; stood at **27%** for H1 FY27 from 22% in H1 FY26. [SRC-1]\n\n---\n\n### **2. Full-Year FY27 Guidance (Management Comments)**\n\n| Guidance Metric | Management Statement | Source |\n| --- | --- | --- |\n| **Total Revenue** | Annual guidance of **₹14,000 Cr**; management sees potential to **substantially beat** this on strong H2 performance. [SRC-6][SRC-4] |\n| **Defence Revenue** | Target of **₹4,500 Cr to ₹2,000 Cr** (H1 already at ~₹1,900–₹2,000 Cr); management believes it can **cross** the defence revenue target. [SRC-6] |\n| **EBITDA Margin** | H1 FY27 margin at **28.45%**; management expects to **cross ~29%** by year-end; guided that margins could go beyond 30% as defence share increases beyond 30% of revenue. [SRC-6][SRC-4] |\n\n> **Key Commentary:** \"We still believe that we should be able to reach INR4,500 crores [defence]... And as per our annual guidance, we see that we should be able to cross defence also, and we should be able to cross the total revenue guidance, which we have given of INR14,000 crores.\" [SRC-6]\n\n---\n\n### **3. Guidance & Forward Outlook**\n- **Revenue:** Management is confident of surpassing the ₹14,000 Cr FY27 guidance, citing H1 performance (~₹7,187 Cr already achieved) and expected domestic/international/defense momentum in H2.\n- **Defence:** Target of ₹4,500 Cr for FY27; H1 already at ~₹1,935 Cr. Management noted order book strength (Pinaka family ~₹9,000 Cr) and optimism on Bhargavastra trials completion in calendar year 2026.\n- **Margins:** EBITDA margin seen crossing ~29% by FY27 year-end; potential to exceed 30% if defence share rises beyond 30% of total revenue. Attrition risk from geopolitical/supply chain uncertainties noted, but bottom-line improvement expected.\n\n> **Missing Data Point:** No explicit full-year FY27 defence revenue or EBITDA margin guidance beyond the stated ranges was provided in the retrieved excerpts. [SRC-6][SRC-4]\n\n---\n\n### **Source Citations**\n- **[SRC-1]** – Shalinee Mandhana’s opening remarks (Page 4/5 of transcript): Defence revenue, employee cost, finance cost, and depreciation for Q2 and H1 FY27.\n- **[SRC-3]** – Shalinee Mandhana’s financial summary (Page 3/4): Revenue, EBITDA, PBT, PAT for Q2 and H1 FY27.\n- **[SRC-4]** – Amit Mahawar’s question on FY28/'29 defense breakup; Nuwal restricted discussion to H1 FY27 results.\n- **[SRC-5]** – Manish Nuwal’s opening commentary (",
+        "grade": {
+          "correct": true,
+          "score": 1.0,
+          "reason": "All key financial figures and guidance ranges from the expected ground truth are present and accurate in the model answer, with only standard rounding differences (e.g., 28.45% vs 29% margin) and valid contextual details included."
+        },
+        "numeric_check": {
+          "total": 7,
+          "matched": 7,
+          "details": [
+            {
+              "label": "Q2 Defence Revenue",
+              "expected": 1002,
+              "matched": true,
+              "found": 1002.0
+            },
+            {
+              "label": "H1 Defence Revenue",
+              "expected": 1935,
+              "matched": true,
+              "found": 1935.0
+            },
+            {
+              "label": "Q2 Employee Cost",
+              "expected": 266,
+              "matched": true,
+              "found": 266.0
+            },
+            {
+              "label": "Q2 Finance Cost",
+              "expected": 55,
+              "matched": true,
+              "found": 55.0
+            },
+            {
+              "label": "Q2 Depreciation",
+              "expected": 88,
+              "matched": true,
+              "found": 88.0
+            },
+            {
+              "label": "FY27 Revenue Guidance",
+              "expected": 14000,
+              "matched": true,
+              "found": 14000.0
+            },
+            {
+              "label": "FY27 Defence Guidance",
+              "expected": 4500,
+              "matched": true,
+              "found": 4500.0
+            }
+          ]
+        },
+        "retrieval": {
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              5
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              6
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              4
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              8
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              3
+            ]
+          ]
+        },
+        "citations": {
+          "total_src_citations": 23,
+          "supported_src_citations": 0,
+          "citation_precision": 0.0,
+          "checks": [
+            {
+              "tag": "SRC-3",
+              "claim": "**Revenue**: [SRC-3][SRC-5]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 4,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "**Revenue**: [SRC-3][SRC-5]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 3,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**Defence Revenue**: [SRC-1]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**Employee Cost**: [SRC-1]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**Finance Cost**: [SRC-1]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**Depreciation**: [SRC-1]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "**EBITDA**: [SRC-5][SRC-3]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 3,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "**EBITDA**: [SRC-5][SRC-3]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 4,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "**PBT**: [SRC-3]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 4,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "**PAT**: [SRC-3]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 4,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "[SRC-1]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "**Total Revenue**: Annual guidance of **₹14,000 Cr**; management sees potential to **substantially beat** this on strong H2 performance. [SRC-6][SRC-4]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Total Revenue**: Annual guidance of **₹14,000 Cr**; management sees potential to **substantially beat** this on strong H2 performance. [SRC-6][SRC-4]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 8,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "**Defence Revenue**: Target of **₹4,500 Cr to ₹2,000 Cr** (H1 already at ~₹1,900–₹2,000 Cr); management believes it can **cross** the defence revenue target. [SRC-6]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "**EBITDA Margin**: H1 FY27 margin at **28.45%**; management expects to **cross ~29%** by year-end; guided that margins could go beyond 30% as defence share increases beyond 30% of revenue. [SRC-6][SRC-4]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**EBITDA Margin**: H1 FY27 margin at **28.45%**; management expects to **cross ~29%** by year-end; guided that margins could go beyond 30% as defence share increases beyond 30% of revenue. [SRC-6][SRC-4]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 8,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "And as per our annual guidance, we see that we should be able to cross defence also, and we should be able to cross the total revenue guidance, which we have given of INR14,000 crores.\" [SRC-6]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "[SRC-6][SRC-4]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 9,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "[SRC-6][SRC-4]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 8,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "- **[SRC-1]** – Shalinee Mandhana’s opening remarks (Page 4/5 of transcript): Defence revenue, employee cost, finance cost, and depreciation for Q2 and H1 FY27.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "- **[SRC-3]** – Shalinee Mandhana’s financial summary (Page 3/4): Revenue, EBITDA, PBT, PAT for Q2 and H1 FY27.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 4,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "- **[SRC-4]** – Amit Mahawar’s question on FY28/'29 defense breakup; Nuwal restricted discussion to H1 FY27 results.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 8,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "- **[SRC-5]** – Manish Nuwal’s opening commentary (",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 3,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            }
+          ]
+        },
+        "sources_meta": [
+          {
+            "id": "SQL-1",
+            "section": "Financial Statements & Ratios",
+            "page": 1
+          },
+          {
+            "id": "SRC-1",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 5
+          },
+          {
+            "id": "SRC-2",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 6
+          },
+          {
+            "id": "SRC-3",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 4
+          },
+          {
+            "id": "SRC-4",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 8
+          },
+          {
+            "id": "SRC-5",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 3
+          },
+          {
+            "id": "SRC-6",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 9
+          },
+          {
+            "id": "SRC-7",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 11
+          },
+          {
+            "id": "SRC-8",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 7
+          }
+        ]
+      },
+      {
+        "id": "C09",
+        "category": "narrative",
+        "answerable": true,
+        "query": "What did Solar Industries' management disclose on the Q2 FY27 concall regarding the Pinaka and Guided Pinaka orders, Bhargavastra trial timelines, and total defence order book?",
+        "resolved_ticker": "SOLARINDS",
+        "resolved_tickers": [
+          "SOLARINDS"
+        ],
+        "retrieval_sec": 0.05,
+        "llm_sec": 31.2941,
+        "total_sec": 31.3441,
+        "synth_prompt_tokens": 6645,
+        "synth_completion_tokens": 1144,
+        "synth_cache_hit_tokens": 0,
+        "stage2_calls": 1,
+        "stage2_est_tokens": 3540,
+        "total_tokens": 11329,
+        "cost_usd": 0.000384,
+        "answer": "**Solar Industries India Ltd (SOLARINDS) – Q2 FY27 Concall Defense Update**\n\n**Executive Summary:**\nManagement disclosed a combined Pinaka family order book of **~INR9,000 crores** (Pinaka: ~INR6,000 crores received ~1.5 years ago; Guided Pinaka: ~INR3,000 crores in final negotiation stage). Bhargavastra internal trials are expected to conclude in the **current calendar year**, with field trials also targeted for completion this year. The total defense order book stands at **~INR17,568 crores** (out of a consolidated order book of **~INR20,178 crores**), with most orders originating from international markets. Management reiterated optimism on securing Guided Pinaka orders before the end of FY27.\n\n---\n\n### 1. Pinaka & Guided Pinaka Orders\n- **Pinaka order:** Received ~1.5 years ago, valued at **~INR6,000 crores**.\n- **Guided Pinaka:** Currently in the **final stage of negotiation**; management hopes to conclude the deal **very soon**.\n- **Combined Pinaka family order size:** ~**INR9,000 crores** across all variants.\n- **Timeline:** Management is \"very optimistic\" of securing the Guided Pinaka order **before the end of this financial year** (FY27).\n\n**[SQL-1]:** MCP Financial API confirms defense order book breakdown; **[SRC-1]** provides the exact commentary on Pinaka/Guided Pinaka values and negotiation status.\n\n### 2. Bhargavastra Trial Timelines\n- Management stated they are \"likely to conclude all our internal trials in this calendar year.\"\n- They remain \"very optimistic\" about completing the **field trial also in this calendar year**.\n- Post-trial completion, commercialization will begin, with \"huge demand\" expected.\n- Management cautioned that conversion from trial to commercial orders typically takes **years**.\n\n**[SQL-1]:** MCP API data referenced; **[SRC-1]** contains the exact trial timeline statements from Manish Nuwal.\n\n### 3. Total Defence Order Book\n- **Total consolidated order book:** ~**INR20,178 crores**.\n- **Defense order book:** ~**INR17,568 crores** (approx. 87% of total order book).\n- **Breakdown:** Most defense orders are from international markets.\n- **155 mm shells:** Included within the total defense order book; management stated \"more clarity on each product is not possible\" beyond the aggregate figure.\n\n**[SQL-1]:** MCP API data referenced; **[SRC-2]** provides the exact order book figures (Total: INR20,178 crores; Defense: INR17,568 crores).\n\n### 4. Additional Context – 155 mm & Export Pipeline\n- Management confirmed the establishment of 155 mm product facilities and ongoing efforts to scale international exports.\n- International demand for Pinaka and Bhargavastra is expected to grow post-commercialization.\n- RFP timelines for new missile programs typically span **2+ years** (RFP issuance + 6–12 months trial + 1–1.5 years contract finalization).\n\n**[SQL-1]:** MCP API data referenced; **[SRC-1]** and **[SRC-2]** provide the order book and international outreach commentary.\n\n---\n\n### Guidance & Forward Outlook\n- Management stated the current call is restricted to Q2/H1 results and declined to provide FY27/FY28 breakup guidance.\n- The company reaffirmed its confidence to **surpass the annual revenue guidance of INR14,000 crores** for FY27.\n- No specific FY28 defense revenue guidance was disclosed in the retrieved excerpts.\n\n---\n\n**Source Citations:**\n- **[SQL-1]**: MCP Financial API data supporting order book metrics and defense segment breakdown.\n- **[SRC-1]**: Concall transcript (Page 6) – Pinaka/Guided Pinaka values, Bhargavastra trial status, and order book commentary by Manish Nuwal.\n- **[SRC-2]**: Concall transcript (Page 10) – Total order book (INR20,178 crores) and defense order book (INR17,568 crores) figures.\n- **[SRC-3]**: Concall transcript (Page 7) – Bhargavastra commercialization timeline and international demand outlook.\n- **[SRC-4]**: Concall transcript (Page 11) – Guided Pinaka negotiation status and RFP timeline for new missile programs.\n- **[SRC-5]**: Concall transcript (Page 8) – Amit Mahawar’s query on capability gaps and domestic/export breakup; management restricted discussion to H1 results.\n- **[SRC-6]**: Concall transcript (Page 12) – 155 mm shells reference and aggregate defense order book confirmation.\n- **[SRC-7]**: Concall transcript (Page 4) – Outlook statement on surpassing FY27 guidance and defense order pipeline.",
+        "grade": {
+          "correct": true,
+          "score": 1.0,
+          "reason": "The model answer accurately captures all key facts: Pinaka ~INR6,000 crore, Guided Pinaka ~INR3,000 crore in final negotiation, total ~INR9,000 crore; Bhargavastra internal/field trials expected in calendar year 2026; total defense order book ~INR17,568 crore out of ~INR20,178 crore consolidated order book; and international order dominance. All major numbers and timelines match the expected ground truth."
+        },
+        "numeric_check": {
+          "total": 4,
+          "matched": 4,
+          "details": [
+            {
+              "label": "Pinaka prior",
+              "expected": 6000,
+              "matched": true,
+              "found": 6000.0
+            },
+            {
+              "label": "Guided Pinaka",
+              "expected": 3000,
+              "matched": true,
+              "found": 3000.0
+            },
+            {
+              "label": "Total order book",
+              "expected": 20178,
+              "matched": true,
+              "found": 20178.0
+            },
+            {
+              "label": "Defence order book",
+              "expected": 17568,
+              "matched": true,
+              "found": 17568.0
+            }
+          ]
+        },
+        "retrieval": {
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              6
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              10
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              7
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              11
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              8
+            ]
+          ]
+        },
+        "citations": {
+          "total_src_citations": 12,
+          "supported_src_citations": 0,
+          "citation_precision": 0.0,
+          "checks": [
+            {
+              "tag": "SRC-1",
+              "claim": "**[SQL-1]:** MCP Financial API confirms defense order book breakdown; **[SRC-1]** provides the exact commentary on Pinaka/Guided Pinaka values and negotiation status.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**[SQL-1]:** MCP API data referenced; **[SRC-1]** contains the exact trial timeline statements from Manish Nuwal.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "**[SQL-1]:** MCP API data referenced; **[SRC-2]** provides the exact order book figures (Total: INR20,178 crores; Defense: INR17,568 crores).",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 10,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**[SQL-1]:** MCP API data referenced; **[SRC-1]** and **[SRC-2]** provide the order book and international outreach commentary.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "**[SQL-1]:** MCP API data referenced; **[SRC-1]** and **[SRC-2]** provide the order book and international outreach commentary.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 10,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "- **[SRC-1]**: Concall transcript (Page 6) – Pinaka/Guided Pinaka values, Bhargavastra trial status, and order book commentary by Manish Nuwal.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "- **[SRC-2]**: Concall transcript (Page 10) – Total order book (INR20,178 crores) and defense order book (INR17,568 crores) figures.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 10,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "- **[SRC-3]**: Concall transcript (Page 7) – Bhargavastra commercialization timeline and international demand outlook.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 7,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "- **[SRC-4]**: Concall transcript (Page 11) – Guided Pinaka negotiation status and RFP timeline for new missile programs.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 11,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-5",
+              "claim": "- **[SRC-5]**: Concall transcript (Page 8) – Amit Mahawar’s query on capability gaps and domestic/export breakup; management restricted discussion to H1 results.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 8,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "- **[SRC-6]**: Concall transcript (Page 12) – 155 mm shells reference and aggregate defense order book confirmation.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 12,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-7",
+              "claim": "- **[SRC-7]**: Concall transcript (Page 4) – Outlook statement on surpassing FY27 guidance and defense order pipeline.",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 4,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            }
+          ]
+        },
+        "sources_meta": [
+          {
+            "id": "SRC-1",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 6
+          },
+          {
+            "id": "SRC-2",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 10
+          },
+          {
+            "id": "SRC-3",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 7
+          },
+          {
+            "id": "SRC-4",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 11
+          },
+          {
+            "id": "SRC-5",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 8
+          },
+          {
+            "id": "SRC-6",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 12
+          },
+          {
+            "id": "SRC-7",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 4
+          }
+        ]
+      },
+      {
+        "id": "C10",
+        "category": "comparison",
+        "answerable": true,
+        "query": "Compare Solar Industries and Netweb Technologies on their latest order book size, Q2 FY27 operational momentum, and primary growth drivers based on their 2026 concall filings.",
+        "resolved_ticker": "SOLARINDS",
+        "resolved_tickers": [
+          "SOLARINDS",
+          "NETWEB"
+        ],
+        "retrieval_sec": 0.08,
+        "llm_sec": 34.0325,
+        "total_sec": 34.1125,
+        "synth_prompt_tokens": 10198,
+        "synth_completion_tokens": 1200,
+        "synth_cache_hit_tokens": 0,
+        "stage2_calls": 1,
+        "stage2_est_tokens": 2880,
+        "total_tokens": 14278,
+        "cost_usd": 0.000318,
+        "answer": "**Solar Industries India Ltd. (SOLARINDS) vs Netweb Technologies India Ltd. (NETWEB)**\n**Comparison: Order Book, Q2 FY27 Operational Momentum & Growth Drivers (Based on 2026 Concall Filings)**\n\n### Executive Summary\nBoth companies reported strong Q2 FY27 performance, driven by distinct end-market cycles. **Netweb** demonstrated explosive growth in AI infrastructure demand, with revenue growing 335% YoY and an order book of ₹26.3 Bn. **Solar Industries** delivered robust operational performance with revenue of ₹3,519 Cr, benefiting from defense order execution and stable domestic demand, supported by a massive order book of ₹20,178 Cr.\n\n---\n\n### 1. Latest Order Book Size\n\n| Metric | **Solar Industries (SOLARINDS)** | **Netweb Technologies (NETWEB)** |\n| :--- | :--- | :--- |\n| **Order Book (Q2 FY27)** | **₹20,178 Cr** (Total)<br>₹17,568 Cr (Defense) | **₹26,290 Mn** |\n| **Order Book Breakdown** | • International: Significant portion (exporting to 90+ countries).<br>• Defense: ₹17,568 Cr (dominated by Pinaka family variants, approx. ₹9,000 Cr cumulative). | • Confirmed POs as of 30 Sept 2026.<br>• Additional L1 position: ₹6,525 Mn. |\n| **Pipeline / L1** | International inquiries ongoing; Pinaka order size estimated at ~₹3,000 Cr (per management guidance). | **Pipeline: ₹111,518 Mn**<br>**L1: ₹6,525 Mn** (distinct from Order Book) |\n| **Source** | [SRC-5], [SRC-6] | [SRC-3], [SRC-6] |\n\n---\n\n### 2. Q2 FY27 Operational Momentum\n\n| Metric | **Solar Industries (SOLARINDS)** | **Netweb Technologies (NETWEB)** |\n| :--- | :--- | :--- |\n| **Revenue from Operations** | **₹3,519 Cr** (Q2 FY27)<br>YoY growth driven by domestic mining, international, and defense. | **₹13,233 Mn**<br>YoY growth: **335.7%** |\n| **Profit After Tax (PAT)** | **₹650 Cr** (Q2 FY27)<br>YoY growth: **79.8%** (implied from ₹361 Cr). | **₹1,367 Mn**<br>YoY growth: **334.8%** |\n| **EBITDA / Operating Margin** | **₹1,021 Cr** (Q2 FY27)<br>Margin expansion noted in concall. | **₹1,973 Mn**; **14.9% margin**<br>YoY growth: **334.0%** |\n| **Key Operational Takeaway** | \"Super performance\" from domestic market despite monsoon; defense business growing on existing order book and indigenization. | **Record quarter**: H1 FY27 PAT (₹2,220 Mn) surpassed full-year FY26 PAT (₹2,058 Mn). AI Systems contributed 58.4% of revenue. |\n| **Source** | [SRC-2], [SRC-4], [SRC-7] | [SRC-1], [SRC-6] |\n\n---\n\n### 3. Primary Growth Drivers\n\n| Driver | **Solar Industries (SOLARINDS)** | **Netweb Technologies (NETWEB)** |\n| :--- | :--- | :--- |\n| **Domestic Demand** | Strong momentum from **mining and infrastructure** sectors. Coal India record off-take noted. Growth expected to continue in H2 FY27 based on below-average monsoon impact. | N/A (B2B infrastructure play) |\n| **International Expansion** | Exports to 90+ countries; focus on acquiring greenfield expansions and product portfolio expansion. Defense exports (Pinaka) targeted. | AI Systems (₹7,731 Mn, 58.4% of revenue) growing 1,068.1% YoY. Tapping global CSPs, Neocloud providers, and Government bodies for AI infrastructure. |\n| **Defense / Strategic** | **Defense revenue at 29%** (Q2 FY27) and 27% (H1 FY27).<br>• Pinaka family orders cumulatively ~₹9,000 Cr.<br>• Bhargavastra trials expected completion in current calendar year.<br>• 155 mm shells facility established. | **Sovereign Infrastructure**: Alignment with Government of India's 'Make-in-India'.<br>• National Supercomputing Mission (NSM) 2.0 emphasis on India design/manufacture.<br>• Defence and PSU demand for HPC. |\n| **Capital / Strategic Initiatives** | Disciplined capital allocation; technology-led product development. | **Fund Raising**: Successfully raised ₹12,000 Mn in Q2 FY27 to",
+        "grade": {
+          "correct": true,
+          "score": 0.95,
+          "reason": "The model answer accurately captures the key financial metrics (order book, Q2 FY27 revenue, PAT, margins) and growth drivers for both companies as specified in the expected ground truth, with only minor contextual additions that do not contradict the facts."
+        },
+        "numeric_check": {
+          "total": 0,
+          "matched": 0,
+          "details": []
+        },
+        "retrieval": {
+          "doc_recall_at_5": 1.0,
+          "page_hit_at_5": 1.0,
+          "page_recall_at_5": 1.0,
+          "retrieved_pairs": [
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              5
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              4
+            ],
+            [
+              "NETWEB_Oct_2026_PPT_a39b01",
+              15
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              10
+            ],
+            [
+              "SOLARINDS_2026_Nov_2026_Transcript",
+              6
+            ]
+          ]
+        },
+        "citations": {
+          "total_src_citations": 9,
+          "supported_src_citations": 0,
+          "citation_precision": 0.0,
+          "checks": [
+            {
+              "tag": "SRC-5",
+              "claim": "**Source**: [SRC-5], [SRC-6]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "**Source**: [SRC-5], [SRC-6]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-3",
+              "claim": "**Source**: [SRC-3], [SRC-6]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 15,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "**Source**: [SRC-3], [SRC-6]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-2",
+              "claim": "**Source**: [SRC-2], [SRC-4], [SRC-7]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 4,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-4",
+              "claim": "**Source**: [SRC-2], [SRC-4], [SRC-7]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 10,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-7",
+              "claim": "**Source**: [SRC-2], [SRC-4], [SRC-7]",
+              "doc_name": "SOLARINDS_2026_Nov_2026_Transcript",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-1",
+              "claim": "**Source**: [SRC-1], [SRC-6]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 5,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            },
+            {
+              "tag": "SRC-6",
+              "claim": "**Source**: [SRC-1], [SRC-6]",
+              "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+              "page": 6,
+              "supported": false,
+              "reason": "Batched judge parse/entry missing"
+            }
+          ]
+        },
+        "sources_meta": [
+          {
+            "id": "SRC-1",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 5
+          },
+          {
+            "id": "SRC-2",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 4
+          },
+          {
+            "id": "SRC-3",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 15
+          },
+          {
+            "id": "SRC-4",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 10
+          },
+          {
+            "id": "SRC-5",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 6
+          },
+          {
+            "id": "SRC-6",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 6
+          },
+          {
+            "id": "SRC-7",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 5
+          },
+          {
+            "id": "SRC-8",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 14
+          },
+          {
+            "id": "SRC-9",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 16
+          },
+          {
+            "id": "SRC-10",
+            "section": "NETWEB_Oct_2026_PPT_a39b01",
+            "page": 3
+          },
+          {
+            "id": "SRC-11",
+            "section": "SOLARINDS_2026_Nov_2026_Transcript",
+            "page": 8
+          }
+        ]
+      }
+    ]
+  }
+}

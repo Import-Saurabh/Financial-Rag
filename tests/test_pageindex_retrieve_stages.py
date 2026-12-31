@@ -151,6 +151,76 @@ class TestPageIndexRetrieveStages(unittest.TestCase):
         self.assertEqual(chunks[0].page_start, 3)
         self.assertIn("94,000", chunks[0].text)
 
+    def test_stage0_mixed_annual_report_and_quarter_keeps_both(self) -> None:
+        upsert_pageindex_document(
+            wiki_root=self.kb_dir,
+            doc_id="halq2doc",
+            doc_name="HAL_FY26_Q2_Concall",
+            doc_description="HAL Q2 FY26 concall transcript",
+            structure=[
+                {"node_id": "0001", "title": "Q2 FY26 Results", "start_index": 1, "end_index": 1},
+            ],
+            pages=[
+                {"page": 1, "content": "HAL Q2 FY26 revenue grew sharply."},
+            ],
+            file_hash="halq2",
+            symbol="HAL",
+            filing_type="concall",
+            fiscal_year=2026,
+            quarter="Q2",
+        )
+        docs = self.reasoner._route_documents(
+            "Compare HAL FY25 Annual Report against its Q2 FY26 concall",
+            symbol_filter=["HAL"],
+            doc_type="both",
+        )
+        names = {d["doc_name"] for d in docs}
+        self.assertIn("HAL_2025_Annual_Report", names)
+        self.assertIn("HAL_FY26_Q2_Concall", names)
+
+    def test_unit_annotator_converts_millions_to_crores(self) -> None:
+        from rag.fast_pipeline import _annotate_million_units
+
+        note = _annotate_million_units("Order Book ₹26,290 Mn and Revenue ₹13,233 Mn")
+        self.assertIn("26,290 Mn = 2,629 Cr", note)
+        self.assertIn("13,233 Mn = 1,323.3 Cr", note)
+        self.assertEqual(_annotate_million_units("Revenue Rs 5,000 crore"), "")
+
+    def test_strip_image_markdown_and_qa_continuation(self) -> None:
+        from rag.pageindex_tree import _strip_image_markdown
+
+        raw = "![image](C:\\path\\to\\p5_img0.png)\n\n\nOrder book Rs 2,629 Cr.\n![chart](foo.png)"
+        self.assertEqual(_strip_image_markdown(raw), "Order book Rs 2,629 Cr.")
+
+        upsert_pageindex_document(
+            wiki_root=self.kb_dir,
+            doc_id="testq1doc",
+            doc_name="TEST_Q1_Transcript",
+            doc_description="TEST Q1 concall transcript",
+            structure=[
+                {"title": "Q&A", "node_id": "0001", "start_index": 1, "end_index": 3, "summary": "Order book discussion"}
+            ],
+            pages=[
+                {"page": 1, "content": "Subject: Transcript of the Earnings Conference Call held on Aug 2025."},
+                {"page": 2, "content": "Analyst: Could you outline what is the latest order book as of June 30th?"},
+                {"page": 3, "content": "Management: Okay. The order book currently stands at around INR735 crores."},
+            ],
+            file_hash="testq1",
+            symbol="TEST",
+            filing_type="concall",
+            fiscal_year=2026,
+            quarter="Q1",
+        )
+        res = self.reasoner.retrieve(
+            "What is the latest order book?",
+            symbol_filter=["TEST"],
+            top_k=3,
+            use_llm=False,
+        )
+        pages = [c.page_start for c in res.chunks]
+        self.assertIn(3, pages)
+        self.assertNotIn(1, pages[:1])
+
 
 if __name__ == "__main__":
     unittest.main()

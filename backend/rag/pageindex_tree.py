@@ -290,31 +290,74 @@ def _is_boilerplate_node(title: str, breadcrumb: str = "") -> bool:
     return low.strip() == "notice" or low.endswith("> notice")
 
 
+_IMAGE_MD_RE = re.compile(r"!\[[^\]]*\]\([^\)]*\)")
+_MULTI_NL_RE = re.compile(r"\n{3,}")
+_NUMERIC_QUERY_RE = re.compile(
+    r"(?i)\b(?:order\s*book|backlog|revenue|sales|ebitda|ebit|pat|profit|margin|roe|roce|eps|"
+    r"debt|capex|sum|total|rank|employees?|headcount|footprint|sq\.?\s*ft|guidance|targets?|"
+    r"ratios?|growth|net\s*worth|funnel|how\s+much|amount|size|value)\b"
+)
+_CURRENCY_NUM_RE = re.compile(
+    r"(?i)(?:₹|rs\.?|inr|\$)\s*\d|\b\d[\d,]*(?:\.\d+)?\s*(?:crores?|cr\.?|millions?|mn|lakhs?|billions?|bn|sq\.?\s*ft|%|x)\b"
+)
+_QA_FOLLOWUP_RE = re.compile(
+    r"(?i)(?:\?|\b(?:could\s+you|can\s+you|please\s+share|outline|what\s+is\s+the|what\s+are\s+the|give\s+some\s+guidance)\b)"
+)
+
+
+def _strip_image_markdown(text: str) -> str:
+    """Remove bulky local/inline markdown image links so text budgets hold real content."""
+    if not text or "![" not in text:
+        return text or ""
+    cleaned = _IMAGE_MD_RE.sub("", text)
+    cleaned = _MULTI_NL_RE.sub("\n\n", cleaned)
+    return cleaned.strip()
+
+
+def _is_low_value_page(pno: int, clean_text: str) -> bool:
+    """Detect cover/transmittal-letter pages that should not displace substantive pages."""
+    t = (clean_text or "").strip()
+    if len(t) < 120:
+        return True
+    low = t[:400].lower()
+    if pno <= 2 and (
+        "subject: transcript of" in low
+        or "disclosure under regulation 30" in low
+        or "intimating the transcript" in low
+    ):
+        return True
+    return False
+
+
 def _bm25_rank_pages(
     span_pages: Sequence[Tuple[int, str]],
     q_tokens: Sequence[str],
     k1: float = 1.5,
     b: float = 0.75,
     orig_tokens: Optional[Set[str]] = None,
+    prefer_numeric: bool = False,
 ) -> List[Tuple[int, str]]:
     """Rank pages inside a wide node using BM25 (weighting original terms over synonyms)."""
     if len(span_pages) <= 1 or not q_tokens:
         return list(span_pages)
 
     q_terms = list(dict.fromkeys(q_tokens))
-    tokenized = [(_pno, _txt, _tokenize_words(_txt)) for _pno, _txt in span_pages]
+    tokenized = [
+        (_pno, _txt, _strip_image_markdown(_txt), _tokenize_words(_strip_image_markdown(_txt)))
+        for _pno, _txt in span_pages
+    ]
     n_docs = len(tokenized)
-    avgdl = sum(len(toks) for _, _, toks in tokenized) / max(1, n_docs)
+    avgdl = sum(len(toks) for _, _, _, toks in tokenized) / max(1, n_docs)
 
     df: Counter[str] = Counter()
-    for _, _, toks in tokenized:
+    for _, _, _, toks in tokenized:
         tok_set = set(toks)
         for qt in q_terms:
             if qt in tok_set:
                 df[qt] += 1
 
     scored: List[Tuple[float, int, str]] = []
-    for pno, txt, toks in tokenized:
+    for pno, raw_txt, clean_txt, toks in tokenized:
         dl = len(toks)
         tf = Counter(toks)
         score = 0.0
@@ -326,7 +369,15 @@ def _bm25_rank_pages(
             idf = math.log(1.0 + (n_docs - df[qt] + 0.5) / (df[qt] + 0.5))
             denom = f + k1 * (1.0 - b + b * (dl / max(1.0, avgdl)))
             score += w * idf * ((f * (k1 + 1.0)) / max(1e-9, denom))
-        scored.append((score, pno, txt))
+        if prefer_numeric:
+            num_hits = len(_CURRENCY_NUM_RE.findall(clean_txt))
+            if num_hits > 0:
+                score += min(1.8, 0.45 * math.log1p(num_hits) * 2.0)
+            elif clean_txt.rstrip().endswith("?"):
+                score -= 0.4
+        if _is_low_value_page(pno, clean_txt):
+            score *= 0.25
+        scored.append((score, pno, raw_txt))
 
     scored.sort(key=lambda item: (item[0], -item[1]), reverse=True)
     return [(pno, txt) for _, pno, txt in scored]
@@ -1237,8 +1288,12 @@ class PageIndexTreeReasoner:
             GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
             GROQ_MODEL = "openai/gpt-oss-20b"
         self.groq_api_key = GROQ_API_KEY
-        self.model = GROQ_MODEL
+        self.gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
+        self.llm_provider = os.getenv("PAGEINDEX_PROVIDER", "auto").strip().lower()
+        self.gemini_model = os.getenv("PAGEINDEX_GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+        self.model = self.gemini_model if self.llm_provider == "gemini" else GROQ_MODEL
         self._groq_client = None
+        self._groq_blocked_until = 0.0
         self._migrated = False
 
     def _ensure_ready(self, conn: sqlite3.Connection) -> None:
@@ -1267,6 +1322,7 @@ class PageIndexTreeReasoner:
         *,
         fiscal_years: Optional[Sequence[int]] = None,
         quarters: Optional[Sequence[str]] = None,
+        include_annual_reports_on_quarter: bool = False,
         recency_limits: Optional[Dict[str, int]] = None,
         doc_names: Optional[Sequence[str]] = None,
         limit: Optional[int] = None,
@@ -1299,7 +1355,10 @@ class PageIndexTreeReasoner:
             qtrs = sorted({q.upper() for q in quarters if q})
             if qtrs:
                 ph = ",".join("?" for _ in qtrs)
-                where_clauses.append(f"quarter IN ({ph})")
+                if include_annual_reports_on_quarter:
+                    where_clauses.append(f"(filing_type = 'annual_report' OR quarter IN ({ph}))")
+                else:
+                    where_clauses.append(f"quarter IN ({ph})")
                 params.extend(qtrs)
 
         if doc_names:
@@ -1501,6 +1560,44 @@ class PageIndexTreeReasoner:
         titles = ", ".join(f"{n['node_id']}:{n['title']}" for n in chosen)
         return chosen, f"Heuristic TOC match selected [{titles}]"
 
+    def _call_gemini_tree_select(self, prompt: str) -> Optional[str]:
+        if not self.gemini_api_key:
+            return None
+        import urllib.error
+        import urllib.request
+
+        url = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        payload = {
+            "model": self.gemini_model,
+            "messages": [
+                {"role": "system", "content": "You are a PageIndex tree-navigation engine. Return valid JSON only."},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0.0,
+            "max_tokens": 700,
+            "response_format": {"type": "json_object"},
+        }
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {self.gemini_api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+        )
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(req, timeout=15.0) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                return (data.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+            except urllib.error.HTTPError as exc:
+                if exc.code in (429, 500, 502, 503, 504) and attempt < 2:
+                    time.sleep(2.5 * (attempt + 1))
+                    continue
+                raise
+        return None
+
     def _llm_select(
         self,
         query: str,
@@ -1509,11 +1606,16 @@ class PageIndexTreeReasoner:
         max_nodes: int = 5,
         pages_cache: Optional[Dict[str, Dict[int, str]]] = None,
     ) -> Optional[Tuple[List[Dict[str, Any]], str]]:
-        if not self.groq_api_key or not candidate_nodes:
+        prefer_gemini = self.llm_provider == "gemini"
+        use_groq = bool(
+            not prefer_gemini
+            and self.groq_api_key
+            and time.monotonic() >= self._groq_blocked_until
+        )
+        use_gemini = bool(self.gemini_api_key and (prefer_gemini or self.llm_provider == "auto"))
+        if (not use_groq and not use_gemini) or not candidate_nodes:
             return None
         try:
-            from groq import Groq
-
             doc_idx_by_name = {d["doc_name"]: idx for idx, d in enumerate(docs)}
             grouped: Dict[int, List[Dict[str, Any]]] = {}
             for n in candidate_nodes:
@@ -1584,23 +1686,47 @@ class PageIndexTreeReasoner:
                 'Return strict JSON only: {"node_keys": ["D0:0001"], "thinking": "concise 1-sentence reason"}'
             )
 
-            if self._groq_client is None:
-                self._groq_client = Groq(api_key=self.groq_api_key, timeout=6.0)
-            extra_kwargs: Dict[str, Any] = {}
-            if "gpt-oss" in self.model.lower():
-                extra_kwargs["reasoning_effort"] = "low"
-            resp = self._groq_client.chat.completions.create(
-                model=self.model,
-                messages=[
-                    {"role": "system", "content": "You are a PageIndex tree-navigation engine. Return valid JSON only."},
-                    {"role": "user", "content": prompt},
-                ],
-                temperature=0.0,
-                max_tokens=700,
-                response_format={"type": "json_object"},
-                **extra_kwargs,
-            )
-            raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", (resp.choices[0].message.content or "").strip())
+            raw: Optional[str] = None
+            if use_groq:
+                try:
+                    from groq import Groq
+
+                    if self._groq_client is None:
+                        self._groq_client = Groq(api_key=self.groq_api_key, timeout=6.0)
+                    extra_kwargs: Dict[str, Any] = {}
+                    if "gpt-oss" in self.model.lower():
+                        extra_kwargs["reasoning_effort"] = "low"
+                    resp = self._groq_client.chat.completions.create(
+                        model=self.model,
+                        messages=[
+                            {"role": "system", "content": "You are a PageIndex tree-navigation engine. Return valid JSON only."},
+                            {"role": "user", "content": prompt},
+                        ],
+                        temperature=0.0,
+                        max_tokens=700,
+                        response_format={"type": "json_object"},
+                        **extra_kwargs,
+                    )
+                    raw = (resp.choices[0].message.content or "").strip()
+                except Exception as groq_exc:
+                    msg_l = str(groq_exc).lower()
+                    if "429" in msg_l or "rate limit" in msg_l or "rate_limit" in msg_l:
+                        self._groq_blocked_until = time.monotonic() + 300.0
+                    if use_gemini:
+                        log.warning(f"[pageindex] Groq tree selection failed ({groq_exc}); falling back to Gemini {self.gemini_model}")
+                    else:
+                        raise
+
+            if raw is None and use_gemini:
+                raw = self._call_gemini_tree_select(prompt)
+            if not raw:
+                return None
+
+            raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.I | re.S).strip()
+            if not raw.startswith("{"):
+                m_obj = re.search(r"\{.*\}", raw, flags=re.S)
+                if m_obj:
+                    raw = m_obj.group(0)
             parsed = json.loads(raw)
             keys = parsed.get("node_keys") or []
             chosen = [node_lookup[k] for k in keys if k in node_lookup][:max_nodes]
@@ -1703,11 +1829,20 @@ class PageIndexTreeReasoner:
                 max_docs=4,
             )
 
+        # When a query explicitly asks for both an Annual Report / audited FY figures and a
+        # quarterly concall (e.g. "FY26 Annual Report vs Q2 FY27"), do not let the quarter
+        # filter silently drop Annual Reports (whose quarter column is 'FY').
+        mentions_annual_report = bool(
+            re.search(r"\b(?:annual\s+reports?|fy\s*\d{2,4}\s*ar|audited)\b", query, re.I)
+        )
+        include_ar_on_quarter = bool(quarters and doc_type == "both" and mentions_annual_report)
+
         docs = self._load_matching_docs(
             symbol_filter,
             doc_type_filter=doc_type,
             fiscal_years=fiscal_years or None,
             quarters=quarters or None,
+            include_annual_reports_on_quarter=include_ar_on_quarter,
             recency_limits=recency_limits if symbol_filter else None,
             doc_names=global_doc_names or None,
             limit=20 if (not symbol_filter and not global_doc_names) else None,
@@ -1778,13 +1913,12 @@ class PageIndexTreeReasoner:
         doc_symbols = list(dict.fromkeys(d["symbol"] for d in docs))
         is_multi_company = bool(symbol_filter and len(doc_symbols) >= 2)
         if is_multi_company:
-            per_sym_fts = max(8, 28 // len(doc_symbols))
+            per_doc_fts = max(5, 36 // max(1, len(docs)))
             fts_candidates: List[Dict[str, Any]] = []
             seen_fts_k: Set[Tuple[str, str]] = set()
-            for sym in doc_symbols:
-                sym_docs = [d for d in docs if d["symbol"] == sym]
+            for d in docs:
                 for n in self._fts_select_nodes(
-                    query, sym_docs, allow_boilerplate=allow_boilerplate, max_candidates=per_sym_fts
+                    query, [d], allow_boilerplate=allow_boilerplate, max_candidates=per_doc_fts
                 ):
                     nk = (n["doc_name"], n["node_id"])
                     if nk not in seen_fts_k:
@@ -1808,9 +1942,24 @@ class PageIndexTreeReasoner:
                     seen_nk.add(nk)
                     blended.append(n)
             per_doc_budget = max(6, 36 // max(1, len(docs)))
+            _ar_exec_kws = (
+                "highlight", "overview", "ratio", "financial", "glance",
+                "business model", "board", "md", "ceo", "message", "operation",
+                "manufactur", "facilit", "about us", "key", "summary",
+            )
             for d in docs:
+                flat_d = self._get_flat_nodes(d)
+                if d.get("doc_type") == "annual_report":
+                    exec_nodes = [
+                        n for n in flat_d
+                        if any(kw in n["title"].lower() for kw in _ar_exec_kws)
+                        and n["start_index"] <= 70
+                    ]
+                    ordered_d = exec_nodes + [n for n in flat_d if n not in exec_nodes]
+                else:
+                    ordered_d = flat_d
                 added = 0
-                for n in self._get_flat_nodes(d):
+                for n in ordered_d:
                     if added >= per_doc_budget:
                         break
                     if not allow_boilerplate and _is_boilerplate_node(n["title"], n["breadcrumb"]):
@@ -1834,9 +1983,58 @@ class PageIndexTreeReasoner:
         *,
         allow_boilerplate: bool = False,
     ) -> List[Dict[str, Any]]:
-        """Ensure every matched company keeps >=2 nodes and interleave in round-robin symbol order."""
+        """Ensure every matched (symbol, filing_type) has representation and >=2 nodes per symbol."""
         balanced = list(selected_nodes)
         selected_keys = {(n["doc_name"], n["node_id"]) for n in balanced}
+
+        # Guarantee at least 1 node per loaded document (PPT + Transcript + AR + split parts)
+        # when the routed doc set is compact (<=10 docs); otherwise guarantee per filing_type.
+        if len(docs) <= 10:
+            for d in docs:
+                d_name = d["doc_name"]
+                if any(n["doc_name"] == d_name for n in balanced):
+                    continue
+                d_cands = [n for n in candidate_nodes if n["doc_name"] == d_name]
+                if not d_cands:
+                    d_cands = [
+                        n for n in self._get_flat_nodes(d)
+                        if allow_boilerplate or not _is_boilerplate_node(n["title"], n["breadcrumb"])
+                    ]
+                for cand in d_cands:
+                    ck = (cand["doc_name"], cand["node_id"])
+                    if ck not in selected_keys:
+                        balanced.append(cand)
+                        selected_keys.add(ck)
+                        break
+        else:
+            for sym in doc_symbols:
+                sym_ftypes = list(dict.fromkeys(d.get("doc_type", "") for d in docs if d["symbol"] == sym))
+                for ftype in sym_ftypes:
+                    has_ft = any(
+                        doc_by_name[n["doc_name"]]["symbol"] == sym
+                        and doc_by_name[n["doc_name"]].get("doc_type", "") == ftype
+                        for n in balanced
+                    )
+                    if has_ft:
+                        continue
+                    ft_cands = [
+                        n for n in candidate_nodes
+                        if doc_by_name[n["doc_name"]]["symbol"] == sym
+                        and doc_by_name[n["doc_name"]].get("doc_type", "") == ftype
+                    ]
+                    if not ft_cands:
+                        ft_cands = [
+                            n for d in docs if d["symbol"] == sym and d.get("doc_type", "") == ftype
+                            for n in self._get_flat_nodes(d)
+                            if allow_boilerplate or not _is_boilerplate_node(n["title"], n["breadcrumb"])
+                        ]
+                    for cand in ft_cands:
+                        ck = (cand["doc_name"], cand["node_id"])
+                        if ck not in selected_keys:
+                            balanced.append(cand)
+                            selected_keys.add(ck)
+                            break
+
         for sym in doc_symbols:
             sym_sel = [n for n in balanced if doc_by_name[n["doc_name"]]["symbol"] == sym]
             if len(sym_sel) < 2:
@@ -1884,7 +2082,7 @@ class PageIndexTreeReasoner:
     ) -> Tuple[List[Dict[str, Any]], str, str]:
         """Stage 2: LLM tree reasoning fused with FTS5 via RRF, with heuristic fallback and balancing."""
         target_max_nodes = (
-            max(8, min(10, len(doc_symbols) * 4))
+            max(8, min(14, max(len(doc_symbols) * 4, len(docs) * 2)))
             if is_multi_company
             else (5 if is_overview else 4)
         )
@@ -1953,6 +2151,7 @@ class PageIndexTreeReasoner:
         orig_q_tokens = _extract_orig_tokens(query, stopwords=self._STOPWORDS)
         orig_q_set = set(orig_q_tokens)
         expanded_q_tokens = _expand_query_tokens(query, stopwords=self._STOPWORDS) or list(q_toks_list)
+        prefer_numeric = bool(_NUMERIC_QUERY_RE.search(query or ""))
 
         if len(selected_nodes) == 1:
             per_node_limit = min(max(3, top_k), 6)
@@ -1965,9 +2164,25 @@ class PageIndexTreeReasoner:
         )
         sym_chunk_counts: Dict[str, int] = {}
 
+        def _make_chunk(node: Dict[str, Any], doc: Dict[str, Any], pno: int, raw_txt: str, score: float, total_pages: int) -> RetrievedChunk:
+            clean_txt = _strip_image_markdown(raw_txt)
+            return RetrievedChunk(
+                text=f"{node['breadcrumb']} (Page {pno})\n{clean_txt[:CHUNK_TEXT_LIMIT]}",
+                section=node["doc_name"],
+                symbol=doc["symbol"],
+                year=doc["year"],
+                doc_type=doc["doc_type"],
+                page_start=pno,
+                section_type=classify_section(f"{node['breadcrumb']} {clean_txt[:400]}", node["doc_name"]),
+                importance_score=round(score, 3),
+                heading=node["breadcrumb"],
+                doc_id=str(doc.get("doc_id") or ""),
+                total_pages=total_pages,
+            )
+
         # Precompute ranked pages per selected node so we interleave 1st-best page across nodes
         # before taking 2nd/3rd pages (prevents one node from crowding out other winning nodes/docs).
-        node_ranked_pages: List[Tuple[int, Dict[str, Any], Dict[str, Any], int, str, List[Tuple[int, str]]]] = []
+        node_ranked_pages: List[Tuple[int, Dict[str, Any], Dict[str, Any], int, List[Tuple[int, str]]]] = []
         for node_rank, node in enumerate(selected_nodes):
             d_name = node["doc_name"]
             doc = doc_by_name[d_name]
@@ -1975,23 +2190,72 @@ class PageIndexTreeReasoner:
                 cache[d_name] = self._load_doc_pages(doc)
             page_map = cache[d_name]
             doc_total_pages = max(page_map.keys(), default=0)
-            doc_id_val = str(doc.get("doc_id") or "")
 
             span_pages = [
                 (pno, page_map.get(pno, ""))
                 for pno in range(node["start_index"], node["end_index"] + 1)
-                if page_map.get(pno, "").strip()
+                if _strip_image_markdown(page_map.get(pno, "")).strip()
             ]
+            # Avoid cover/transmittal pages when substantive alternatives exist in the node
+            non_lv = [
+                (pno, raw) for pno, raw in span_pages
+                if not _is_low_value_page(pno, _strip_image_markdown(raw)) and (pno > 1 or len(span_pages) == 1)
+            ]
+            if non_lv:
+                span_pages = non_lv
             if len(span_pages) > 1:
                 span_pages = _bm25_rank_pages(
-                    span_pages, expanded_q_tokens, orig_tokens=orig_q_set
+                    span_pages,
+                    expanded_q_tokens,
+                    orig_tokens=orig_q_set,
+                    prefer_numeric=prefer_numeric,
                 )[:per_node_limit]
-            node_ranked_pages.append((node_rank, node, doc, doc_total_pages, doc_id_val, span_pages))
+            # For concall/transcript Q&A pages ending on a question, pair the immediate next
+            # answer page so split Q&A exchanges (e.g. Q on p.4, numeric A on p.5) stay together.
+            if doc.get("doc_type") == "concall" and span_pages:
+                expanded_span: List[Tuple[int, str]] = []
+                in_span = {p for p, _ in span_pages}
+                for pno, raw in span_pages:
+                    expanded_span.append((pno, raw))
+                    clean_tail = _strip_image_markdown(raw)[-650:]
+                    nxt = pno + 1
+                    if (
+                        nxt not in in_span
+                        and nxt in page_map
+                        and _QA_FOLLOWUP_RE.search(clean_tail)
+                        and _strip_image_markdown(page_map[nxt]).strip()
+                    ):
+                        expanded_span.append((nxt, page_map[nxt]))
+                        in_span.add(nxt)
+                span_pages = expanded_span[: per_node_limit + 1]
+            node_ranked_pages.append((node_rank, node, doc, doc_total_pages, span_pages))
 
-        for p_offset in range(per_node_limit):
+        # Pass 1: In multi-company queries, guarantee 1 substantive chunk per (symbol, doc_name)
+        # before filling remaining slots (prevents PPTs from starving Transcripts, concalls from starving ARs,
+        # or split AR part2 from starving part1).
+        if is_multi_company:
+            covered_sym_doc: Set[Tuple[str, str]] = set()
+            for node_rank, node, doc, doc_total_pages, span_pages in node_ranked_pages:
+                if len(chunks) >= top_k or not span_pages:
+                    break
+                n_sym = doc["symbol"]
+                d_name = node["doc_name"]
+                doc_key = (n_sym, d_name)
+                if doc_key in covered_sym_doc or sym_chunk_counts.get(n_sym, 0) >= per_sym_chunk_cap:
+                    continue
+                pno, txt = span_pages[0]
+                if (d_name, pno) in seen_pages:
+                    continue
+                seen_pages.add((d_name, pno))
+                covered_sym_doc.add(doc_key)
+                sym_chunk_counts[n_sym] = sym_chunk_counts.get(n_sym, 0) + 1
+                chunks.append(_make_chunk(node, doc, pno, txt, 18.0 - (node_rank * 1.5), doc_total_pages))
+
+        max_offsets = max((len(sp) for *_, sp in node_ranked_pages), default=0)
+        for p_offset in range(max_offsets):
             if len(chunks) >= top_k:
                 break
-            for node_rank, node, doc, doc_total_pages, doc_id_val, span_pages in node_ranked_pages:
+            for node_rank, node, doc, doc_total_pages, span_pages in node_ranked_pages:
                 if p_offset >= len(span_pages):
                     continue
                 d_name = node["doc_name"]
@@ -2004,21 +2268,7 @@ class PageIndexTreeReasoner:
                 seen_pages.add((d_name, pno))
                 sym_chunk_counts[n_sym] = sym_chunk_counts.get(n_sym, 0) + 1
                 base_score = 18.0 - (node_rank * 1.5)
-                chunks.append(
-                    RetrievedChunk(
-                        text=f"{node['breadcrumb']} (Page {pno})\n{txt[:CHUNK_TEXT_LIMIT]}",
-                        section=d_name,
-                        symbol=doc["symbol"],
-                        year=doc["year"],
-                        doc_type=doc["doc_type"],
-                        page_start=pno,
-                        section_type=classify_section(f"{node['breadcrumb']} {txt[:400]}", d_name),
-                        importance_score=round(base_score - p_offset * 0.2, 3),
-                        heading=node["breadcrumb"],
-                        doc_id=doc_id_val,
-                        total_pages=doc_total_pages,
-                    )
-                )
+                chunks.append(_make_chunk(node, doc, pno, txt, base_score - p_offset * 0.2, doc_total_pages))
                 if len(chunks) >= top_k:
                     break
 
@@ -2041,11 +2291,20 @@ class PageIndexTreeReasoner:
                 span_pages = [
                     (pno, page_map.get(pno, ""))
                     for pno in range(extra_n["start_index"], extra_n["end_index"] + 1)
-                    if page_map.get(pno, "").strip()
+                    if _strip_image_markdown(page_map.get(pno, "")).strip()
                 ]
+                non_lv = [
+                    (pno, raw) for pno, raw in span_pages
+                    if not _is_low_value_page(pno, _strip_image_markdown(raw)) and (pno > 1 or len(span_pages) == 1)
+                ]
+                if non_lv:
+                    span_pages = non_lv
                 if len(span_pages) > 1:
                     span_pages = _bm25_rank_pages(
-                        span_pages, expanded_q_tokens, orig_tokens=orig_q_set
+                        span_pages,
+                        expanded_q_tokens,
+                        orig_tokens=orig_q_set,
+                        prefer_numeric=prefer_numeric,
                     )[:1]
                 for pno, txt in span_pages:
                     if (d_name, pno) in seen_pages:
@@ -2053,19 +2312,7 @@ class PageIndexTreeReasoner:
                     seen_pages.add((d_name, pno))
                     sym_chunk_counts[n_sym] = sym_chunk_counts.get(n_sym, 0) + 1
                     chunks.append(
-                        RetrievedChunk(
-                            text=f"{extra_n['breadcrumb']} (Page {pno})\n{txt[:CHUNK_TEXT_LIMIT]}",
-                            section=d_name,
-                            symbol=doc["symbol"],
-                            year=doc["year"],
-                            doc_type=doc["doc_type"],
-                            page_start=pno,
-                            section_type=classify_section(f"{extra_n['breadcrumb']} {txt[:400]}", d_name),
-                            importance_score=8.0,
-                            heading=extra_n["breadcrumb"],
-                            doc_id=str(doc.get("doc_id") or ""),
-                            total_pages=max(page_map.keys(), default=0),
-                        )
+                        _make_chunk(extra_n, doc, pno, txt, 8.0, max(page_map.keys(), default=0))
                     )
                     if len(chunks) >= top_k:
                         break

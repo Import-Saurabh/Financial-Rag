@@ -56,9 +56,14 @@ from rag.pageindex_tree import (  # noqa: E402
 
 DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
 GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
+NVIDIA_API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+GEMINI_API_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 DEFAULT_SYNTH_MODEL = "deepseek-chat"
 DEFAULT_GROQ_SYNTH_MODEL = "openai/gpt-oss-120b"
 DEFAULT_GROQ_JUDGE_MODEL = "qwen/qwen3.8-27b"
+DEFAULT_NVIDIA_SYNTH_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
+DEFAULT_GEMINI_SYNTH_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GEMINI_JUDGE_MODEL = "gemini-3.5-flash-lite"
 
 # Published DeepSeek-V3/Chat & Groq pricing assumptions (USD per 1M tokens)
 # Logged explicitly alongside raw token counts for full reproducibility.
@@ -82,6 +87,31 @@ PRICING_USD_PER_1M = {
         "input_miss": 0.20,
         "input_hit": 0.20,
         "output": 0.60,
+    },
+    "nvidia/nemotron-3.5-lightning-30b-a3b": {
+        "input_miss": 0.0,
+        "input_hit": 0.0,
+        "output": 0.0,
+    },
+    "nvidia/nemotron-3-ultra-550b-a55b": {
+        "input_miss": 0.0,
+        "input_hit": 0.0,
+        "output": 0.0,
+    },
+    "gemini-3.5-flash-lite": {
+        "input_miss": 0.0,
+        "input_hit": 0.0,
+        "output": 0.0,
+    },
+    "gemini-3-flash-preview": {
+        "input_miss": 0.0,
+        "input_hit": 0.0,
+        "output": 0.0,
+    },
+    "gemini-3.8-flash": {
+        "input_miss": 0.0,
+        "input_hit": 0.0,
+        "output": 0.0,
     },
 }
 
@@ -205,7 +235,21 @@ def _extract_wait_seconds_from_429(resp: httpx.Response, default_wait: float) ->
     m = re.search(r"try again in\s+(\d+(?:\.\d+)?)s", resp.text or "", re.I)
     if m:
         return min(65.0, max(1.0, float(m.group(1)) + 1.0))
+    m_gem = re.search(r'"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"', resp.text or "", re.I)
+    if m_gem:
+        return min(65.0, max(1.0, float(m_gem.group(1)) + 1.5))
     return default_wait
+
+
+def _default_judge_model(provider: str) -> str:
+    pl = provider.lower()
+    if pl == "groq":
+        return DEFAULT_GROQ_JUDGE_MODEL
+    if pl == "gemini":
+        return DEFAULT_GEMINI_JUDGE_MODEL
+    if pl == "nvidia":
+        return os.getenv("NVIDIA_MODEL", "").strip() or DEFAULT_NVIDIA_SYNTH_MODEL
+    return DEFAULT_SYNTH_MODEL
 
 
 def call_llm_sync(
@@ -218,10 +262,28 @@ def call_llm_sync(
     max_tokens: int = 1200,
     json_mode: bool = False,
 ) -> Dict[str, Any]:
-    is_groq = provider.lower() == "groq"
-    eff_model = model or (DEFAULT_GROQ_SYNTH_MODEL if is_groq else DEFAULT_SYNTH_MODEL)
-    api_url = GROQ_API_URL if is_groq else DEEPSEEK_API_URL
-    env_key = "GROQ_API_KEY" if is_groq else "DEEPSEEK_API_KEY"
+    prov_l = provider.lower()
+    is_groq = prov_l == "groq"
+    is_nvidia = prov_l == "nvidia"
+    is_gemini = prov_l == "gemini"
+    if is_groq:
+        eff_model = model or DEFAULT_GROQ_SYNTH_MODEL
+        api_url = GROQ_API_URL
+        env_key = "GROQ_API_KEY"
+    elif is_nvidia:
+        eff_model = model or os.getenv("NVIDIA_MODEL", "").strip() or DEFAULT_NVIDIA_SYNTH_MODEL
+        api_url = os.getenv("NVIDIA_BASE_URL", "").strip().rstrip("/") or NVIDIA_API_URL
+        if api_url.endswith("/v1"):
+            api_url += "/chat/completions"
+        env_key = "NVIDIA_API_KEY"
+    elif is_gemini:
+        eff_model = model or os.getenv("GEMINI_MODEL", "").strip() or DEFAULT_GEMINI_SYNTH_MODEL
+        api_url = GEMINI_API_URL
+        env_key = "GEMINI_API_KEY"
+    else:
+        eff_model = model or DEFAULT_SYNTH_MODEL
+        api_url = DEEPSEEK_API_URL
+        env_key = "DEEPSEEK_API_KEY"
     api_key = os.getenv(env_key, "").strip()
     if not api_key:
         raise RuntimeError(f"{env_key} is not set.")
@@ -242,7 +304,10 @@ def call_llm_sync(
     }
     if is_groq and "gpt-oss" in eff_model.lower():
         payload["reasoning_effort"] = "low"
-    if json_mode:
+    if is_nvidia and "nemotron" in eff_model.lower():
+        use_thinking = ("ultra" in eff_model.lower()) and (not json_mode)
+        payload["chat_template_kwargs"] = {"enable_thinking": use_thinking}
+    if json_mode and not is_nvidia:
         payload["response_format"] = {"type": "json_object"}
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -253,8 +318,8 @@ def call_llm_sync(
     t0 = time.perf_counter()
     data: Dict[str, Any] = {}
     last_err: Optional[Exception] = None
-    max_attempts = 6 if is_groq else 4
-    timeout_cfg = httpx.Timeout(60.0, connect=15.0, read=60.0, write=30.0, pool=15.0)
+    max_attempts = 6 if (is_groq or is_gemini) else 4
+    timeout_cfg = httpx.Timeout(90.0 if (is_nvidia or is_gemini) else 60.0, connect=15.0, read=90.0 if (is_nvidia or is_gemini) else 60.0, write=30.0, pool=15.0)
     with httpx.Client(timeout=timeout_cfg) as client:
         for attempt in range(max_attempts):
             try:
@@ -269,7 +334,7 @@ def call_llm_sync(
                 if resp.status_code == 429 and is_groq and "requests per day" in (resp.text or "").lower():
                     resp.raise_for_status()
                 if resp.status_code in (429, 500, 502, 503, 504) and attempt < max_attempts - 1:
-                    wait_s = _extract_wait_seconds_from_429(resp, 4.0 * (attempt + 1)) if is_groq else 2.0 * (attempt + 1)
+                    wait_s = _extract_wait_seconds_from_429(resp, 4.0 * (attempt + 1)) if (is_groq or is_gemini) else 2.0 * (attempt + 1)
                     if is_groq and resp.status_code == 429 and "request too large" in (resp.text or "").lower():
                         new_cap = max(8000, int(len(prompt_to_send) * 0.72))
                         prompt_to_send = _compact_context_for_groq(prompt_to_send, max_chars=new_cap)
@@ -403,13 +468,19 @@ def grade_answer_llm(
         "You are a strict financial QA evaluator. Return valid JSON only.",
         prompt,
         provider=provider,
-        model=judge_model or (DEFAULT_GROQ_JUDGE_MODEL if provider == "groq" else DEFAULT_SYNTH_MODEL),
+        model=judge_model or _default_judge_model(provider),
         temperature=0.0,
         max_tokens=300,
         json_mode=True,
     )
+    raw_grade = (res["content"] or "").strip()
+    raw_grade = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_grade, flags=re.I | re.S).strip()
+    if not raw_grade.startswith("{"):
+        m_g = re.search(r"\{.*\}", raw_grade, flags=re.S)
+        if m_g:
+            raw_grade = m_g.group(0)
     try:
-        parsed = json.loads(res["content"])
+        parsed = json.loads(raw_grade)
     except Exception:
         parsed = {"correct": False, "score": 0.0, "reason": f"Judge parse error: {res['content'][:120]}"}
     return parsed
@@ -587,7 +658,8 @@ async def run_ablation(
 
         for idx_q, q in enumerate(answerable):
             if use_llm and idx_q > 0:
-                await asyncio.sleep(7.0)
+                s2_prov = os.getenv("PAGEINDEX_PROVIDER", "auto").strip().lower()
+                await asyncio.sleep(1.5 if s2_prov == "gemini" else 7.0)
             # Resolve symbols using the same production entity resolver
             resolved = await aresolve_entities(q["query"])
             syms = [s for s, _ in resolved] if resolved else list(q.get("symbols") or [])
@@ -673,54 +745,107 @@ def verify_citations_batched(
         sup = sum(1 for c in checks if c["supported"])
         return {"total_src_citations": total, "supported_src_citations": sup, "citation_precision": round(sup / total, 4) if total else None, "checks": checks}
 
-    # Include compact excerpt per referenced page once (fits comfortably under 8k TPM)
-    used_tags = list(dict.fromkeys(it["tag"] for it in items))
-    per_page_cap = max(500, 9500 // max(1, len(used_tags)))
-    page_blocks = []
-    for tag in used_tags:
-        src = src_by_id[tag]
-        dn = src.get("section") or ""
-        pn = int(src.get("page") or 0)
-        ptxt = re.sub(r"\s+", " ", (source_pages.get(dn) or {}).get(pn, ""))[:per_page_cap]
-        page_blocks.append(f"=== [{tag}] {dn} p.{pn} ===\n{ptxt}")
+    # Chunk claims into small batches of 5 and strip markdown fences so reasoning/chat
+    # models reliably return complete, parseable JSON without truncation.
+    chunk_size = 5
+    for start in range(0, len(items), chunk_size):
+        if start > 0 and provider.lower() == "gemini":
+            time.sleep(1.5)
+        batch = items[start:start + chunk_size]
+        used_tags = list(dict.fromkeys(it["tag"] for it in batch))
+        per_page_cap = max(900, 12000 // max(1, len(used_tags)))
+        page_blocks = []
+        for tag in used_tags:
+            src = src_by_id[tag]
+            dn = src.get("section") or ""
+            pn = int(src.get("page") or 0)
+            raw_ptxt = (source_pages.get(dn) or {}).get(pn, "")
+            clean_ptxt = re.sub(r"!\[[^\]]*\]\([^\)]*\)", " ", raw_ptxt)
+            ptxt = re.sub(r"\s+", " ", clean_ptxt).strip()[:per_page_cap]
+            page_blocks.append(f"=== [{tag}] {dn} p.{pn} ===\n{ptxt}")
 
-    claims_list = "\n".join(f"{it['idx']}: [{it['tag']}] {it['claim']}" for it in items)
-    prompt = (
-        "Audit each numbered claim against its cited filing page text below. "
-        "If multiple [SRC-k] or [SQL-N] tags appear in one clause, ignore facts clearly attributed to other tags.\n\n"
-        + "\n\n".join(page_blocks)
-        + "\n\nCLAIMS:\n"
-        + claims_list
-        + '\n\nReturn strict JSON ONLY: {"results": [{"idx": 0, "supported": true/false, "reason": "short reason"}]}'
-    )
-    res = call_llm_sync(
-        "You are a strict citation auditor. Return valid JSON only with one entry per claim idx.",
-        prompt,
-        provider=provider,
-        model=judge_model,
-        temperature=0.0,
-        max_tokens=min(1200, max(300, len(items) * 35)),
-        json_mode=True,
-    )
-    by_idx: Dict[int, Dict[str, Any]] = {}
-    try:
-        parsed = json.loads(res["content"])
-        for entry in parsed.get("results") or []:
-            if isinstance(entry, dict) and "idx" in entry:
-                by_idx[int(entry["idx"])] = entry
-    except Exception:
-        pass
+        # Use batch-local indices (0..len(batch)-1) so models never reset IDs out of range.
+        claims_list = "\n".join(f"{local_idx}: [{it['tag']}] {it['claim']}" for local_idx, it in enumerate(batch))
+        prompt = (
+            "Audit each numbered claim strictly for the cited tag `[SRC-k]` shown beside it against that tag's filing page text below. "
+            "If a claim compares multiple numbers across multiple tags (e.g. `X [SQL-1] > Y [SRC-1]`), verify ONLY the fact/number belonging to `[SRC-k]` and ignore facts clearly attributed to other tags.\n\n"
+            + "\n\n".join(page_blocks)
+            + "\n\nCLAIMS:\n"
+            + claims_list
+            + '\n\nReturn strict JSON ONLY (keep each reason <= 15 words): {"results": [{"idx": 0, "supported": true/false, "reason": "short reason"}]}'
+        )
+        by_local_idx: Dict[int, Dict[str, Any]] = {}
+        last_raw = ""
+        for parse_try in range(2):
+            res = call_llm_sync(
+                "You are a strict citation auditor. Return raw valid JSON only (no markdown fences) with one entry per claim idx.",
+                prompt,
+                provider=provider,
+                model=judge_model,
+                temperature=0.0,
+                max_tokens=1600,
+                json_mode=True,
+            )
+            raw_text = (res["content"] or "").strip()
+            raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.I | re.S).strip()
+            if not raw_text.startswith("{"):
+                m_obj = re.search(r"\{.*\}", raw_text, flags=re.S)
+                if m_obj:
+                    raw_text = m_obj.group(0)
+            last_raw = raw_text
+            try:
+                parsed = json.loads(raw_text)
+                if isinstance(parsed, list):
+                    entries_iter = parsed
+                elif isinstance(parsed, dict) and "results" in parsed:
+                    entries_iter = parsed.get("results") or []
+                elif isinstance(parsed, dict) and "supported" in parsed:
+                    entries_iter = [parsed]
+                else:
+                    entries_iter = []
+                for pos, entry in enumerate(entries_iter):
+                    if isinstance(entry, dict):
+                        key = int(entry["idx"]) if "idx" in entry else pos
+                        by_local_idx[key] = entry
+                if by_local_idx:
+                    break
+            except Exception:
+                # Recover bare comma-separated JSON objects (missing outer {"results": [...]})
+                # that some OpenAI-compatible JSON endpoints occasionally emit.
+                dec = json.JSONDecoder()
+                pos_c = 0
+                recovered: List[Dict[str, Any]] = []
+                while pos_c < len(raw_text):
+                    brace = raw_text.find("{", pos_c)
+                    if brace == -1:
+                        break
+                    try:
+                        obj, end_c = dec.raw_decode(raw_text, brace)
+                        if isinstance(obj, dict) and "supported" in obj:
+                            recovered.append(obj)
+                        pos_c = end_c
+                    except json.JSONDecodeError:
+                        pos_c = brace + 1
+                if recovered:
+                    for pos, entry in enumerate(recovered):
+                        key = int(entry["idx"]) if "idx" in entry else pos
+                        by_local_idx[key] = entry
+                    break
+                if parse_try == 0:
+                    continue
+        if not by_local_idx:
+            print(f"[warn] citation judge parse failed (batch start={start}): {last_raw[:160]!r}", flush=True)
 
-    for it in items:
-        r = by_idx.get(it["idx"])
-        checks.append({
-            "tag": it["tag"],
-            "claim": it["claim"],
-            "doc_name": it["doc_name"],
-            "page": it["page"],
-            "supported": bool(r.get("supported", False)) if r else False,
-            "reason": str(r.get("reason") or "Missing judge entry") if r else "Batched judge parse/entry missing",
-        })
+        for local_idx, it in enumerate(batch):
+            r = by_local_idx.get(local_idx)
+            checks.append({
+                "tag": it["tag"],
+                "claim": it["claim"],
+                "doc_name": it["doc_name"],
+                "page": it["page"],
+                "supported": bool(r.get("supported", False)) if r else False,
+                "reason": str(r.get("reason") or "Missing judge entry") if r else "Batched judge parse/entry missing",
+            })
 
     total = len(checks)
     sup = sum(1 for c in checks if c["supported"])
@@ -739,10 +864,11 @@ async def run_v4_e2e(
     provider: str = "deepseek",
     judge_model: Optional[str] = None,
     stage2_cache: Optional[Dict[Tuple[Any, ...], Tuple[Any, float]]] = None,
+    checkpoint_path: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Run FastRAGPipeline retrieval + MCP APIs + LLM synthesis + full logging."""
     pipeline = FastRAGPipeline()
-    eff_judge = judge_model or (DEFAULT_GROQ_JUDGE_MODEL if provider == "groq" else DEFAULT_SYNTH_MODEL)
+    eff_judge = judge_model or _default_judge_model(provider)
 
     # Instrument Stage-2 Groq tree selection to log exact Stage-2 tokens & latency
     stage2_stats: Dict[str, Any] = {"tokens_in": 0, "tokens_out": 0, "latency_sec": 0.0, "calls": 0}
@@ -775,18 +901,25 @@ async def run_v4_e2e(
 
     for idx_q, q in enumerate(questions):
         if idx_q > 0:
-            await asyncio.sleep(1.5)
+            await asyncio.sleep(2.0 if provider.lower() == "gemini" else 1.5)
         stage2_stats.update({"tokens_in": 0, "tokens_out": 0, "latency_sec": 0.0, "calls": 0})
         ctx = await pipeline._prepare_query_context(query=q["query"], symbol=None)
         retrieval_sec = float(ctx["retrieval_sec"])
 
+        synth_max_tok = (
+            1000 if provider.lower() == "groq"
+            else (
+                6144 if (provider.lower() == "gemini" and ("3.8" in model or "preview" in model))
+                else (3072 if provider.lower() in ("nvidia", "gemini") else 1200)
+            )
+        )
         synth = call_llm_sync(
             _FAST_SYSTEM_PROMPT,
             ctx["user_content"],
             provider=provider,
             model=model,
             temperature=0.1,
-            max_tokens=1000 if provider == "groq" else 1200,
+            max_tokens=synth_max_tok,
         )
         total_sec = round(retrieval_sec + synth["latency_sec"], 4)
 
@@ -824,9 +957,9 @@ async def run_v4_e2e(
         # Citation audit (only for answerable questions)
         if not q.get("answerable", True):
             cit_check = {"total_src_citations": 0, "supported_src_citations": 0, "citation_precision": None, "checks": []}
-        elif provider == "groq":
+        elif provider.lower() in ("groq", "nvidia", "gemini"):
             cit_check = verify_citations_batched(
-                synth["content"], ctx["sources"], source_pages, provider="groq", judge_model=eff_judge
+                synth["content"], ctx["sources"], source_pages, provider=provider, judge_model=eff_judge
             )
         else:
             cit_check = verify_citations_on_pages(synth["content"], ctx["sources"], source_pages)
@@ -858,6 +991,8 @@ async def run_v4_e2e(
                 for s in ctx["sources"]
             ],
         })
+        if checkpoint_path is not None:
+            checkpoint_path.write_text(json.dumps(per_q, indent=2, ensure_ascii=False), encoding="utf-8")
         print(
             f"[v4] {q['id']} ({q['category']:12s}) | {total_sec:5.2f}s | tok={total_tokens:5d} "
             f"| ok={grade.get('correct')} | cit={cit_check['supported_src_citations']}/{cit_check['total_src_citations']}",
@@ -1235,14 +1370,21 @@ def write_markdown_report(results: Dict[str, Any]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run Financial-Rag reproducible evaluation suite.")
     parser.add_argument("--limit", type=int, default=None, help="Limit number of questions for quick runs.")
-    parser.add_argument("--provider", choices=("deepseek", "groq"), default="deepseek", help="LLM provider for synthesis & judging.")
+    parser.add_argument("--provider", choices=("deepseek", "groq", "nvidia"), default="deepseek", help="LLM provider for synthesis & judging.")
     parser.add_argument("--model", type=str, default=None, help="Synthesis model override.")
     parser.add_argument("--judge-model", type=str, default=None, help="Judge/citation-audit model override.")
     parser.add_argument("--skip-scale", action="store_true", help="Skip 100..50k synthetic scaling benchmark.")
     args = parser.parse_args()
 
-    synth_model = args.model or (DEFAULT_GROQ_SYNTH_MODEL if args.provider == "groq" else DEFAULT_SYNTH_MODEL)
-    judge_model = args.judge_model or (DEFAULT_GROQ_JUDGE_MODEL if args.provider == "groq" else synth_model)
+    if args.provider == "groq":
+        synth_model = args.model or DEFAULT_GROQ_SYNTH_MODEL
+        judge_model = args.judge_model or DEFAULT_GROQ_JUDGE_MODEL
+    elif args.provider == "nvidia":
+        synth_model = args.model or os.getenv("NVIDIA_MODEL", "").strip() or DEFAULT_NVIDIA_SYNTH_MODEL
+        judge_model = args.judge_model or synth_model
+    else:
+        synth_model = args.model or DEFAULT_SYNTH_MODEL
+        judge_model = args.judge_model or synth_model
 
     questions = load_questions(limit=args.limit)
     source_pages = load_source_pages_map()

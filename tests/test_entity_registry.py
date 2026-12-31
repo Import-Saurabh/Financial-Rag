@@ -93,6 +93,7 @@ class TestEntityRegistryMultiSector(unittest.TestCase):
             ("Solar Industries return on net worth and total contract value", ["SOLARINDS"]),
             ("Apollo Micro Systems maiden export order value in USD", ["APOLLO"]),
             ("Netweb Technologies exact US dollar selling price per GPU server", ["NETWEB"]),
+            ("Summarize every target for M&M, Solar Industries, Paras Defence, and Netweb Technologies with its exact horizon.", ["M&M", "SOLARINDS", "PARAS", "NETWEB"]),
         ]
         for query, expected_syms in cases:
             with self.subTest(query=query):

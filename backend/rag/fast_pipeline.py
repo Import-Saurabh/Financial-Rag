@@ -15,7 +15,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 from agent.entity_registry import aresolve_entities
 from agent.tools import get_financial_data, get_live_price
 from rag.rag_engine import _count_citations, stream_provider_tokens
-from rag.pageindex_tree import PageIndexTreeReasoner, RetrievedChunk
+from rag.pageindex_tree import PageIndexTreeReasoner, RetrievedChunk, _strip_image_markdown
 
 log = logging.getLogger(__name__)
 
@@ -26,13 +26,21 @@ Your task is to answer the user's financial query using ONLY the verified data p
 
 Guidelines:
 1. Grounding & Strict Non-Speculation: Rely strictly on the provided `[SQL-N]` (MCP Financial API) metrics and `[SRC-N]` document excerpts. NEVER hallucinate metrics or bring in outside product/program names, contract names, or guidance from memory. On infographic/KPI cards where numbers and labels alternate vertically, verify each number-to-label pairing carefully.
-2. Exact Per-Source Citations: Attach `[SQL-N]` strictly to numbers from the MCP Financial API block, and attach `[SRC-N]` strictly to facts directly stated in that exact `[SRC-N]` excerpt (never mix claims from multiple pages or MCP API data under a single `[SRC-N]` tag; cite `[SRC-1][SRC-2]` separately where needed, and never use 【SRC-1】).
+2. Exact Per-Source Citations: Attach the exact numbered tag `[SQL-1]`, `[SQL-2]`, ... strictly to numbers from that MCP Financial API block, and attach `[SRC-1]`, `[SRC-2]`, ... strictly to facts directly stated in that exact excerpt (never write literal placeholders like `[SQL-N]` or `[SRC-N]`, never mix claims from multiple pages or MCP API data under a single `[SRC-N]` tag; cite `[SRC-1][SRC-2]` separately where needed, and never use 【SRC-1】).
 3. Structure & Readability:
    - Lead directly with the executive answer — NEVER output internal planning notes, preambles, or "Let's craft..." commentary.
    - Use **bold** for key metrics, tickers, and financial ratios.
    - Use bullet points and concise GitHub-Flavored Markdown tables for comparisons so multi-company responses remain complete without truncation.
    - Include a "Guidance & Forward Outlook" section ONLY when the provided `[SRC-N]` excerpts actually contain qualitative guidance; otherwise omit it or state briefly that no guidance was found in the retrieved excerpts.
-4. Transparency: If a specific year, ratio, or qualitative detail is missing from the provided data, explicitly state it.
+4. Units, Period Separation & Exact Arithmetic:
+   - Exact Indian unit conversion: **₹1 Crore = ₹10 Million** (`Rs Mn ÷ 10 = Rs Cr`). Whenever a `[UNIT CONVERSION]` line is provided below an excerpt, copy those exact `Cr` values verbatim — NEVER divide by 1,000 and NEVER relabel Mn as Cr.
+   - Copy every decimal digit verbatim from `[SRC-N]` / `[SQL-N]` (e.g., `2,749.79`, not `2,717`). Never invent placeholder estimates.
+   - When an Annual Report table shows both **Standalone** and **Consolidated** columns, ALWAYS use **Consolidated** unless the user explicitly asks for Standalone.
+   - Never substitute a quarterly/half-year figure for an audited full-year FY figure (or vice versa), and never confuse Consolidated PAT with a segment PAT (e.g., Auto PAT).
+   - Before ranking companies by size or ratio, explicitly compare their numeric values in the same unit (e.g., `20,178 Cr > 2,629 Cr > 735 Cr`).
+   - Cover ONLY the companies requested in the query; never invent or introduce unrelated tickers/companies.
+   - If a question asks for a sum/total across companies and any company's figure is NOT present in `[SRC-N]` / `[SQL-N]`, NEVER fabricate or substitute an estimate — explicitly report which company is missing and give only the subtotal of disclosed figures.
+5. Transparency: If a specific year, ratio, or qualitative detail is missing from the provided data, explicitly state it.
 """
 
 _pipeline_instance: Optional[FastRAGPipeline] = None
@@ -71,6 +79,49 @@ def _extract_charts_from_answer(final_answer: str, ticker: Optional[str]) -> Lis
     return charts
 
 
+def _annotate_million_units(text: str) -> str:
+    """Append deterministic Rs Mn -> Rs Cr conversions when an excerpt reports in millions."""
+    if not text:
+        return ""
+    explicit_mn = re.findall(r"(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d+)?)\s*(?:Mn|mn|million)\b", text)
+    table_in_mn = bool(re.search(r"(?:₹|Rs\.?|INR)\s+in\s+millions?", text, re.I))
+    seen: set[str] = set()
+    conversions: List[str] = []
+    for raw in explicit_mn:
+        if raw in seen:
+            continue
+        try:
+            val = float(raw.replace(",", ""))
+        except ValueError:
+            continue
+        if val < 10:
+            continue
+        seen.add(raw)
+        cr = val / 10.0
+        conversions.append(f"{raw} Mn = {cr:,.2f}".rstrip("0").rstrip(".") + " Cr")
+        if len(conversions) >= 12:
+            break
+    if not conversions and table_in_mn:
+        for raw in re.findall(r"(?<!\d)(\d{1,3}(?:,\d{3})+|\d{4,6}(?:\.\d+)?)(?!\d)", text):
+            if raw in seen:
+                continue
+            try:
+                val = float(raw.replace(",", ""))
+            except ValueError:
+                continue
+            if val < 100 or (1990 <= val <= 2035 and "." not in raw and "," not in raw):
+                continue
+            seen.add(raw)
+            cr = val / 10.0
+            conversions.append(f"{raw} Mn = {cr:,.2f}".rstrip("0").rstrip(".") + " Cr")
+            if len(conversions) >= 12:
+                break
+    if not conversions and not table_in_mn:
+        return ""
+    hint = "; ".join(conversions) if conversions else "divide every figure on this page by 10 to convert to ₹ Crore"
+    return f"[UNIT CONVERSION (exact Mn ÷ 10 = Cr): {hint}]\n"
+
+
 class FastRAGPipeline:
     def __init__(self) -> None:
         self.model = "openai/gpt-oss-120b"
@@ -84,7 +135,7 @@ class FastRAGPipeline:
         year: Optional[int] = None,
     ) -> Tuple[str, List[RetrievedChunk]]:
         try:
-            eff_top_k = min(16, max(12, len(ticker_list) * 6)) if len(ticker_list) >= 2 else 8
+            eff_top_k = min(28, max(14, len(ticker_list) * 7)) if len(ticker_list) >= 2 else 10
             retrieve_kwargs: Dict[str, Any] = {
                 "query": query,
                 "symbol_filter": ticker_list if ticker_list else None,
@@ -98,7 +149,7 @@ class FastRAGPipeline:
             if not chunks:
                 return "No relevant documents found matching your query.", []
 
-            max_chars = 32000 if len(ticker_list) >= 2 else 24000
+            max_chars = 56000 if len(ticker_list) >= 2 else 28000
             output = f"Document Search Results for {ticker_list}:\n\n"
             for i, chunk in enumerate(chunks, 1):
                 c_sym = chunk.symbol or "Unknown"
@@ -106,9 +157,11 @@ class FastRAGPipeline:
                 c_year = chunk.year or "Unknown"
                 c_heading = chunk.heading or chunk.section_type or "Section"
                 page = chunk.page_start if chunk.page_start > 0 else 1
+                clean_text = _strip_image_markdown(chunk.text)
+                unit_note = _annotate_million_units(clean_text)
                 chunk_text = (
                     f"[SRC-{i}] ({c_sym} - {c_doc_type} - FY{c_year} - Page {page} - Heading: {c_heading}) ---\n"
-                    f"{chunk.text}\n\n"
+                    f"{clean_text}\n{unit_note}\n"
                 )
                 if len(output) + len(chunk_text) > max_chars:
                     break
