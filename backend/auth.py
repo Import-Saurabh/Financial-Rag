@@ -318,4 +318,266 @@ def logout_token(token: str) -> bool:
 
 
 def verify_auth_token(token: str) -> Optional[Dict[str, Any]]:
-    return _decode_and_verify_token(token)
+    decoded = _decode_and_verify_token(token)
+    if decoded:
+        return decoded
+    # Also accept raw Clerk session JWTs if a client sends one directly
+    clerk_claims = verify_clerk_token(token)
+    if clerk_claims:
+        return _user_manager.get_or_create_clerk_user(clerk_claims)
+    return None
+
+
+# ─────────────────────────────────────────────────────────────
+# Clerk Authentication (JWKS JWT Verification + User Sync)
+# ─────────────────────────────────────────────────────────────
+_clerk_jwk_client = None
+_clerk_jwk_url_cached = ""
+
+
+def _decode_clerk_publishable_domain(pk: str) -> str:
+    """Extract Frontend API domain from a Clerk publishable key (pk_test_... / pk_live_...)."""
+    raw = pk.strip()
+    for prefix in ("pk_test_", "pk_live_"):
+        if raw.startswith(prefix):
+            b64 = raw[len(prefix):]
+            padded = b64 + "=" * ((4 - len(b64) % 4) % 4)
+            try:
+                domain = base64.b64decode(padded.encode("utf-8")).decode("utf-8").rstrip("$").strip()
+                if "." in domain:
+                    return domain
+            except Exception:
+                return ""
+    return ""
+
+
+def _resolve_clerk_jwks_url() -> str:
+    explicit = os.getenv("CLERK_JWKS_URL", "").strip()
+    if explicit:
+        return explicit
+
+    issuer = os.getenv("CLERK_ISSUER", "").strip()
+    if issuer:
+        return f"{issuer.rstrip('/')}/.well-known/jwks.json"
+
+    pk = (
+        os.getenv("CLERK_PUBLISHABLE_KEY", "").strip()
+        or os.getenv("VITE_CLERK_PUBLISHABLE_KEY", "").strip()
+    )
+    domain = _decode_clerk_publishable_domain(pk)
+    if domain:
+        return f"https://{domain}/.well-known/jwks.json"
+    return ""
+
+
+def is_clerk_auth_enabled() -> bool:
+    return bool(_resolve_clerk_jwks_url() or os.getenv("CLERK_SECRET_KEY", "").strip())
+
+
+def _get_clerk_jwk_client():
+    global _clerk_jwk_client, _clerk_jwk_url_cached
+    jwks_url = _resolve_clerk_jwks_url()
+    if not jwks_url:
+        return None
+    if _clerk_jwk_client is not None and _clerk_jwk_url_cached == jwks_url:
+        return _clerk_jwk_client
+    try:
+        from jwt import PyJWKClient
+        _clerk_jwk_client = PyJWKClient(jwks_url, cache_keys=True)
+        _clerk_jwk_url_cached = jwks_url
+        return _clerk_jwk_client
+    except Exception as exc:
+        log.warning(f"[auth] Failed to initialize Clerk PyJWKClient: {exc}")
+        return None
+
+
+def _fetch_clerk_user_profile(clerk_user_id: str) -> Dict[str, str]:
+    """Fetch authoritative email & name from Clerk Backend API when CLERK_SECRET_KEY is set."""
+    secret = os.getenv("CLERK_SECRET_KEY", "").strip()
+    if not secret or not clerk_user_id:
+        return {}
+    try:
+        import httpx
+        resp = httpx.get(
+            f"https://api.clerk.com/v1/users/{clerk_user_id}",
+            headers={"Authorization": f"Bearer {secret}"},
+            timeout=5.0,
+        )
+        if resp.status_code != 200:
+            return {}
+        data = resp.json()
+        primary_id = data.get("primary_email_address_id")
+        email = ""
+        for addr in data.get("email_addresses") or []:
+            if addr.get("id") == primary_id:
+                email = addr.get("email_address", "")
+                break
+        if not email and data.get("email_addresses"):
+            email = data["email_addresses"][0].get("email_address", "")
+        full_name = " ".join(
+            part for part in [data.get("first_name"), data.get("last_name")] if part
+        ).strip()
+        if not full_name:
+            full_name = data.get("username") or ""
+        return {"email": email.lower().strip(), "name": full_name}
+    except Exception as exc:
+        log.debug(f"[auth] Clerk user profile fetch failed: {exc}")
+        return {}
+
+
+def verify_clerk_token(token: str) -> Optional[Dict[str, Any]]:
+    """Verify a Clerk session JWT using Clerk's JWKS endpoint (RS256)."""
+    if not token or token.count(".") != 2:
+        return None
+    jwk_client = _get_clerk_jwk_client()
+    if jwk_client is None:
+        return None
+    try:
+        import jwt
+        signing_key = jwk_client.get_signing_key_from_jwt(token)
+        issuer = os.getenv("CLERK_ISSUER", "").strip() or None
+        decode_kwargs: Dict[str, Any] = {
+            "algorithms": ["RS256"],
+            "options": {"verify_aud": False},
+        }
+        if issuer:
+            decode_kwargs["issuer"] = issuer
+        claims = jwt.decode(token, signing_key.key, **decode_kwargs)
+        if claims and claims.get("sub"):
+            return claims
+    except Exception as exc:
+        log.debug(f"[auth] Clerk JWT verification failed: {exc}")
+    return None
+
+
+def _derive_clerk_username(clerk_uid: str, email: str) -> str:
+    """Create a deterministic, DB-safe username <= 64 chars."""
+    if email and "@" in email:
+        local = "".join(ch for ch in email.split("@", 1)[0].lower() if ch.isalnum() or ch in ("_", "-"))
+        local = local[:32] or "user"
+        suffix = hashlib.sha256(clerk_uid.encode("utf-8")).hexdigest()[:6]
+        return f"{local}_{suffix}"
+    clean_uid = "".join(ch for ch in clerk_uid.lower() if ch.isalnum() or ch == "_")
+    return f"clerk_{clean_uid[:24]}"
+
+
+def _get_or_create_clerk_user(
+    self,
+    claims: Dict[str, Any],
+    email_hint: str = "",
+    name_hint: str = "",
+) -> Optional[Dict[str, Any]]:
+    clerk_uid = str(claims.get("sub") or "").strip()
+    if not clerk_uid:
+        return None
+
+    email = str(claims.get("email") or email_hint or "").strip().lower()
+    display_name = str(claims.get("name") or name_hint or "").strip()
+
+    if not email or not display_name:
+        profile = _fetch_clerk_user_profile(clerk_uid)
+        email = email or profile.get("email", "")
+        display_name = display_name or profile.get("name", "")
+
+    if not display_name:
+        display_name = email.split("@", 1)[0] if email else f"User {clerk_uid[-6:]}"
+
+    admin_emails = {
+        e.strip().lower()
+        for e in os.getenv("CLERK_ADMIN_EMAILS", "").split(",")
+        if e.strip()
+    }
+    target_role = "admin" if (email and email in admin_emails) else "user"
+    username = _derive_clerk_username(clerk_uid, email)
+
+    try:
+        from db import user_db
+        if user_db.is_mysql_available():
+            _seed_default_mysql_users()
+            existing = user_db.get_user_by_email(email) if email else None
+            if not existing:
+                existing = user_db.get_user_by_username(username)
+            if existing:
+                user_db.touch_user_login(existing["username"])
+                return {
+                    "username": existing["username"],
+                    "name": display_name or existing["name"],
+                    "email": email or existing["email"],
+                    "role": existing["role"],
+                }
+
+            created = user_db.create_user(
+                username=username,
+                password_hash=_hash_password(secrets.token_urlsafe(32)),
+                full_name=display_name,
+                email=email or f"{username}@clerk.local",
+                role=target_role,
+            )
+            if created:
+                user_db.touch_user_login(created["username"])
+                return {
+                    "username": created["username"],
+                    "name": created["name"],
+                    "email": created["email"],
+                    "role": created["role"],
+                }
+    except Exception as exc:
+        log.debug(f"[auth] MySQL Clerk sync fallback to JSON: {exc}")
+
+    users = self._load_users()
+    existing_json = None
+    if email:
+        for u in users.values():
+            if str(u.get("email", "")).lower() == email:
+                existing_json = u
+                break
+    if not existing_json:
+        existing_json = users.get(username)
+
+    if existing_json:
+        return {
+            "username": existing_json["username"],
+            "name": display_name or existing_json.get("name", existing_json["username"]),
+            "email": email or existing_json.get("email", ""),
+            "role": existing_json.get("role", "user"),
+        }
+
+    user_data = {
+        "username": username,
+        "name": display_name,
+        "email": email or f"{username}@clerk.local",
+        "role": target_role,
+        "password_hash": _hash_password(secrets.token_urlsafe(32)),
+        "clerk_uid": clerk_uid,
+        "created_at": time.time(),
+    }
+    users[username] = user_data
+    self._save_users(users)
+    return {
+        "username": user_data["username"],
+        "name": user_data["name"],
+        "email": user_data["email"],
+        "role": user_data["role"],
+    }
+
+
+UserManager.get_or_create_clerk_user = _get_or_create_clerk_user
+
+
+def login_with_clerk(
+    clerk_token: str,
+    email_hint: str = "",
+    name_hint: str = "",
+) -> Optional[Dict[str, Any]]:
+    """Verify a Clerk session JWT, provision/sync the user, and mint a backend session token."""
+    claims = verify_clerk_token(clerk_token)
+    if not claims:
+        return None
+    user = _user_manager.get_or_create_clerk_user(
+        claims, email_hint=email_hint, name_hint=name_hint
+    )
+    if not user:
+        return None
+    token = _create_token(user)
+    _record_session_if_mysql(user["username"], token)
+    return {"token": token, "user": user}

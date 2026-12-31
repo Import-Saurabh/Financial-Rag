@@ -389,6 +389,30 @@ def get_user_by_username(username: str, include_hash: bool = False) -> Optional[
         return res
 
 
+def get_user_by_email(email: str) -> Optional[Dict[str, Any]]:
+    clean = email.lower().strip()
+    if not clean:
+        return None
+    with _tx() as conn:
+        cur = conn.cursor(dictionary=True)
+        cur.execute(
+            "SELECT id, username, email, full_name, role, is_active "
+            "FROM users WHERE email = %s LIMIT 1",
+            (clean,),
+        )
+        row = cur.fetchone()
+        cur.close()
+        if not row or not row.get("is_active", 1):
+            return None
+        return {
+            "id": row["id"],
+            "username": row["username"],
+            "name": row["full_name"] or row["username"],
+            "email": row["email"] or "",
+            "role": row["role"],
+        }
+
+
 def create_user(
     username: str,
     password_hash: str,

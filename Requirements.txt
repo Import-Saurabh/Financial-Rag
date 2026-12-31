@@ -27,3 +27,4 @@ pandas>=1.5.0
 # ── Storage & Database Utilities ──────────────
 minio>=7.2.0
 mysql-connector-python>=8.3.0
+pyjwt[crypto]>=2.8.0

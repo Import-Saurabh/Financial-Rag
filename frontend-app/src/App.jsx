@@ -15,7 +15,7 @@ const getChatStorageKey = (user) => {
   return `nifty_rag_chats_v2_${username}`;
 };
 
-export default function App() {
+export default function App({ isClerkConfigured = false, onClerkSignOut = null }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [activeView, setActiveView] = useState('chat'); // 'chat' or 'admin'
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -376,6 +376,9 @@ export default function App() {
         headers: { 'Authorization': `Bearer ${token}` }
       }).catch(() => {});
     }
+    if (onClerkSignOut) {
+      Promise.resolve(onClerkSignOut()).catch(() => {});
+    }
     localStorage.removeItem(STORAGE_TOKEN_KEY);
     localStorage.removeItem(STORAGE_USER_KEY);
     setCurrentUser(null);
@@ -453,6 +456,7 @@ export default function App() {
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         onAuthSuccess={handleAuthSuccess}
+        isClerkConfigured={isClerkConfigured}
       />
 
       {/* Personal Corporate Concall & Filing Watchlist Modal */}
