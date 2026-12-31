@@ -8,19 +8,20 @@ import os
 from pathlib import Path
 from typing import Dict, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from user_data import get_all_web_watchlists
 from whatsapp.credits import get_credit_manager
 
+from .auth import require_admin
 from .shared import (
     HEALTHY_PROVIDERS,
     get_backend_dir,
     validate_all_providers_async,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_admin)])
 
 
 class WhatsAppLimitRequest(BaseModel):

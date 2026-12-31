@@ -103,11 +103,20 @@ export default function AdminDashboard({ currentUser }) {
   const [broadcastingAlertId, setBroadcastingAlertId] = useState(null);
   const [alertActionMsg, setAlertActionMsg] = useState(null);
 
+  const adminFetch = (url, options = {}) => {
+    const token = localStorage.getItem('nifty_auth_token');
+    const headers = {
+      ...(options.headers || {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    };
+    return fetch(url, { ...options, headers });
+  };
+
   const fetchAllData = async () => {
     setLoading(true);
     try {
       // 1. Fetch documents (all, ingested & pending)
-      const docRes = await fetch('/api/admin/documents');
+      const docRes = await adminFetch('/api/admin/documents');
       if (docRes.ok) {
         const dData = await docRes.json();
         setAllDocs(dData.all_documents || []);
@@ -119,14 +128,14 @@ export default function AdminDashboard({ currentUser }) {
       }
 
       // 2. Fetch WhatsApp users
-      const waRes = await fetch('/api/admin/whatsapp/users');
+      const waRes = await adminFetch('/api/admin/whatsapp/users');
       if (waRes.ok) {
         const wData = await waRes.json();
         setWaUsers(wData.users || []);
       }
 
       // 3. Fetch admin stats
-      const sRes = await fetch('/api/admin/stats');
+      const sRes = await adminFetch('/api/admin/stats');
       if (sRes.ok) {
         const sData = await sRes.json();
         setStats(sData);
@@ -141,14 +150,14 @@ export default function AdminDashboard({ currentUser }) {
       }
 
       // 3.5 Fetch runtime provider configs (masked)
-      const pRes = await fetch('/api/admin/providers/config');
+      const pRes = await adminFetch('/api/admin/providers/config');
       if (pRes.ok) {
         const pData = await pRes.json();
         syncProviderState(pData);
       }
 
       // 4. Fetch watchlists & calendar
-      const wlRes = await fetch('/api/admin/whatsapp/watchlists');
+      const wlRes = await adminFetch('/api/admin/whatsapp/watchlists');
       if (wlRes.ok) {
         const wlData = await wlRes.json();
         setWatchlists(wlData.watchlists || []);
@@ -160,7 +169,7 @@ export default function AdminDashboard({ currentUser }) {
       fetchLiveAlerts();
 
       // 6. Fetch tracked Screener.in ingested docs
-      const scrRes = await fetch('/api/admin/screener/ingested');
+      const scrRes = await adminFetch('/api/admin/screener/ingested');
       if (scrRes.ok) {
         const scrData = await scrRes.json();
         setScreenerTrackedList(scrData.ingested || []);
@@ -192,7 +201,7 @@ export default function AdminDashboard({ currentUser }) {
     stopJobPolling();
     pollTimerRef.current = setInterval(async () => {
       try {
-        const res = await fetch(`/api/admin/ingest/status/${encodeURIComponent(jobId)}`);
+        const res = await adminFetch(`/api/admin/ingest/status/${encodeURIComponent(jobId)}`);
         if (!res.ok) return;
         const job = await res.json();
         setIngestJob(job);
@@ -253,7 +262,7 @@ export default function AdminDashboard({ currentUser }) {
     setPendingIngestMsg(null);
 
     try {
-      const res = await fetch('/api/admin/documents/ingest/start', {
+      const res = await adminFetch('/api/admin/documents/ingest/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -292,7 +301,7 @@ export default function AdminDashboard({ currentUser }) {
     formData.append('ingest_engine', ingestEngine);
 
     try {
-      const res = await fetch('/api/admin/upload/start', {
+      const res = await adminFetch('/api/admin/upload/start', {
         method: 'POST',
         body: formData,
       });
@@ -317,7 +326,7 @@ export default function AdminDashboard({ currentUser }) {
     setScreenerError(null);
     screenerQueryRef.current = { symbol: q, mode: modeOverride };
     try {
-      const res = await fetch(
+      const res = await adminFetch(
         `/api/admin/screener/search?symbol=${encodeURIComponent(q)}&mode=${encodeURIComponent(modeOverride)}&include_ppts=true`
       );
       const data = await res.json();
@@ -344,7 +353,7 @@ export default function AdminDashboard({ currentUser }) {
     setIngestingScreenerUrl(doc.url);
     setScreenerIngestMsg(null);
     try {
-      const res = await fetch('/api/admin/screener/ingest/start', {
+      const res = await adminFetch('/api/admin/screener/ingest/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -424,7 +433,7 @@ export default function AdminDashboard({ currentUser }) {
         payloadProviders[pid] = entry;
       }
 
-      const res = await fetch('/api/admin/providers/config', {
+      const res = await adminFetch('/api/admin/providers/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -454,7 +463,7 @@ export default function AdminDashboard({ currentUser }) {
       // If the user typed a new key/model in the draft, save that card first so test uses it
       const draft = providerDrafts[pid] || {};
       if ((draft.api_key && draft.api_key.trim()) || draft.model) {
-        await fetch('/api/admin/providers/config', {
+        await adminFetch('/api/admin/providers/config', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -470,7 +479,7 @@ export default function AdminDashboard({ currentUser }) {
         });
       }
 
-      const res = await fetch('/api/admin/providers/test', {
+      const res = await adminFetch('/api/admin/providers/test', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ provider_id: pid }),
@@ -495,7 +504,7 @@ export default function AdminDashboard({ currentUser }) {
     setReindexing(true);
     setReindexMsg(null);
     try {
-      const res = await fetch('/api/admin/reindex', { method: 'POST' });
+      const res = await adminFetch('/api/admin/reindex', { method: 'POST' });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Reindex failed');
       setReindexMsg({ type: 'success', text: data.message });
@@ -509,7 +518,7 @@ export default function AdminDashboard({ currentUser }) {
 
   const handleSaveWaLimit = async (phone) => {
     try {
-      const res = await fetch('/api/admin/whatsapp/limit', {
+      const res = await adminFetch('/api/admin/whatsapp/limit', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -550,7 +559,7 @@ export default function AdminDashboard({ currentUser }) {
     setBroadcastingAlertId(alert.id);
     setAlertActionMsg(null);
     try {
-      const res = await fetch('/api/alerts/broadcast', {
+      const res = await adminFetch('/api/alerts/broadcast', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -573,7 +582,7 @@ export default function AdminDashboard({ currentUser }) {
 
   const handleSyncAlertToCalendar = async (alert) => {
     try {
-      const res = await fetch('/api/alerts/sync-calendar', {
+      const res = await adminFetch('/api/alerts/sync-calendar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ alert })
@@ -600,7 +609,7 @@ export default function AdminDashboard({ currentUser }) {
     setBroadcasting(true);
     setBroadcastMsg(null);
     try {
-      const res = await fetch('/api/admin/whatsapp/broadcast-alert', {
+      const res = await adminFetch('/api/admin/whatsapp/broadcast-alert', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

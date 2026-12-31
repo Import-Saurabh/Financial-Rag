@@ -6,12 +6,12 @@ import asyncio
 import time
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel
 
 from user_data import get_user_watchlist_symbols
 
-from .auth import get_user_from_header
+from .auth import get_user_from_header, require_admin
 
 router = APIRouter()
 
@@ -86,7 +86,7 @@ async def api_get_watchlist_alerts(
     }
 
 
-@router.post("/api/alerts/broadcast")
+@router.post("/api/alerts/broadcast", dependencies=[Depends(require_admin)])
 async def api_broadcast_regulatory_alert(req: AlertBroadcastRequest):
     """Broadcast an incoming regulatory disclosure to WhatsApp users tracking that stock."""
     from alerts.unified_alerts import get_unified_alerts_manager
@@ -125,7 +125,7 @@ async def api_broadcast_regulatory_alert(req: AlertBroadcastRequest):
     }
 
 
-@router.post("/api/alerts/sync-calendar")
+@router.post("/api/alerts/sync-calendar", dependencies=[Depends(require_admin)])
 async def api_sync_alert_to_calendar(payload: Dict[str, Any]):
     """Auto-sync an announcement or earnings filing into the Corporate Calendar."""
     from alerts.unified_alerts import get_unified_alerts_manager

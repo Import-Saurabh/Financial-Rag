@@ -19,8 +19,25 @@ from typing import Any, Dict, Optional
 
 log = logging.getLogger(__name__)
 
-JWT_SECRET = os.getenv("JWT_SECRET", "nifty_rag_super_secret_signing_key_2026")
 USERS_FILE = Path(__file__).resolve().parent / "data" / "users.json"
+_EPHEMERAL_JWT_SECRET: Optional[str] = None
+
+
+def _get_jwt_secret() -> str:
+    """Return signing secret from JWT_SECRET env var; never fall back to a hardcoded secret."""
+    global _EPHEMERAL_JWT_SECRET
+    env_secret = os.getenv("JWT_SECRET", "").strip()
+    if env_secret:
+        return env_secret
+    if os.getenv("FINRAG_ENV", "").strip().lower() == "production":
+        raise RuntimeError("JWT_SECRET environment variable must be set in production.")
+    if _EPHEMERAL_JWT_SECRET is None:
+        _EPHEMERAL_JWT_SECRET = secrets.token_hex(32)
+        log.warning(
+            "[auth] JWT_SECRET is not set — using an ephemeral random secret for this process. "
+            "Set JWT_SECRET in .env to persist sessions across restarts."
+        )
+    return _EPHEMERAL_JWT_SECRET
 
 
 def _hash_password(password: str, salt: Optional[str] = None) -> str:
@@ -60,7 +77,7 @@ def _create_token(payload: Dict[str, Any], expires_in_seconds: int = 86400 * 7) 
 
     encoded_payload = base64.urlsafe_b64encode(json.dumps(data).encode()).decode().rstrip("=")
     signature = hmac.new(
-        JWT_SECRET.encode(), encoded_payload.encode(), hashlib.sha256
+        _get_jwt_secret().encode(), encoded_payload.encode(), hashlib.sha256
     ).hexdigest()
     return f"{encoded_payload}.{signature}"
 
@@ -73,7 +90,7 @@ def _decode_and_verify_token(token: str) -> Optional[Dict[str, Any]]:
         encoded_payload, signature = token.split(".", 1)
 
         expected_sig = hmac.new(
-            JWT_SECRET.encode(), encoded_payload.encode(), hashlib.sha256
+            _get_jwt_secret().encode(), encoded_payload.encode(), hashlib.sha256
         ).hexdigest()
         if not hmac.compare_digest(signature, expected_sig):
             return None
@@ -99,27 +116,6 @@ def _decode_and_verify_token(token: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-def _seed_default_mysql_users() -> None:
-    """Ensure default admin & user rows exist when MySQL initializes cleanly."""
-    from db import user_db
-    if not user_db.get_user_by_username("admin"):
-        user_db.create_user(
-            username="admin",
-            password_hash=_hash_password("admin123"),
-            full_name="Nifty Senior Admin",
-            email="admin@niftyrag.local",
-            role="admin",
-        )
-    if not user_db.get_user_by_username("user"):
-        user_db.create_user(
-            username="user",
-            password_hash=_hash_password("user123"),
-            full_name="Research Analyst",
-            email="analyst@niftyrag.local",
-            role="user",
-        )
-
-
 class UserManager:
     def __init__(self) -> None:
         self.file_path = USERS_FILE
@@ -128,26 +124,8 @@ class UserManager:
     def _ensure_users_file(self) -> None:
         self.file_path.parent.mkdir(parents=True, exist_ok=True)
         if not self.file_path.exists():
-            default_users = {
-                "admin": {
-                    "username": "admin",
-                    "name": "Nifty Senior Admin",
-                    "email": "admin@niftyrag.local",
-                    "role": "admin",
-                    "password_hash": _hash_password("admin123"),
-                    "created_at": time.time(),
-                },
-                "user": {
-                    "username": "user",
-                    "name": "Research Analyst",
-                    "email": "analyst@niftyrag.local",
-                    "role": "user",
-                    "password_hash": _hash_password("user123"),
-                    "created_at": time.time(),
-                },
-            }
             with open(self.file_path, "w", encoding="utf-8") as f:
-                json.dump(default_users, f, indent=2)
+                json.dump({}, f, indent=2)
 
     def _load_users(self) -> Dict[str, Any]:
         try:
@@ -165,7 +143,6 @@ class UserManager:
         try:
             from db import user_db
             if user_db.is_mysql_available():
-                _seed_default_mysql_users()
                 row = user_db.get_user_by_username(clean, include_hash=True)
                 if row and _verify_password(password, row["password_hash"]):
                     user_db.touch_user_login(clean)
@@ -192,19 +169,26 @@ class UserManager:
             "role": user.get("role", "user"),
         }
 
-    def register(self, username: str, password: str, name: str = "", role: str = "user") -> Optional[Dict[str, Any]]:
+    def register(
+        self,
+        username: str,
+        password: str,
+        name: str = "",
+        role: str = "user",
+        *,
+        allow_admin_role: bool = False,
+    ) -> Optional[Dict[str, Any]]:
         u_clean = username.lower().strip()
         if not u_clean:
             return None
         pwd_hash = _hash_password(password)
-        safe_role = role if role in ("admin", "user") else "user"
+        safe_role = role if (allow_admin_role and role in ("admin", "user")) else "user"
         safe_name = name.strip() or u_clean.capitalize()
         safe_email = f"{u_clean}@niftyrag.local"
 
         try:
             from db import user_db
             if user_db.is_mysql_available():
-                _seed_default_mysql_users()
                 created = user_db.create_user(
                     username=u_clean,
                     password_hash=pwd_hash,
@@ -294,8 +278,21 @@ def login_user(username: str, password: str) -> Optional[Dict[str, Any]]:
     return {"token": token, "user": user}
 
 
-def register_user(username: str, password: str, name: str = "", role: str = "user") -> Optional[Dict[str, Any]]:
-    user = _user_manager.register(username, password, name=name, role=role)
+def register_user(
+    username: str,
+    password: str,
+    name: str = "",
+    role: str = "user",
+    *,
+    allow_admin_role: bool = False,
+) -> Optional[Dict[str, Any]]:
+    user = _user_manager.register(
+        username,
+        password,
+        name=name,
+        role=role,
+        allow_admin_role=allow_admin_role,
+    )
     if not user:
         return None
     token = _create_token(user)
@@ -391,8 +388,8 @@ def _get_clerk_jwk_client():
         return None
 
 
-def _fetch_clerk_user_profile(clerk_user_id: str) -> Dict[str, str]:
-    """Fetch authoritative email & name from Clerk Backend API when CLERK_SECRET_KEY is set."""
+def _fetch_clerk_user_profile(clerk_user_id: str) -> Dict[str, Any]:
+    """Fetch authoritative email, verification status, and name from Clerk Backend API."""
     secret = os.getenv("CLERK_SECRET_KEY", "").strip()
     if not secret or not clerk_user_id:
         return {}
@@ -408,18 +405,28 @@ def _fetch_clerk_user_profile(clerk_user_id: str) -> Dict[str, str]:
         data = resp.json()
         primary_id = data.get("primary_email_address_id")
         email = ""
+        email_verified = False
         for addr in data.get("email_addresses") or []:
             if addr.get("id") == primary_id:
                 email = addr.get("email_address", "")
+                verification = addr.get("verification") or {}
+                email_verified = verification.get("status") == "verified"
                 break
         if not email and data.get("email_addresses"):
-            email = data["email_addresses"][0].get("email_address", "")
+            first_addr = data["email_addresses"][0]
+            email = first_addr.get("email_address", "")
+            verification = first_addr.get("verification") or {}
+            email_verified = verification.get("status") == "verified"
         full_name = " ".join(
             part for part in [data.get("first_name"), data.get("last_name")] if part
         ).strip()
         if not full_name:
             full_name = data.get("username") or ""
-        return {"email": email.lower().strip(), "name": full_name}
+        return {
+            "email": email.lower().strip(),
+            "email_verified": email_verified,
+            "name": full_name,
+        }
     except Exception as exc:
         log.debug(f"[auth] Clerk user profile fetch failed: {exc}")
         return {}
@@ -450,59 +457,53 @@ def verify_clerk_token(token: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def _derive_clerk_username(clerk_uid: str, email: str) -> str:
-    """Create a deterministic, DB-safe username <= 64 chars."""
-    if email and "@" in email:
-        local = "".join(ch for ch in email.split("@", 1)[0].lower() if ch.isalnum() or ch in ("_", "-"))
-        local = local[:32] or "user"
-        suffix = hashlib.sha256(clerk_uid.encode("utf-8")).hexdigest()[:6]
-        return f"{local}_{suffix}"
+def _derive_clerk_username(clerk_uid: str) -> str:
+    """Create a deterministic, collision-free username keyed strictly by Clerk user ID."""
     clean_uid = "".join(ch for ch in clerk_uid.lower() if ch.isalnum() or ch == "_")
-    return f"clerk_{clean_uid[:24]}"
+    return f"clerk_{clean_uid[:50]}"
 
 
-def _get_or_create_clerk_user(
-    self,
-    claims: Dict[str, Any],
-    email_hint: str = "",
-    name_hint: str = "",
-) -> Optional[Dict[str, Any]]:
+def _get_or_create_clerk_user(self, claims: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Provision or look up a Clerk user using ONLY verified claims or Clerk Backend API."""
     clerk_uid = str(claims.get("sub") or "").strip()
     if not clerk_uid:
         return None
 
-    email = str(claims.get("email") or email_hint or "").strip().lower()
-    display_name = str(claims.get("name") or name_hint or "").strip()
+    verified_email = ""
+    if claims.get("email") and claims.get("email_verified") is True:
+        verified_email = str(claims["email"]).strip().lower()
+    display_name = str(claims.get("name") or "").strip()
 
-    if not email or not display_name:
+    if not verified_email or not display_name:
         profile = _fetch_clerk_user_profile(clerk_uid)
-        email = email or profile.get("email", "")
-        display_name = display_name or profile.get("name", "")
+        if not verified_email and profile.get("email") and profile.get("email_verified") is True:
+            verified_email = str(profile["email"]).strip().lower()
+        display_name = display_name or str(profile.get("name") or "").strip()
 
     if not display_name:
-        display_name = email.split("@", 1)[0] if email else f"User {clerk_uid[-6:]}"
+        display_name = verified_email.split("@", 1)[0] if verified_email else f"User {clerk_uid[-6:]}"
 
     admin_emails = {
         e.strip().lower()
         for e in os.getenv("CLERK_ADMIN_EMAILS", "").split(",")
         if e.strip()
     }
-    target_role = "admin" if (email and email in admin_emails) else "user"
-    username = _derive_clerk_username(clerk_uid, email)
+    target_role = "admin" if (verified_email and verified_email in admin_emails) else "user"
+    username = _derive_clerk_username(clerk_uid)
 
     try:
         from db import user_db
         if user_db.is_mysql_available():
-            _seed_default_mysql_users()
-            existing = user_db.get_user_by_email(email) if email else None
-            if not existing:
-                existing = user_db.get_user_by_username(username)
+            # Always match by this user's own Clerk ID first; link by email ONLY if verified.
+            existing = user_db.get_user_by_username(username)
+            if not existing and verified_email:
+                existing = user_db.get_user_by_email(verified_email)
             if existing:
                 user_db.touch_user_login(existing["username"])
                 return {
                     "username": existing["username"],
                     "name": display_name or existing["name"],
-                    "email": email or existing["email"],
+                    "email": verified_email or existing["email"],
                     "role": existing["role"],
                 }
 
@@ -510,7 +511,7 @@ def _get_or_create_clerk_user(
                 username=username,
                 password_hash=_hash_password(secrets.token_urlsafe(32)),
                 full_name=display_name,
-                email=email or f"{username}@clerk.local",
+                email=verified_email or f"{username}@clerk.local",
                 role=target_role,
             )
             if created:
@@ -525,27 +526,25 @@ def _get_or_create_clerk_user(
         log.debug(f"[auth] MySQL Clerk sync fallback to JSON: {exc}")
 
     users = self._load_users()
-    existing_json = None
-    if email:
+    existing_json = users.get(username)
+    if not existing_json and verified_email:
         for u in users.values():
-            if str(u.get("email", "")).lower() == email:
+            if str(u.get("email", "")).lower() == verified_email:
                 existing_json = u
                 break
-    if not existing_json:
-        existing_json = users.get(username)
 
     if existing_json:
         return {
             "username": existing_json["username"],
             "name": display_name or existing_json.get("name", existing_json["username"]),
-            "email": email or existing_json.get("email", ""),
+            "email": verified_email or existing_json.get("email", ""),
             "role": existing_json.get("role", "user"),
         }
 
     user_data = {
         "username": username,
         "name": display_name,
-        "email": email or f"{username}@clerk.local",
+        "email": verified_email or f"{username}@clerk.local",
         "role": target_role,
         "password_hash": _hash_password(secrets.token_urlsafe(32)),
         "clerk_uid": clerk_uid,
@@ -564,18 +563,12 @@ def _get_or_create_clerk_user(
 UserManager.get_or_create_clerk_user = _get_or_create_clerk_user
 
 
-def login_with_clerk(
-    clerk_token: str,
-    email_hint: str = "",
-    name_hint: str = "",
-) -> Optional[Dict[str, Any]]:
-    """Verify a Clerk session JWT, provision/sync the user, and mint a backend session token."""
+def login_with_clerk(clerk_token: str) -> Optional[Dict[str, Any]]:
+    """Verify a Clerk session JWT, provision/sync the user from trusted sources, and mint a session token."""
     claims = verify_clerk_token(clerk_token)
     if not claims:
         return None
-    user = _user_manager.get_or_create_clerk_user(
-        claims, email_hint=email_hint, name_hint=name_hint
-    )
+    user = _user_manager.get_or_create_clerk_user(claims)
     if not user:
         return None
     token = _create_token(user)

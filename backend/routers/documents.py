@@ -19,10 +19,11 @@ import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from pydantic import BaseModel
 
+from .auth import require_admin
 from .shared import get_wiki_dir, log
 
 router = APIRouter()
@@ -237,7 +238,7 @@ def _execute_screener_ingest_job(job_id: str, req: ScreenerIngestRequest) -> Dic
         return dict(_INGEST_JOBS[job_id])
 
 
-@router.get("/api/admin/documents")
+@router.get("/api/admin/documents", dependencies=[Depends(require_admin)])
 @router.get("/api/documents")
 def list_documents():
     """List all documents in knowledge base: master catalog, ingested, and pending raw files."""
@@ -404,7 +405,7 @@ def list_documents():
     }
 
 
-@router.post("/api/admin/documents/ingest/start")
+@router.post("/api/admin/documents/ingest/start", dependencies=[Depends(require_admin)])
 async def start_ingest_document_item(req: IngestItemRequest):
     """Start pending document ingestion in background and return a trackable job_id."""
     engine = req.ingest_engine or "auto"
@@ -426,7 +427,7 @@ async def start_ingest_document_item(req: IngestItemRequest):
     return job
 
 
-@router.get("/api/admin/ingest/status/{job_id}")
+@router.get("/api/admin/ingest/status/{job_id}", dependencies=[Depends(require_admin)])
 async def get_ingest_job_status(job_id: str):
     """Return live progress for an ingestion job."""
     with _INGEST_JOBS_LOCK:
@@ -436,7 +437,7 @@ async def get_ingest_job_status(job_id: str):
         return dict(job)
 
 
-@router.get("/api/admin/ingest/jobs")
+@router.get("/api/admin/ingest/jobs", dependencies=[Depends(require_admin)])
 async def list_ingest_jobs():
     """Return recent admin ingestion jobs (newest first)."""
     with _INGEST_JOBS_LOCK:
@@ -444,8 +445,8 @@ async def list_ingest_jobs():
     return {"jobs": jobs}
 
 
-@router.post("/api/admin/documents/ingest")
-@router.post("/api/ingest")
+@router.post("/api/admin/documents/ingest", dependencies=[Depends(require_admin)])
+@router.post("/api/ingest", dependencies=[Depends(require_admin)])
 async def ingest_document_item(req: IngestItemRequest):
     """Ingest a pending document via PageIndex and reindex live."""
     engine = req.ingest_engine or "auto"
@@ -480,7 +481,7 @@ async def ingest_document_item(req: IngestItemRequest):
     }
 
 
-@router.get("/api/admin/screener/search")
+@router.get("/api/admin/screener/search", dependencies=[Depends(require_admin)])
 async def search_screener_documents(
     symbol: str = Query(..., min_length=1),
     include_ppts: bool = Query(True),
@@ -533,7 +534,7 @@ async def search_screener_documents(
         raise HTTPException(status_code=502, detail=f"Screener.in lookup failed: {exc}")
 
 
-@router.get("/api/admin/screener/ingested")
+@router.get("/api/admin/screener/ingested", dependencies=[Depends(require_admin)])
 async def get_screener_ingested_docs(symbol: Optional[str] = Query(None)):
     """Return all Screener.in documents that have been ingested and tracked."""
     from rag.screener_scraper import list_screener_ingested
@@ -543,7 +544,7 @@ async def get_screener_ingested_docs(symbol: Optional[str] = Query(None)):
     return {"ingested": items, "total": len(items)}
 
 
-@router.post("/api/admin/screener/ingest/start")
+@router.post("/api/admin/screener/ingest/start", dependencies=[Depends(require_admin)])
 async def start_screener_ingest(req: ScreenerIngestRequest):
     """Download a Screener.in document PDF and ingest it via PageIndex in the background."""
     engine = req.ingest_engine or "auto"
@@ -1226,7 +1227,7 @@ def get_document_content(
     }
 
 
-@router.post("/api/admin/upload/start")
+@router.post("/api/admin/upload/start", dependencies=[Depends(require_admin)])
 async def start_upload_document(
     file: UploadFile = File(...),
     symbol: str = Form(""),
@@ -1256,7 +1257,7 @@ async def start_upload_document(
     return job
 
 
-@router.post("/api/admin/upload")
+@router.post("/api/admin/upload", dependencies=[Depends(require_admin)])
 async def upload_document(
     file: UploadFile = File(...),
     symbol: str = Form(""),
@@ -1299,7 +1300,7 @@ async def upload_document(
     }
 
 
-@router.post("/api/admin/reindex")
+@router.post("/api/admin/reindex", dependencies=[Depends(require_admin)])
 async def trigger_reindex():
     """Backfill and verify PageIndex trees (vectorless, no embeddings)."""
     try:

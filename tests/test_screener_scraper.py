@@ -241,62 +241,68 @@ class TestScreenerScraper(unittest.TestCase):
                 ingest_model="deepseek/deepseek-chat",
             )
 
-            with patch("rag.screener_scraper._default_wiki_dir", return_value=fake_wiki), \
-                 patch("rag.screener_scraper.requests.Session.get", return_value=mock_sess_resp), \
-                 patch("rag.screener_scraper.download_screener_pdf", return_value=b"%PDF-1.7\nfake"), \
-                 patch("rag.pageindex_pipeline.ingest_via_pageindex", return_value=fake_ingest_res), \
-                 patch.object(server, "__file__", str(Path(tmp) / "server.py")):
-                client = TestClient(server.app)
+            from routers.auth import require_admin
 
-                # 1. Auto fallback when Lambda/MinIO has 0 docs for TCS
-                with patch.object(server, "list_documents", return_value={"all_documents": []}):
-                    r_search = client.get("/api/admin/screener/search?symbol=TCS&mode=auto")
-                self.assertEqual(r_search.status_code, 200)
-                s_data = r_search.json()
-                self.assertTrue(s_data["fallback_triggered"])
-                self.assertEqual(s_data["symbol"], "TCS")
-                self.assertEqual(s_data["total"], 5)
+            server.app.dependency_overrides[require_admin] = lambda: {"username": "test_admin", "role": "admin"}
+            try:
+                with patch("rag.screener_scraper._default_wiki_dir", return_value=fake_wiki), \
+                     patch("rag.screener_scraper.requests.Session.get", return_value=mock_sess_resp), \
+                     patch("rag.screener_scraper.download_screener_pdf", return_value=b"%PDF-1.7\nfake"), \
+                     patch("rag.pageindex_pipeline.ingest_via_pageindex", return_value=fake_ingest_res), \
+                     patch.object(server, "__file__", str(Path(tmp) / "server.py")):
+                    client = TestClient(server.app)
 
-                # 2. Start ingest on first discovered document
-                doc0 = s_data["documents"][0]
-                r_start = client.post(
-                    "/api/admin/screener/ingest/start",
-                    json={
-                        "url": doc0["url"],
-                        "filename": doc0["filename"],
-                        "symbol": doc0["symbol"],
-                        "doc_type": doc0["doc_type"],
-                        "title": doc0["title"],
-                        "year": doc0["year"],
-                        "period_label": doc0["period_label"],
-                        "ingest_engine": "deepseek_api",
-                    },
-                )
-                self.assertEqual(r_start.status_code, 200)
-                job_id = r_start.json()["job_id"]
+                    # 1. Auto fallback when Lambda/MinIO has 0 docs for TCS
+                    with patch.object(server, "list_documents", return_value={"all_documents": []}):
+                        r_search = client.get("/api/admin/screener/search?symbol=TCS&mode=auto")
+                    self.assertEqual(r_search.status_code, 200)
+                    s_data = r_search.json()
+                    self.assertTrue(s_data["fallback_triggered"])
+                    self.assertEqual(s_data["symbol"], "TCS")
+                    self.assertEqual(s_data["total"], 5)
 
-                # Poll background job until completion
-                final_job = None
-                for _ in range(30):
-                    rj = client.get(f"/api/admin/ingest/status/{job_id}")
-                    self.assertEqual(rj.status_code, 200)
-                    final_job = rj.json()
-                    if final_job["status"] in ("completed", "failed"):
-                        break
-                    time.sleep(0.05)
+                    # 2. Start ingest on first discovered document
+                    doc0 = s_data["documents"][0]
+                    r_start = client.post(
+                        "/api/admin/screener/ingest/start",
+                        json={
+                            "url": doc0["url"],
+                            "filename": doc0["filename"],
+                            "symbol": doc0["symbol"],
+                            "doc_type": doc0["doc_type"],
+                            "title": doc0["title"],
+                            "year": doc0["year"],
+                            "period_label": doc0["period_label"],
+                            "ingest_engine": "deepseek_api",
+                        },
+                    )
+                    self.assertEqual(r_start.status_code, 200)
+                    job_id = r_start.json()["job_id"]
 
-                self.assertIsNotNone(final_job)
-                self.assertEqual(final_job["status"], "completed")
-                self.assertEqual(final_job["pages_processed"], 18)
-                self.assertEqual(final_job["ingest_model"], "deepseek/deepseek-chat")
+                    # Poll background job until completion
+                    final_job = None
+                    for _ in range(30):
+                        rj = client.get(f"/api/admin/ingest/status/{job_id}")
+                        self.assertEqual(rj.status_code, 200)
+                        final_job = rj.json()
+                        if final_job["status"] in ("completed", "failed"):
+                            break
+                        time.sleep(0.05)
 
-                # 3. Verify ingested doc is persistently tracked
-                r_tracked = client.get("/api/admin/screener/ingested?symbol=TCS")
-                self.assertEqual(r_tracked.status_code, 200)
-                tracked_items = r_tracked.json()["ingested"]
-                self.assertEqual(len(tracked_items), 1)
-                self.assertEqual(tracked_items[0]["doc_name"], "TCS_2026_Annual_Report")
-                self.assertEqual(tracked_items[0]["ingest_model"], "deepseek/deepseek-chat")
+                    self.assertIsNotNone(final_job)
+                    self.assertEqual(final_job["status"], "completed")
+                    self.assertEqual(final_job["pages_processed"], 18)
+                    self.assertEqual(final_job["ingest_model"], "deepseek/deepseek-chat")
+
+                    # 3. Verify ingested doc is persistently tracked
+                    r_tracked = client.get("/api/admin/screener/ingested?symbol=TCS")
+                    self.assertEqual(r_tracked.status_code, 200)
+                    tracked_items = r_tracked.json()["ingested"]
+                    self.assertEqual(len(tracked_items), 1)
+                    self.assertEqual(tracked_items[0]["doc_name"], "TCS_2026_Annual_Report")
+                    self.assertEqual(tracked_items[0]["ingest_model"], "deepseek/deepseek-chat")
+            finally:
+                server.app.dependency_overrides.pop(require_admin, None)
 
 
 if __name__ == "__main__":

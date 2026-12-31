@@ -1,10 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, ShieldAlert, Eye, EyeOff, Zap } from 'lucide-react';
-import { SignIn, SignUp, useAuth, useUser } from '@clerk/react';
+import { SignIn, SignUp, useAuth } from '@clerk/react';
 
 function ClerkAuthSection({ isRegister, onExchangeSuccess, onError }) {
   const { isSignedIn, getToken } = useAuth();
-  const { user } = useUser();
   const exchangingRef = useRef(false);
 
   useEffect(() => {
@@ -17,12 +16,10 @@ function ClerkAuthSection({ isRegister, onExchangeSuccess, onError }) {
         if (!clerkToken) {
           throw new Error('Could not retrieve Clerk session token.');
         }
-        const email = user?.primaryEmailAddress?.emailAddress || '';
-        const name = user?.fullName || user?.username || '';
         const res = await fetch('/api/auth/clerk', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: clerkToken, email, name }),
+          body: JSON.stringify({ token: clerkToken }),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -34,7 +31,7 @@ function ClerkAuthSection({ isRegister, onExchangeSuccess, onError }) {
         onError(err.message || 'Clerk authentication failed.');
       }
     })();
-  }, [isSignedIn, getToken, user, onExchangeSuccess, onError]);
+  }, [isSignedIn, getToken, onExchangeSuccess, onError]);
 
   const appearance = {
     variables: {
@@ -78,12 +75,12 @@ export default function AuthModal({
   onAuthSuccess,
   isClerkConfigured = false,
 }) {
+  const allowLocalFallback = !isClerkConfigured || import.meta.env.VITE_ALLOW_LOCAL_AUTH === 'true';
   const [useLocalAuth, setUseLocalAuth] = useState(!isClerkConfigured);
   const [isRegister, setIsRegister] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [role, setRole] = useState('user');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -104,7 +101,7 @@ export default function AuthModal({
 
     const endpoint = isRegister ? '/api/auth/register' : '/api/auth/login';
     const payload = isRegister
-      ? { username: username.trim(), password, name: name.trim(), role }
+      ? { username: username.trim(), password, name: name.trim() }
       : { username: username.trim(), password };
 
     try {
@@ -219,20 +216,6 @@ export default function AuthModal({
               </div>
             </div>
 
-            {isRegister && (
-              <div>
-                <label className="block text-xs font-medium text-gray-300 mb-1">Role</label>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#050508] border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-[#ff6600]"
-                >
-                  <option value="user">Equity Analyst (Chat & Search)</option>
-                  <option value="admin">Admin (Document Ingestion & System Control)</option>
-                </select>
-              </div>
-            )}
-
             <button
               type="submit"
               disabled={loading || !username.trim() || !password}
@@ -280,7 +263,7 @@ export default function AuthModal({
             )}
           </div>
 
-          {isClerkConfigured && (
+          {isClerkConfigured && allowLocalFallback && (
             <div>
               <button
                 type="button"

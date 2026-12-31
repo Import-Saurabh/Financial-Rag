@@ -1,10 +1,11 @@
-"""RBAC and Clerk authentication endpoints."""
+"""RBAC and Clerk authentication endpoints and FastAPI authorization dependencies."""
 
 from __future__ import annotations
 
+import os
 from typing import Optional
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 
 from auth import (
@@ -29,13 +30,20 @@ class RegisterRequest(BaseModel):
     username: str
     password: str
     name: Optional[str] = ""
-    role: Optional[str] = "user"
 
 
 class ClerkAuthRequest(BaseModel):
     token: str
-    email: Optional[str] = ""
-    name: Optional[str] = ""
+
+
+def _allow_local_auth() -> bool:
+    """Allow local password registration when Clerk is disabled or explicitly opted in."""
+    raw = os.getenv("ALLOW_LOCAL_AUTH", "").strip().lower()
+    if raw in ("1", "true", "yes"):
+        return True
+    if raw in ("0", "false", "no"):
+        return False
+    return not is_clerk_auth_enabled()
 
 
 def get_user_from_header(authorization: Optional[str]) -> Optional[dict]:
@@ -45,20 +53,48 @@ def get_user_from_header(authorization: Optional[str]) -> Optional[dict]:
     return verify_auth_token(token)
 
 
+def require_user(authorization: Optional[str] = Header(None)) -> dict:
+    """FastAPI dependency requiring a valid authenticated user."""
+    user = get_user_from_header(authorization)
+    if not user:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return user
+
+
+def require_admin(user: dict = Depends(require_user)) -> dict:
+    """FastAPI dependency requiring an authenticated admin user."""
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin privileges required")
+    return user
+
+
 @router.post("/api/auth/login")
 async def api_login(req: LoginRequest):
+    if not _allow_local_auth():
+        raise HTTPException(
+            status_code=403,
+            detail="Local password login is disabled; please sign in with Clerk.",
+        )
     res = login_user(req.username, req.password)
     if not res:
-        raise HTTPException(
-            status_code=401,
-            detail="Invalid credentials. Default: admin / admin123 or user / user123",
-        )
+        raise HTTPException(status_code=401, detail="Invalid username or password")
     return res
 
 
 @router.post("/api/auth/register")
 async def api_register(req: RegisterRequest):
-    res = register_user(req.username, req.password, name=req.name or "", role=req.role or "user")
+    if not _allow_local_auth():
+        raise HTTPException(
+            status_code=403,
+            detail="Local registration is disabled; please sign up with Clerk.",
+        )
+    res = register_user(
+        req.username,
+        req.password,
+        name=req.name or "",
+        role="user",
+        allow_admin_role=False,
+    )
     if not res:
         raise HTTPException(status_code=400, detail="Username already exists")
     return res
@@ -71,7 +107,7 @@ async def api_clerk_auth(req: ClerkAuthRequest):
             status_code=503,
             detail="Clerk Auth is not configured on the backend (set CLERK_PUBLISHABLE_KEY, CLERK_JWKS_URL, or CLERK_ISSUER).",
         )
-    res = login_with_clerk(req.token, email_hint=req.email or "", name_hint=req.name or "")
+    res = login_with_clerk(req.token)
     if not res:
         raise HTTPException(status_code=401, detail="Invalid or expired Clerk session token")
     return res
@@ -79,14 +115,14 @@ async def api_clerk_auth(req: ClerkAuthRequest):
 
 @router.get("/api/auth/config")
 async def api_auth_config():
-    return {"clerk_enabled": is_clerk_auth_enabled()}
+    return {
+        "clerk_enabled": is_clerk_auth_enabled(),
+        "local_auth_enabled": _allow_local_auth(),
+    }
 
 
 @router.get("/api/auth/me")
-async def api_me(authorization: Optional[str] = Header(None)):
-    user = get_user_from_header(authorization)
-    if not user:
-        raise HTTPException(status_code=401, detail="Invalid or expired session token")
+async def api_me(user: dict = Depends(require_user)):
     return {"user": user, "storage_backend": get_storage_backend()}
 
 
@@ -96,18 +132,3 @@ async def api_logout(authorization: Optional[str] = Header(None)):
         token = authorization.replace("Bearer ", "").strip()
         logout_token(token)
     return {"status": "ok"}
-
-
-@router.post("/api/login")
-async def admin_login(creds: dict):
-    """Backwards-compatible /api/login for legacy clients."""
-    u = creds.get("username", "admin")
-    p = creds.get("password", "")
-    res = login_user(u, p)
-    if res:
-        return {"token": res["token"], "role": res["user"]["role"]}
-    if p in ("admin", "admin123"):
-        res = login_user("admin", "admin123")
-        if res:
-            return {"token": res["token"], "role": "admin"}
-    raise HTTPException(status_code=401, detail="Invalid password")

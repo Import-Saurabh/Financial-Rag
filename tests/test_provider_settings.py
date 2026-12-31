@@ -107,38 +107,43 @@ class TestProviderSettings(unittest.TestCase):
     def test_admin_provider_endpoints_save_mask_and_test(self) -> None:
         from fastapi.testclient import TestClient
         import server
+        from routers.auth import require_admin
 
         with tempfile.TemporaryDirectory() as tmp:
             cfg_path = Path(tmp) / "provider_settings.json"
-            with patch("config.provider_settings.default_settings_path", return_value=cfg_path), \
-                 patch("rag.rag_engine.validate_provider", return_value=(True, "")):
-                client = TestClient(server.app)
+            server.app.dependency_overrides[require_admin] = lambda: {"username": "test_admin", "role": "admin"}
+            try:
+                with patch("config.provider_settings.default_settings_path", return_value=cfg_path), \
+                     patch("rag.rag_engine.validate_provider", return_value=(True, "")):
+                    client = TestClient(server.app)
 
-                r_post = client.post(
-                    "/api/admin/providers/config",
-                    json={
-                        "primary_provider": "deepseek",
-                        "providers": {
-                            "deepseek": {"api_key": "sk-ds-live-9876", "model": "deepseek-chat"},
-                            "nvidia": {"api_key": "nvapi-live-5432", "model": "meta/llama-3.3-70b-instruct"},
+                    r_post = client.post(
+                        "/api/admin/providers/config",
+                        json={
+                            "primary_provider": "deepseek",
+                            "providers": {
+                                "deepseek": {"api_key": "sk-ds-live-9876", "model": "deepseek-chat"},
+                                "nvidia": {"api_key": "nvapi-live-5432", "model": "meta/llama-3.3-70b-instruct"},
+                            },
                         },
-                    },
-                )
-                self.assertEqual(r_post.status_code, 200)
-                pdata = r_post.json()
-                self.assertEqual(pdata["primary_provider"], "deepseek")
-                by_id = {p["id"]: p for p in pdata["providers"]}
-                self.assertTrue(by_id["deepseek"]["is_primary"])
-                self.assertTrue(by_id["deepseek"]["configured"])
-                self.assertNotIn("sk-ds-live-9876", str(pdata))
+                    )
+                    self.assertEqual(r_post.status_code, 200)
+                    pdata = r_post.json()
+                    self.assertEqual(pdata["primary_provider"], "deepseek")
+                    by_id = {p["id"]: p for p in pdata["providers"]}
+                    self.assertTrue(by_id["deepseek"]["is_primary"])
+                    self.assertTrue(by_id["deepseek"]["configured"])
+                    self.assertNotIn("sk-ds-live-9876", str(pdata))
 
-                r_get = client.get("/api/admin/providers/config")
-                self.assertEqual(r_get.status_code, 200)
-                self.assertEqual(r_get.json()["primary_provider"], "deepseek")
+                    r_get = client.get("/api/admin/providers/config")
+                    self.assertEqual(r_get.status_code, 200)
+                    self.assertEqual(r_get.json()["primary_provider"], "deepseek")
 
-                r_test = client.post("/api/admin/providers/test", json={"provider_id": "nvidia"})
-                self.assertEqual(r_test.status_code, 200)
-                self.assertTrue(r_test.json()["ok"])
+                    r_test = client.post("/api/admin/providers/test", json={"provider_id": "nvidia"})
+                    self.assertEqual(r_test.status_code, 200)
+                    self.assertTrue(r_test.json()["ok"])
+            finally:
+                server.app.dependency_overrides.pop(require_admin, None)
 
 
 if __name__ == "__main__":
