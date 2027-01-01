@@ -21,8 +21,8 @@ Traditional vector RAG chunks filings into fixed windows and ranks by embedding 
 | :--- | :--- |
 | **Quantitative Stream (MCP → APIs)** | `mcp_server.py` queries AWS Lambda REST APIs (Cloud MySQL `ai_hedge_fund`) for P&L, Balance Sheet, Cash Flow, Quarterly Results, and Growth metrics; `metric_computer.py` computes EBITDA, EBIT, ROE, ROCE, margins, Debt/Equity, and FCF Margin deterministically in Python. |
 | **Stage 0 — Partition & Period Routing** | Indexed SQLite table `documents(symbol, filing_type, fiscal_year DESC, quarter)` (`idx_docs_route`) with default recency caps (`1` Annual Report + `3` Concalls when no period is specified). |
-| **Stage 1 — FTS5 BM25 Node Pre-Filter** | SQLite FTS5 (`tree_nodes_fts`, `user_version = 3`) indexes node titles, breadcrumbs, and strided multi-page text (`max_chars = 16,000`) with sector synonym expansion (`_SYNONYMS`) and boilerplate exclusion. |
-| **Stage 2 — Conditional LLM Tree Selection** | `_llm_select` (Groq) selects candidate nodes from pruned outlines with 130-char page previews, then drills down into intact `start_index..end_index` pages from `wiki/sources/*.json` ranked via `_bm25_rank_pages`. |
+| **Stage 1 — FTS5 BM25 + Local Dense Hybrid Pre-Filter** | SQLite FTS5 (`tree_nodes_fts`, `user_version = 3`, `porter unicode61`, no hardcoded synonym dicts) indexes leaf titles, breadcrumbs, and page text (`max_chars = 16,000`); large annual reports (`> 80` leaves) fuse FTS5 BM25 with local `all-MiniLM-L6-v2` node embeddings (`backend/rag/pageindex_enrich.py`) via RRF. |
+| **Stage 2 & 3.5 — Conditional LLM Tree Selection & Backtrack** | `_llm_select` selects winning leaf nodes from enriched outlines (`<= 80` leaves shown in full) + whole-doc IDF-centered snippets, followed by a cost-capped Stage-3.5 sufficiency backtrack (`max 1 call`), drilling down into intact `start_index..end_index` pages ranked with whole-doc IDF BM25 (`_bm25_rank_pages`). |
 | **Multi-Company Comparisons** | `aresolve_entities` extracts multiple tickers in left-to-right order (`M&M`, `TVSMOTOR`, `PARAS`, etc.), allocates balanced per-symbol candidates, and interleaves retrieved pages round-robin. |
 | **Ingestion Engines (`pageindex_pipeline.py`)** | Supports DeepSeek (default), NVIDIA NIM, Groq, OpenRouter, Gemini, Custom OpenAI-Compatible, PageIndex Cloud API, and `$0` local structural TOC extraction (`build_pageindex_structure`). |
 
@@ -72,7 +72,31 @@ The retrieval layer is **designed to scale** toward larger filing corpora by bou
 
 ## Evaluation & Benchmarks
 
-All claims are tested reproducibly on the current pipeline under [`evaluvations/`](evaluvations/) against the **13** clean ingested filings (`SOLARINDS`, `M&M`, `TVSMOTOR`, `DATAPATTNS`, `HFCL`, `NETWEB`, `PARAS`, `RADICO`, `APOLLO`) and unanswerable probes—with no document re-ingestion during test runs.
+All claims are tested reproducibly against the real ingested filings under [`evaluvations/`](evaluvations/) with no document re-ingestion during test runs.
+
+### Latest Four-Suite Evaluation (`2027-01-01`, Live Gemini SSE, `N = 40`)
+
+Evaluated across four separate filing regimes (**Single-Doc Concall**, **Multi-Hop Concall**, **Single-Doc Annual Report**, and **Multi-Doc Annual Report**) using `gemini-3.5-flash-lite` (live SSE synthesis) + `gemini-3.1-flash-lite` (Stage-2 tree routing & backtrack), with direct verbatim manual accuracy audits and zero external LLM judges:
+
+- **Reproduce all 4 suites:**
+  ```bash
+  .\.venv\Scripts\python.exe evaluvations/eval_four_suites.py
+  ```
+- **Master Summary & Reports:** [`evaluvations/FOUR_SUITES_SUMMARY.md`](evaluvations/FOUR_SUITES_SUMMARY.md) · [`REPORT_SINGLE_DOC_CONCALL.md`](evaluvations/REPORT_SINGLE_DOC_CONCALL.md) · [`REPORT_MULTIHOP_CONCALL.md`](evaluvations/REPORT_MULTIHOP_CONCALL.md) · [`REPORT_SINGLE_DOC_AR.md`](evaluvations/REPORT_SINGLE_DOC_AR.md) · [`REPORT_MULTI_DOC_AR.md`](evaluvations/REPORT_MULTI_DOC_AR.md)
+
+| Suite | N | TTFT/TTFS p50/p95 | Total p50/p95 | Ret p50/p95 | Doc R / P | Page Hit | Page R (entry / micro) | Page P | Δ Page R vs BM25 (entry / micro) | Numeric Match | Valid `[SRC-N]` | Num Grd | Manual Acc (core / strict) |
+|---|---:|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Single-Doc Concall (No Multi-Hop)** | 10 | 4.91s / 9.83s | 6.10s / 10.85s | 3.29s / 8.18s | 100.0% / 85.0% | 100.0% | 100.0% / 95.0% (`19/20`) | 17.3% | +0.0 pp / +5.0 pp | **100.0%** (`35/35`) | 100.0% (`107/107`) | 98.9% (`91/92`) | **10/10 (100%) / 10/10 (100%)** |
+| **Multi-Hop / Multi-Doc Concall** | 10 | 4.01s / 8.86s | 8.59s / 12.83s | 2.82s / 7.58s | 100.0% / 86.3% | 100.0% | 96.7% / 88.4% (`38/43`) | 22.6% | +8.3 pp / +11.6 pp | 91.7% (`33/36`) | 100.0% (`331/331`) | 98.3% (`414/421`) | **9/10 (90%) / 8/10 (80%)** |
+| **Single-Doc Annual Report** | 10 | 5.13s / 11.79s | 6.54s / 13.09s | 2.94s / 8.44s | 100.0% / 75.0% | 100.0% | 100.0% / 82.8% (`24/29`) | 17.4% | +0.0 pp / +31.0 pp | **100.0%** (`28/28`) | 100.0% (`137/137`) | **100.0%** (`68/68`) | **10/10 (100%) / 10/10 (100%)** |
+| **Multi-Doc Annual Report** | 10 | 5.15s / 9.17s | 9.20s / 13.90s | 3.04s / 7.31s | 100.0% / 73.3% | **100.0%** | **76.7% / 46.4%** (`26/56`) | 14.4% | **+28.3 pp / +14.3 pp** | **82.9%** (`29/35`) | 100.0% (`260/260`) | **95.8%** (`205/214`) | **7/10 (70%) / 6/10 (60%)** |
+
+*Key improvements shipped in `backend/rag/pageindex_enrich.py`, `pageindex_tree.py`, `pageindex_pipeline.py`, and `fast_pipeline.py` (re-enriching all `13/13` filings via `scripts/enrich_pageindex.py`):*
+- Splitted oversized nodes (`<= 3` pp concall/PPT, `<= 4` pp AR), repaired inverted `end_index < start_index` spans (`5 -> 0`), added batched Gemini leaf summaries (`tree_enrichment`), and Vision/rupee-glyph repair (`page_repairs`).
+- Fixed FTS5 parent-container shadowing (`leaves_only=True`), added whole-doc IDF & dynamic entity framing-token damping in snippet/page BM25, added ranked IDF-snippet-aware Stage-3.5 backtracking (`Standalone` demoted unless requested), and fixed silent `max_chars` chunk truncation in `FastRAGPipeline` (`Single-Doc AR` strict accuracy `8/10 -> 10/10`, `Multi-Doc AR` Page Hit `90% -> 100%` & core accuracy `6/10 -> 7/10`).
+- **Remaining open misses in Multi-Doc Suites:** `MC07` missed `2025_Aug_2025_Transcript:[5]` (`₹735 Cr` order book; honestly stated absent), `MA05`/`MA07` missed `2025_Financial_Year_2025_from_bse_part2:[45]` (`₹50 Cr` NCD), and `MA06` missed `SOLARINDS_AR:[9, 16]` (`₹12.16 Cr` FY26 / `₹51.03 Cr` 7-yr R&D).
+
+### Earlier Benchmark (`N = 50`, `2026-12-29` / `2026-12-30`)
 
 - **Dataset:** `N = 50` hand-verified questions ([`evaluvations/questions.jsonl`](evaluvations/questions.jsonl): `12` numeric, `10` narrative, `9` multi-company comparison, `10` paraphrased, `9` unanswerable/NDA)
 - **Models:** `openai/gpt-oss-20b` (Stage-2 tree selector); `deepseek-chat` (last complete `N = 50` baseline, `2026-12-29 12:37 UTC`); `openai/gpt-oss-120b` + `qwen/qwen3.8-27b` (post-fix Groq verification, `2026-12-30`)
@@ -156,7 +180,7 @@ python backend/server.py
 cd frontend-app && npm run dev
 ```
 
-Run unit tests (`64` tests passing):
+Run unit tests (`86` tests passing):
 ```bash
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py" -v
 ```
