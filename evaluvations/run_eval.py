@@ -865,6 +865,7 @@ async def run_v4_e2e(
     judge_model: Optional[str] = None,
     stage2_cache: Optional[Dict[Tuple[Any, ...], Tuple[Any, float]]] = None,
     checkpoint_path: Optional[Path] = None,
+    skip_llm_judge: bool = False,
 ) -> Dict[str, Any]:
     """Run FastRAGPipeline retrieval + MCP APIs + LLM synthesis + full logging."""
     pipeline = FastRAGPipeline()
@@ -951,12 +952,29 @@ async def run_v4_e2e(
         ret_m = compute_retrieval_metrics(src_chunks_proxy, q.get("ground_truth") or [], k=5)
 
         # Grade answer & numeric match
-        grade = grade_answer_llm(q, synth["content"], provider=provider, judge_model=eff_judge)
+        if skip_llm_judge:
+            grade = {"correct": None, "score": None, "reason": "Pending direct review (external LLM judge disabled)"}
+        else:
+            grade = grade_answer_llm(q, synth["content"], provider=provider, judge_model=eff_judge)
         num_check = check_numeric_targets(synth["content"], q.get("numeric_targets") or [])
 
         # Citation audit (only for answerable questions)
         if not q.get("answerable", True):
             cit_check = {"total_src_citations": 0, "supported_src_citations": 0, "citation_precision": None, "checks": []}
+        elif skip_llm_judge:
+            valid_src_ids = {s.get("id") for s in ctx["sources"] if str(s.get("id", "")).startswith("SRC-")}
+            used_tags = re.findall(r"\[(SRC-\d+)\]", synth["content"] or "")
+            dangling = [t for t in used_tags if t not in valid_src_ids]
+            cit_check = {
+                "total_src_citations": len(used_tags),
+                "supported_src_citations": len(used_tags) - len(dangling),
+                "citation_precision": round((len(used_tags) - len(dangling)) / len(used_tags), 4) if used_tags else None,
+                "checks": [
+                    {"tag": t, "supported": t in valid_src_ids, "reason": "Valid source ID (direct review pending)" if t in valid_src_ids else "Dangling citation tag"}
+                    for t in used_tags
+                ],
+                "mode": "deterministic_id_check_only",
+            }
         elif provider.lower() in ("groq", "nvidia", "gemini"):
             cit_check = verify_citations_batched(
                 synth["content"], ctx["sources"], source_pages, provider=provider, judge_model=eff_judge

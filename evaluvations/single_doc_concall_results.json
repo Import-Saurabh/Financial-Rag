@@ -1,0 +1,1463 @@
+{
+  "metadata": {
+    "suite_id": "single_doc_concall",
+    "title": "Single-Doc Concall (No Multi-Hop)",
+    "date": "2027-01-01 11:18 UTC",
+    "synth_provider": "gemini",
+    "synth_model": "gemini-3.5-flash-lite",
+    "stage2_model": "gemini-3.1-flash-lite",
+    "judge": "manual_direct_review + deterministic_groundedness",
+    "dataset": "suite_single_doc_concall.jsonl"
+  },
+  "summary": {
+    "n": 10,
+    "bm25_doc_recall": 1.0,
+    "bm25_doc_precision": 0.85,
+    "bm25_page_hit": 1.0,
+    "bm25_page_recall_entry": 1.0,
+    "bm25_page_recall_micro": 0.9,
+    "bm25_page_precision": 0.36,
+    "doc_recall": 1.0,
+    "doc_precision": 0.85,
+    "page_hit": 1.0,
+    "page_recall_entry": 1.0,
+    "page_recall_micro": 0.95,
+    "page_precision": 0.1727,
+    "micro_gt_hits": 19,
+    "micro_gt_total": 20,
+    "matched_ret_pairs": 19,
+    "total_ret_pairs": 110,
+    "numeric_matched": 35,
+    "numeric_total": 35,
+    "numeric_exact_match": 1.0,
+    "valid_src_citations": 107,
+    "total_src_citations": 107,
+    "citation_valid_rate": 1.0,
+    "numeric_claims_supported": 91,
+    "numeric_claims_total": 92,
+    "numeric_groundedness_rate": 0.9891,
+    "retrieval_p50_sec": 3.285,
+    "retrieval_p95_sec": 8.178,
+    "ttft_p50_sec": 4.912,
+    "ttft_p95_sec": 9.83,
+    "llm_ttft_p50_sec": 1.236,
+    "llm_ttft_p95_sec": 2.395,
+    "total_p50_sec": 6.098,
+    "total_p95_sec": 10.852,
+    "mean_total_sec": 6.37
+  },
+  "bm25_baseline": [
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.5,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.6667,
+      "page_precision": 0.4,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.051
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.5,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.4,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 2,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.027
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.5,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.4,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 2,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.029
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.2,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 1,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.029
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.4,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 2,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.019
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.6,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 3,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 3,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.024
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.5,
+      "page_precision": 0.2,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 2,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.02
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.2,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 1,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.019
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.4,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 2,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.017
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.4,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 2,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.043
+    }
+  ],
+  "per_question": [
+    {
+      "id": "SC01",
+      "suite": "single_doc_concall",
+      "symbols": [
+        "M&M"
+      ],
+      "hops": 1,
+      "query": "In M&M's Q2 FY27 presentation, what were consolidated Q2 F27 revenue, Q2 F27 PAT, YoY growth %, and H1 F27 YTD revenue and PAT?",
+      "expected_answer": "Q2 F27 consolidated revenue was Rs 57,553 Cr (+25% YoY vs Rs 46,106 Cr), Q2 F27 PAT was Rs 4,588 Cr (+25% YoY vs Rs 3,673 Cr), H1 F27 YTD revenue was Rs 1,15,741 Cr (+26% YoY), and H1 F27 YTD PAT was Rs 10,042 Cr (+29% YoY).",
+      "answer": "Based on Mahindra & Mahindra's (M&M) Q2 FY27 presentation and financial results, here is the breakdown of the consolidated revenue, PAT, growth percentages, and H1 F27 YTD performance:\n\n### **M&M Consolidated Q2 FY27 Financial Performance**\n\n*   **Q2 F27 Consolidated Revenue:** **₹57,553 Crore** *(up 25% YoY from **₹46,106 Crore** in Q2 F26)* `[SRC-1]`\n*   **Q2 F27 Consolidated PAT (Profit After Tax):** **₹4,588 Crore** *(up 25% YoY from **₹3,673 Crore** in Q2 F26)* `[SRC-1]`\n*   **H1 F27 YTD Revenue:** **₹1,15,741 Crore** *(up 26% YoY from **₹91,564 Crore** in H1 F26)* `[SRC-1]`\n*   **H1 F27 YTD PAT:** **₹10,042 Crore** *(up 29% YoY from **₹7,757 Crore** in H1 F26)* `[SRC-1]`\n\n---\n\n### **Guidance & Forward Outlook**\n*   **Annual Volume Outlook:** Management reduced the full-year tractor/farm industry outlook from 5% growth to **flattish**, driven by monsoon deficits and international market demand pressures (such as the US down 15%, Brazil down 18%, and Turkey down 36%) `[SRC-9]`.\n*   **Margin & Cost Environment:** Despite commodity price hikes, Auto consolidated margins dropped by only 50 bps YoY and improved sequentially (PBIT margin at **8.8%** in Q2 F27 vs. 7.7% in Q1 F27) `[SRC-10], [SRC-12]`. Management anticipates marginal Q3 upticks in steel and rubber, offset by declining precious metal prices and stabilizing oil/currency dynamics `[SRC-6]`.\n*   **Capacity & Product Pipeline:** EV and ICE capacity expansions remain on track, with EV capacity targeted to reach 12,000 units by Feb-March `[SRC-8]`, and 5 major new product launches planned by the end of June 2027 `[SRC-12]`.\n*   **Long-Term Financial Commitments:** M&M maintains its long-term guidance of **15% to 20% EPS growth** and an **18% ROE target** (with the annualized H1 ROE standing strong at **21%**) `[SRC-3], [SRC-6]`.",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 10.77,
+      "ttft_sec": 12.649,
+      "llm_ttft_sec": 1.879,
+      "total_sec": 14.109,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.5,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.25,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 3,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 3,
+        "total_ret_pairs": 12,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Q2 rev",
+            "expected": 57553,
+            "matched": true,
+            "found": 57553.0
+          },
+          {
+            "label": "Q2 PAT",
+            "expected": 4588,
+            "matched": true,
+            "found": 4588.0
+          },
+          {
+            "label": "H1 rev",
+            "expected": 115741,
+            "matched": true,
+            "found": 115741.0
+          },
+          {
+            "label": "H1 PAT",
+            "expected": 10042,
+            "matched": true,
+            "found": 10042.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 12,
+        "total_src_citations": 12,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 11,
+        "numeric_claims_total": 11,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 4
+        },
+        {
+          "id": "SRC-2",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 3
+        },
+        {
+          "id": "SRC-3",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 19
+        },
+        {
+          "id": "SRC-4",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 61
+        },
+        {
+          "id": "SRC-5",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 2
+        },
+        {
+          "id": "SRC-6",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 4
+        },
+        {
+          "id": "SRC-7",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 62
+        },
+        {
+          "id": "SRC-8",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 7
+        },
+        {
+          "id": "SRC-9",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 6
+        },
+        {
+          "id": "SRC-10",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 49
+        },
+        {
+          "id": "SRC-11",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 50
+        },
+        {
+          "id": "SRC-12",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 8
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SC02",
+      "suite": "single_doc_concall",
+      "symbols": [
+        "M&M"
+      ],
+      "hops": 1,
+      "query": "In M&M's Q2 FY27 presentation, what are the SUV+EV exit capacity targets for F26, F27, F28, and F31, plus the Global Pik Up launch timeline?",
+      "expected_answer": "SUV+EV exit capacity: 64.5k (F26 exit), 82k (F27 exit), 92k (F28 exit), and 132k (F31 exit). Global Pik Up launch is scheduled by Q1 F28.",
+      "answer": "### Mahindra & Mahindra (M&M) Q2 FY27 Presentation: SUV+EV Exit Capacity & Global Pik Up Timeline\n\n#### **SUV + EV Exit Capacity Targets**\nAccording to M&M's Q2 FY27 Analyst Meet presentation, the projected SUV+EV exit capacity targets across the specified fiscal years are as follows:\n\n*   **F26 Exit:** **64.5k** units per month `[SRC-1]`\n*   **F27 Exit:** **82k** units per month `[SRC-1]`\n*   **F28 Exit:** **92k** units per month `[SRC-1]`\n*   **F31 Exit:** **132k** units per month `[SRC-1]`\n\n---\n\n#### **Global Pik Up Launch Timeline**\n*   **Global Pik Up Launch:** Scheduled for **Q1 F28** `[SRC-1]`",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 4.06,
+      "ttft_sec": 6.385,
+      "llm_ttft_sec": 2.325,
+      "total_sec": 6.774,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.5,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.1818,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 2,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 11,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "F26 exit",
+            "expected": 64.5,
+            "matched": true,
+            "found": 64.5
+          },
+          {
+            "label": "F27 exit",
+            "expected": 82,
+            "matched": true,
+            "found": 82.0
+          },
+          {
+            "label": "F28 exit",
+            "expected": 92,
+            "matched": true,
+            "found": 92.0
+          },
+          {
+            "label": "F31 exit",
+            "expected": 132,
+            "matched": true,
+            "found": 132.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 5,
+        "total_src_citations": 5,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 4,
+        "numeric_claims_total": 4,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 10
+        },
+        {
+          "id": "SRC-2",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 5
+        },
+        {
+          "id": "SRC-3",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 7
+        },
+        {
+          "id": "SRC-4",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 52
+        },
+        {
+          "id": "SRC-5",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 6
+        },
+        {
+          "id": "SRC-6",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 7
+        },
+        {
+          "id": "SRC-7",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 8
+        },
+        {
+          "id": "SRC-8",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 9
+        },
+        {
+          "id": "SRC-9",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 13
+        },
+        {
+          "id": "SRC-10",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 10
+        },
+        {
+          "id": "SRC-11",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 11
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SC03",
+      "suite": "single_doc_concall",
+      "symbols": [
+        "M&M"
+      ],
+      "hops": 1,
+      "query": "In M&M's Q2 FY27 analyst meet transcript, what exact YoY commodity inflation % did management report for steel, copper, and rubber?",
+      "expected_answer": "Steel +17% YoY, copper +42% YoY, and rubber +40% YoY.",
+      "answer": "In Mahindra & Mahindra's (M&M) Q2 FY27 analyst meet transcript, management reported the following exact year-over-year (YoY) commodity inflation percentages:\n\n* **Steel:** Up **17%** YoY [SRC-1]\n* **Copper:** Up **42%** YoY [SRC-1]\n* **Rubber:** Up **40%** YoY [SRC-1]\n\nManagement noted that these figures represent a dramatic and outsized inflation trend across the commodity basket, presenting trying times from a commodity inflation standpoint that the company countered through proactive pricing, hedging, and product mix actions [SRC-1][SRC-7].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.62,
+      "ttft_sec": 4.092,
+      "llm_ttft_sec": 1.472,
+      "total_sec": 4.512,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.5,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.5,
+        "page_precision": 0.0833,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 1,
+        "micro_gt_total": 2,
+        "matched_ret_pairs": 1,
+        "total_ret_pairs": 12,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Steel %",
+            "expected": 17,
+            "matched": true,
+            "found": 17.0
+          },
+          {
+            "label": "Copper %",
+            "expected": 42,
+            "matched": true,
+            "found": 42.0
+          },
+          {
+            "label": "Rubber %",
+            "expected": 40,
+            "matched": true,
+            "found": 40.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 5,
+        "total_src_citations": 5,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 2,
+        "numeric_claims_total": 2,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 9
+        },
+        {
+          "id": "SRC-2",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 8
+        },
+        {
+          "id": "SRC-3",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 8
+        },
+        {
+          "id": "SRC-4",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 10
+        },
+        {
+          "id": "SRC-5",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 48
+        },
+        {
+          "id": "SRC-6",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 49
+        },
+        {
+          "id": "SRC-7",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 4
+        },
+        {
+          "id": "SRC-8",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 5
+        },
+        {
+          "id": "SRC-9",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 5
+        },
+        {
+          "id": "SRC-10",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 7
+        },
+        {
+          "id": "SRC-11",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 9
+        },
+        {
+          "id": "SRC-12",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 11
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SC04",
+      "suite": "single_doc_concall",
+      "symbols": [
+        "SOLARINDS"
+      ],
+      "hops": 1,
+      "query": "In Solar Industries' Q2 FY27 concall transcript, what were the total order book, defence order book, and expected Guided Pinaka order value?",
+      "expected_answer": "Total order book ~Rs 20,178 Cr, defence order book ~Rs 17,568 Cr, and Guided Pinaka final negotiation ~Rs 3,000 Cr.",
+      "answer": "Based on Solar Industries India Limited’s (SOLARINDS) Q2 FY27 earnings conference call transcript, here are the details regarding the order books and the Guided Pinaka order value:\n\n* **Total Order Book:** Around **₹20,178 crores** (as stated by management during the Q&A session) [SRC-2].\n* **Defense Order Book:** Around **₹17,568 crores** (noted during the Q&A session; management also mentioned \"around **₹18,000 crores**\" while discussing product inclusion later in the call) [SRC-2][SRC-8].\n* **Expected Guided Pinaka Order Value:** Around **₹3,000 crores** (management noted that the Pinaka order received around 1.5 years back was around ₹6,000 crores, and the Guided Pinaka order is expected to be around ₹3,000 crores, bringing the combined Pinaka family order size to around ₹9,000 crores) [SRC-1].\n\n### Guidance & Forward Outlook\n* **Annual Guidance:** Backed by the first-half performance, order book strength, and available opportunities, management expects to **surpass the stated annual guidance** provided at the start of FY27 [SRC-7].\n* **Domestic Volume Growth:** The industry growth rate is anticipated to be around 6% to 7%, while Solar Industries is targeting a **volume growth of 10% to 15%** in its domestic business [SRC-5].\n* **Defense Pipeline & New Programs:** Management expects commercial orders from new missile programs to begin flowing for Solar after roughly 2 years, following completion of trials, RFPs, and contract finalization [SRC-5].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.21,
+      "ttft_sec": 4.663,
+      "llm_ttft_sec": 2.453,
+      "total_sec": 5.672,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.125,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 1,
+        "micro_gt_total": 1,
+        "matched_ret_pairs": 1,
+        "total_ret_pairs": 8,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Total OB",
+            "expected": 20178,
+            "matched": true,
+            "found": 20178.0
+          },
+          {
+            "label": "Defence OB",
+            "expected": 17568,
+            "matched": true,
+            "found": 17568.0
+          },
+          {
+            "label": "Guided Pinaka",
+            "expected": 3000,
+            "matched": true,
+            "found": 3000.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 7,
+        "total_src_citations": 7,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 7,
+        "numeric_claims_total": 7,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 6
+        },
+        {
+          "id": "SRC-2",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 10
+        },
+        {
+          "id": "SRC-3",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 7
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 5
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 11
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 8
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 4
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 12
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SC05",
+      "suite": "single_doc_concall",
+      "symbols": [
+        "SOLARINDS"
+      ],
+      "hops": 1,
+      "query": "In Solar Industries' Q2 FY27 concall transcript, what was the Q2 and H1 FY27 customer basket revenue mix across domestic explosives, international explosives, and defence?",
+      "expected_answer": "Q2 FY27: domestic 27% (down from 29%), international 43% (down from 46%), defence 29% (Rs 1,002 Cr). H1 FY27: domestic 32%, international 40%, defence 27% (Rs 1,935 Cr).",
+      "answer": "### Executive Answer: Customer Basket Revenue Mix (Q2 and H1 FY27)\n\nAccording to Solar Industries India Limited’s Q2 FY27 earnings conference call transcript, the customer basket revenue mix across domestic explosives, international explosives, and defense is as follows:\n\n*   **Q2 FY27 Revenue Mix:**\n    *   **Domestic Explosives:** **27%** (compared to 29% previously) [SRC-1][SRC-2]\n    *   **International Explosives:** **43%** (compared to 46% previously) [SRC-1][SRC-2]\n    *   **Defense:** **29%** (compared to 24% previously), standing at **₹1,002 crores** [SRC-1][SRC-2]\n\n*   **H1 FY27 Revenue Mix:**\n    *   **Domestic Explosives:** **32%** (compared to 35% previously) [SRC-2]\n    *   **International Explosives:** **40%** (compared to 42% previously) [SRC-2]\n    *   **Defense:** **27%** (compared to 22% previously), standing at **₹1,935 crores** [SRC-2]\n\n---\n\n### Financial & Operational Snapshot (Consolidated)\n\n| Metric | Q2 FY27 | H1 FY27 |\n| --- | --- | --- |\n| **Consolidated Revenue** | **₹3,519 crores** [SRC-1] | **₹7,187 crores** [SRC-1] |\n| **EBITDA** | **₹1,021 crores** [SRC-1] | **₹2,045 crores** [SRC-1] |\n| **Profit Before Tax (PBT)** | **₹877 crores** [SRC-1] | **₹1,789 crores** [SRC-1] |\n| **Profit After Tax (PAT)** | **₹650 crores** [SRC-1] | **₹1,316 crores** [SRC-1] |\n| **Defense Revenue Contribution** | **₹1,002 crores** (29%) [SRC-1][SRC-2] | **₹1,935 crores** (27%) [SRC-2] |\n\n---\n\n### Guidance & Forward Outlook\n*   **Top-Line & Guidance:** Backed by a strong first-half performance, robust order books, and positive momentum across domestic, international, and defense segments, management expects to surpass the stated annual guidance provided at the beginning of FY27 (which targeted a top line of around ₹14,000 crores) [SRC-1][SRC-9].\n*   **Defense Segment Outlook:** The total order book stands at **₹20,178 crores**, out of which the defense order book accounts for **₹17,568 crores** (with a broader defense order book mentioned up to **₹18,000 crores**) [SRC-5][SRC-7]. Management anticipates concluding negotiations for the Guided Pinaka order (valued at approximately **₹3,000 crores**, bringing total Pinaka-family orders to around **₹9,000 crores**) before the end of the financial year [SRC-4][SRC-5].\n*   **Margins:** Management anticipates that full-year EBITDA margins will cross **29%** on average, improving upon the first half's margin performance of **28.45%** [SRC-9].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 3.95,
+      "ttft_sec": 5.16,
+      "llm_ttft_sec": 1.21,
+      "total_sec": 6.872,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.2,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 2,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 10,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Q2 def Cr",
+            "expected": 1002,
+            "matched": true,
+            "found": 1002.0
+          },
+          {
+            "label": "H1 def Cr",
+            "expected": 1935,
+            "matched": true,
+            "found": 1935.0
+          },
+          {
+            "label": "Q2 dom %",
+            "expected": 27,
+            "matched": true,
+            "found": 27.0
+          },
+          {
+            "label": "Q2 intl %",
+            "expected": 43,
+            "matched": true,
+            "found": 43.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 27,
+        "total_src_citations": 27,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 24,
+        "numeric_claims_total": 24,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 4
+        },
+        {
+          "id": "SRC-2",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 5
+        },
+        {
+          "id": "SRC-3",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 3
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 6
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 10
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 11
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 12
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 8
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 9
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 7
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SC06",
+      "suite": "single_doc_concall",
+      "symbols": [
+        "NETWEB"
+      ],
+      "hops": 1,
+      "query": "In Netweb Technologies' Q2 FY27 presentation, what were Q2 FY27 revenue from operations, AI Systems revenue & share, Operating EBITDA, and PAT (in Rs Mn and Rs Cr)?",
+      "expected_answer": "Q2 FY27 revenue Rs 13,233 Mn (Rs 1,323.3 Cr), AI Systems Rs 7,731 Mn (58.4%), Operating EBITDA Rs 1,973 Mn (14.9%), PAT Rs 1,367 Mn (10.2%).",
+      "answer": "According to Netweb Technologies India's Q2 FY27 presentation and financial results, here are the key operational and financial metrics for **Q2 FY27**:\n\n### Q2 FY27 Financial & AI Metrics Summary\n\n| Metric | Amount (in Rs Mn) | Amount (in Rs Cr) | Share / Margin |\n| :--- | :--- | :--- | :--- |\n| **Revenue from Operations** | ₹13,233 Mn [SRC-1] | **₹1,323.3 Cr** [SRC-1] | 100.0% |\n| **AI Systems Revenue** | ₹7,731 Mn [SRC-1] | **₹773.1 Cr** [SRC-1] | **58.4%** of Revenue from Operations [SRC-1] |\n| **Operating EBITDA** | ₹1,973 Mn [SRC-1] | **₹197.3 Cr** [SRC-1] | **14.9%** margin [SRC-1] |\n| **Profit After Tax (PAT)** | ₹1,367 Mn [SRC-1] | **₹136.7 Cr** [SRC-1] | **10.2%** margin [SRC-1] |\n\n*(Note: Exact unit conversion applied where Rs Mn $\\div$ 10 = Rs Cr).*\n\n---\n\n### Guidance & Forward Outlook\nAccording to management commentary in the Q2 FY27 presentation:\n* **Demand & Growth Drivers:** The world is witnessing an unprecedented surge in demand for AI compute, with India emerging as a significant growth market where government bodies, public institutions, and large enterprises view compute as strategic infrastructure [SRC-1]. Global cloud service providers (CSPs), data centre operators, and Neocloud providers are expanding GPU-intensive infrastructure to support AI training and inference [SRC-1].\n* **Business Visibility:** As of September 30, 2026, the company reported an active order book of **₹26,290 Mn** (**₹2,629 Cr**), an L1 position of **₹6,525 Mn** (**₹652.5 Cr**), and an active business pipeline of **₹111,518 Mn** (**₹11,151.8 Cr**), providing significant revenue visibility for coming quarters [SRC-1][SRC-9].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 4.01,
+      "ttft_sec": 5.22,
+      "llm_ttft_sec": 1.21,
+      "total_sec": 6.525,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.2727,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 3,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 3,
+        "total_ret_pairs": 11,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Q2 rev Mn",
+            "expected": 13233,
+            "matched": true,
+            "found": 13233.0
+          },
+          {
+            "label": "AI rev Mn",
+            "expected": 7731,
+            "matched": true,
+            "found": 7731.0
+          },
+          {
+            "label": "Op EBITDA Mn",
+            "expected": 1973,
+            "matched": true,
+            "found": 1973.0
+          },
+          {
+            "label": "PAT Mn",
+            "expected": 1367,
+            "matched": true,
+            "found": 1367.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 15,
+        "total_src_citations": 15,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 15,
+        "numeric_claims_total": 16,
+        "numeric_groundedness_rate": 0.9375
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 5
+        },
+        {
+          "id": "SRC-2",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 7
+        },
+        {
+          "id": "SRC-3",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 11
+        },
+        {
+          "id": "SRC-4",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 10
+        },
+        {
+          "id": "SRC-5",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 6
+        },
+        {
+          "id": "SRC-6",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 22
+        },
+        {
+          "id": "SRC-7",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 21
+        },
+        {
+          "id": "SRC-8",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 9
+        },
+        {
+          "id": "SRC-9",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 15
+        },
+        {
+          "id": "SRC-10",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 13
+        },
+        {
+          "id": "SRC-11",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 17
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SC07",
+      "suite": "single_doc_concall",
+      "symbols": [
+        "NETWEB"
+      ],
+      "hops": 1,
+      "query": "In Netweb Technologies' Sep 2026 balance sheet presentation, what were Net Worth, Total Borrowings, Gross Fixed Asset Turnover Ratio, and ROE?",
+      "expected_answer": "Sep'26 Net Worth Rs 21,041 Mn (Rs 2,104.1 Cr), Total Borrowings Rs 3,213 Mn (Rs 321.3 Cr), Gross Fixed Asset Turnover 55.5x, ROE 31.4%.",
+      "answer": "Based on Netweb Technologies India’s (NETWEB) balance sheet presentation and financial filings for September 2026 (H1 FY27), here are the requested metrics:\n\n### Key Financial Metrics (as of September 30, 2026)\n\n| Metric | As of Sep 30, 2026 (in ₹ Millions) | As of Sep 30, 2026 (in ₹ Crores) |\n| :--- | :--- | :--- |\n| **Net Worth** | ₹21,041 Mn [SRC-1] | **₹2,104.1 Cr** [SRC-1] |\n| **Total Borrowings** | ₹3,213 Mn [SRC-1] | **₹321.3 Cr** [SRC-1] |\n| **Gross Fixed Asset Turnover Ratio** | 55.5 (Annualized) [SRC-1][SRC-5] | 55.5 (Annualized) [SRC-1][SRC-5] |\n| **ROE (Return on Equity)** | 31.4% (Annualized) [SRC-1][SRC-5][SRC-10] | 31.4% (Annualized) [SRC-1][SRC-5][SRC-10] |\n\n---\n\n### Additional Context & Methodology\n* **Net Worth:** Consists of Equity Share Capital of **₹119 Mn** (**₹11.9 Cr**) and Other Equity of **₹20,923 Mn** (**₹2,092.3 Cr**) [SRC-1].\n* **Total Borrowings:** Stated as **₹3,213 Mn** (**₹321.3 Cr**) [SRC-1]. Additionally, the company reported Lease Liabilities of **₹115 Mn** (**₹11.5 Cr**) [SRC-1].\n* **Gross Fixed Asset Turnover Ratio:** Calculated as the annualized revenue from operations for the quarter divided by the average of September 2026 and March 2026 Gross Fixed Assets, standing at **55.5** [SRC-1][SRC-5].\n* **ROE:** Calculated on an annualized basis (multiplying relevant H1 FY27 PAT by 2) divided by the average Total Equity of September 2026 and March 2026, coming in at **31.4%** [SRC-1][SRC-5][SRC-10].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.16,
+      "ttft_sec": 3.373,
+      "llm_ttft_sec": 1.213,
+      "total_sec": 4.717,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.1818,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 2,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 11,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Net Worth Mn",
+            "expected": 21041,
+            "matched": true,
+            "found": 21041.0
+          },
+          {
+            "label": "Borrowings Mn",
+            "expected": 3213,
+            "matched": true,
+            "found": 3213.0
+          },
+          {
+            "label": "GFAT",
+            "expected": 55.5,
+            "matched": true,
+            "found": 55.5
+          },
+          {
+            "label": "ROE %",
+            "expected": 31.4,
+            "matched": true,
+            "found": 31.4
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 22,
+        "total_src_citations": 22,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 16,
+        "numeric_claims_total": 16,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 12
+        },
+        {
+          "id": "SRC-2",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 13
+        },
+        {
+          "id": "SRC-3",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 10
+        },
+        {
+          "id": "SRC-4",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 11
+        },
+        {
+          "id": "SRC-5",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 22
+        },
+        {
+          "id": "SRC-6",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 21
+        },
+        {
+          "id": "SRC-7",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 20
+        },
+        {
+          "id": "SRC-8",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 17
+        },
+        {
+          "id": "SRC-9",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 5
+        },
+        {
+          "id": "SRC-10",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 6
+        },
+        {
+          "id": "SRC-11",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 15
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SC08",
+      "suite": "single_doc_concall",
+      "symbols": [
+        "PARAS"
+      ],
+      "hops": 1,
+      "query": "In Paras Defence's February 2026 presentation, what were consolidated FY 25-26 revenue from operations, EBITDA, PAT, and FY27-FY28 revenue growth guidance?",
+      "expected_answer": "FY 25-26 consolidated revenue Rs 476.57 Cr, EBITDA Rs 120.46 Cr, PAT Rs 89.46 Cr; FY27 & FY28 revenue growth guidance of 30%-40%.",
+      "answer": "Based on Paras Defence And Space Technologies' (PARAS) February 2026 presentation, here are the consolidated financial metrics for FY 25-26 and the forward growth guidance:\n\n### **Consolidated Financial Performance for FY 25-26**\n* **Revenue from Operations:** **₹476.57 Crores** [SRC-1]\n* **EBITDA:** **₹120.46 Crores** [SRC-1]\n* **Profit After Tax (PAT):** **₹89.46 Crores** [SRC-1]\n\n### **Guidance & Forward Outlook**\n* **FY27 & FY28 Revenue Growth Guidance:** The company aims to grow its revenues by **30% – 40%** and maintain or slightly better its profitability as compared to previous years [SRC-1].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.56,
+      "ttft_sec": 3.424,
+      "llm_ttft_sec": 0.864,
+      "total_sec": 3.891,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.0833,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 1,
+        "micro_gt_total": 1,
+        "matched_ret_pairs": 1,
+        "total_ret_pairs": 12,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "FY26 rev",
+            "expected": 476.57,
+            "matched": true,
+            "found": 476.57
+          },
+          {
+            "label": "FY26 EBITDA",
+            "expected": 120.46,
+            "matched": true,
+            "found": 120.46
+          },
+          {
+            "label": "FY26 PAT",
+            "expected": 89.46,
+            "matched": true,
+            "found": 89.46
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 4,
+        "total_src_citations": 4,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 4,
+        "numeric_claims_total": 4,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 50
+        },
+        {
+          "id": "SRC-2",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 52
+        },
+        {
+          "id": "SRC-3",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 53
+        },
+        {
+          "id": "SRC-4",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 19
+        },
+        {
+          "id": "SRC-5",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 6
+        },
+        {
+          "id": "SRC-6",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 24
+        },
+        {
+          "id": "SRC-7",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 25
+        },
+        {
+          "id": "SRC-8",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 17
+        },
+        {
+          "id": "SRC-9",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 33
+        },
+        {
+          "id": "SRC-10",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 44
+        },
+        {
+          "id": "SRC-11",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 40
+        },
+        {
+          "id": "SRC-12",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 16
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SC09",
+      "suite": "single_doc_concall",
+      "symbols": [
+        "PARAS"
+      ],
+      "hops": 1,
+      "query": "In Paras Defence's February 2026 presentation, what are the delivery cadence, funnel size, and yearly revenue potential for submarine periscopes and the EMP protection funnel?",
+      "expected_answer": "Submarine periscopes: 1 periscope every 3 months, 36+ unit funnel, Rs 200+ Cr/yr revenue potential. EMP protection: Rs 350+ Cr funnel over 2-3 years.",
+      "answer": "Based on **Paras Defence And Space Technologies' (PARAS)** February 2026 presentation, here are the delivery cadence, funnel size, and yearly revenue potential for submarine periscopes and the electromagnetic protection solutions:\n\n### **1. Submarine Periscopes**\n* **Delivery Cadence:** Paras is delivering **1 Periscope every 3 months** and aiming for more [SRC-1].\n* **Funnel Size:** Current funnel of **36+ Nos** (covering opportunities on new as well as existing platforms) [SRC-1].\n* **Yearly Revenue Potential:** Domestic and world market opportunities indicate a yearly revenue of **₹200+ Cr** [SRC-1].\n\n---\n\n### **2. Electromagnetic (EM) Protection Solutions**\n* **Funnel Size:** Huge business potential with a funnel of **₹350+ Cr** over the next 2 to 3 years [SRC-3].\n* **Delivery Cadence & Yearly Revenue Potential:** The presentation details certified and field-proven high performance against **ElectroMagnetic Pulse (EMP)** threats and turnkey semi/full anechoic chambers [SRC-3], but **does not specify** a delivery cadence or an explicit annual revenue figure for EMP protection (reporting instead the cumulative ₹350+ Cr funnel over 2 to 3 years) [SRC-3].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.16,
+      "ttft_sec": 3.173,
+      "llm_ttft_sec": 1.013,
+      "total_sec": 3.919,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.1667,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 2,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 12,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Periscope Cr",
+            "expected": 200,
+            "matched": true,
+            "found": 200.0
+          },
+          {
+            "label": "Periscope funnel",
+            "expected": 36,
+            "matched": true,
+            "found": 36.0
+          },
+          {
+            "label": "EMP Cr",
+            "expected": 350,
+            "matched": true,
+            "found": 350.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 6,
+        "total_src_citations": 6,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 4,
+        "numeric_claims_total": 4,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 6
+        },
+        {
+          "id": "SRC-2",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 4
+        },
+        {
+          "id": "SRC-3",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 8
+        },
+        {
+          "id": "SRC-4",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 41
+        },
+        {
+          "id": "SRC-5",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 2
+        },
+        {
+          "id": "SRC-6",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 18
+        },
+        {
+          "id": "SRC-7",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 12
+        },
+        {
+          "id": "SRC-8",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 9
+        },
+        {
+          "id": "SRC-9",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 24
+        },
+        {
+          "id": "SRC-10",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 20
+        },
+        {
+          "id": "SRC-11",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 13
+        },
+        {
+          "id": "SRC-12",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 37
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SC10",
+      "suite": "single_doc_concall",
+      "symbols": [
+        "APOLLO"
+      ],
+      "hops": 1,
+      "query": "In Apollo Micro Systems' Q1 FY26 concall transcript, what were the latest order book, maiden export order value (USD & INR), and FY26-FY27 core revenue CAGR guidance?",
+      "expected_answer": "Order book ~Rs 735 Cr, maiden export order $13.37 million (~Rs 113.81 Cr), core revenue CAGR guidance 45%-50% over FY26 and FY27.",
+      "answer": "Based on Apollo Micro Systems' Q1 FY26 earnings conference call transcript, here are the details regarding the latest order book, maiden export order value, and revenue CAGR guidance:\n\n* **Latest Order Book:** The order book stands at around **₹735 crores** [SRC-2].\n* **Maiden Export Order Value:** \n  * **USD:** **$13.37 million** [SRC-1]\n  * **INR:** Around **₹113.81 crores** [SRC-1]\n* **FY26–FY27 Core Revenue CAGR Guidance:** The company expects revenue to grow at a CAGR of **45% to 50%** over FY26 and FY27, driven solely by the core business (excluding any contribution from recent acquisitions) [SRC-1].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 5.01,
+      "ttft_sec": 6.268,
+      "llm_ttft_sec": 1.258,
+      "total_sec": 6.714,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.1818,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 2,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 11,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "OB Cr",
+            "expected": 735,
+            "matched": true,
+            "found": 735.0
+          },
+          {
+            "label": "Export USD",
+            "expected": 13.37,
+            "matched": true,
+            "found": 13.37
+          },
+          {
+            "label": "Export INR",
+            "expected": 113.81,
+            "matched": true,
+            "found": 113.81
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 4,
+        "total_src_citations": 4,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 4,
+        "numeric_claims_total": 4,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 4
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 5
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 16
+        },
+        {
+          "id": "SRC-4",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 17
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 15
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 13
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 14
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 10
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 11
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 3
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 18
+        }
+      ],
+      "manual_grade": null
+    }
+  ]
+}

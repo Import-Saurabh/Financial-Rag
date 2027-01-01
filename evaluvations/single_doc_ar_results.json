@@ -1,0 +1,1561 @@
+{
+  "metadata": {
+    "suite_id": "single_doc_ar",
+    "title": "Single-Doc Annual Report",
+    "date": "2027-01-01 11:21 UTC",
+    "synth_provider": "gemini",
+    "synth_model": "gemini-3.5-flash-lite",
+    "stage2_model": "gemini-3.1-flash-lite",
+    "judge": "manual_direct_review + deterministic_groundedness",
+    "dataset": "suite_single_doc_ar.jsonl"
+  },
+  "summary": {
+    "n": 10,
+    "bm25_doc_recall": 1.0,
+    "bm25_doc_precision": 0.75,
+    "bm25_page_hit": 1.0,
+    "bm25_page_recall_entry": 1.0,
+    "bm25_page_recall_micro": 0.5172,
+    "bm25_page_precision": 0.3,
+    "doc_recall": 1.0,
+    "doc_precision": 0.75,
+    "page_hit": 1.0,
+    "page_recall_entry": 1.0,
+    "page_recall_micro": 0.8276,
+    "page_precision": 0.1739,
+    "micro_gt_hits": 24,
+    "micro_gt_total": 29,
+    "matched_ret_pairs": 24,
+    "total_ret_pairs": 138,
+    "numeric_matched": 28,
+    "numeric_total": 28,
+    "numeric_exact_match": 1.0,
+    "valid_src_citations": 137,
+    "total_src_citations": 137,
+    "citation_valid_rate": 1.0,
+    "numeric_claims_supported": 68,
+    "numeric_claims_total": 68,
+    "numeric_groundedness_rate": 1.0,
+    "retrieval_p50_sec": 2.935,
+    "retrieval_p95_sec": 8.44,
+    "ttft_p50_sec": 5.127,
+    "ttft_p95_sec": 11.793,
+    "llm_ttft_p50_sec": 2.261,
+    "llm_ttft_p95_sec": 3.657,
+    "total_p50_sec": 6.54,
+    "total_p95_sec": 13.093,
+    "mean_total_sec": 7.502
+  },
+  "bm25_baseline": [
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.3333,
+      "page_precision": 0.2,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 16.131
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.6,
+      "page_precision": 0.6,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 3,
+      "micro_gt_total": 5,
+      "matched_ret_pairs": 3,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.045
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.5,
+      "page_precision": 0.2,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 2,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.049
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.5,
+      "page_precision": 0.4,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 4,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.046
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.3333,
+      "page_precision": 0.2,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.046
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.5,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.6667,
+      "page_precision": 0.4,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.091
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.5,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.2,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 1,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.034
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.5,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.5,
+      "page_precision": 0.4,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 4,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.033
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.5,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.3333,
+      "page_precision": 0.2,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.042
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.5,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.2,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 1,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 1,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 5,
+      "misses": [],
+      "latency_sec": 0.033
+    }
+  ],
+  "per_question": [
+    {
+      "id": "SA01",
+      "suite": "single_doc_ar",
+      "symbols": [
+        "SOLARINDS"
+      ],
+      "hops": 1,
+      "query": "In Solar Industries' FY26 Annual Report, what were consolidated revenue from operations, EBITDA, PAT, EPS, and Return on Equity?",
+      "expected_answer": "FY26 consolidated revenue Rs 9,837.74 Cr (Rs 9,838 Cr), EBITDA Rs 2,749.79 Cr (Rs 2,750 Cr), PAT Rs 1,736.64 Cr (Rs 1,737 Cr), EPS Rs 185.39, ROE 32.49%.",
+      "answer": "Based on Solar Industries India Limited's (**SOLARINDS**) **FY2026** Annual Report, the consolidated financial performance metrics for the financial year ended March 31, 2026, are as follows:\n\n### Consolidated Financial Highlights (FY2026)\n\n| Financial Metric | FY2026 Value | Source |\n| :--- | :--- | :--- |\n| **Revenue from Operations** | **₹9,837.74 Cr** (or **₹9,838 Cr**) | [SRC-1], [SRC-12] |\n| **EBITDA** *(Operating Profit before Depreciation, Amortization, Finance Costs, Exceptional Items and Tax)* | **₹2,749.79 Cr** (or **₹2,750 Cr**) | [SRC-1], [SRC-12] |\n| **PAT** *(Profit After Tax / Profit for the year)* | **₹1,736.64 Cr** (Total) / **₹1,677.55 Cr** (Attributable to Owners) | [SRC-1], [SRC-8], [SRC-12] |\n| **EPS** *(Basic and Diluted Earnings Per Share)* | **₹185.39** | [SRC-1], [SRC-7], [SRC-8], [SRC-12] |\n| **Return on Equity (ROE)** *(Return on Net Worth)* | **32.49%** (Operational Milestone highlight) / **27.67%** (Financial Overview Ratio & Computed) | [SRC-1], [SRC-5], [SQL-2] |\n\n---\n\n### Guidance & Forward Outlook\nAccording to the qualitative disclosures in the FY2026 Annual Report, Solar Industries maintains a strong growth outlook supported by healthy demand and disciplined execution [SRC-1]. Key highlights from the forward outlook include:\n* **Defence Momentum:** The company anticipates sustained momentum backed by a record defence order book, improving execution across key programs such as Pinaka rockets and ammunition systems, and a rising contribution of defence within the overall portfolio [SRC-3, SRC-5].\n* **International Expansion:** The international explosives business continues to gain traction across key geographies (such as Zimbabwe, Kazakhstan, and Nigeria), benefiting from steady commodity demand and strengthened global operations [SRC-5, SRC-11].\n* **Margins & Scale:** With an improving business mix led by defence and exports, alongside ongoing investments in advanced technologies and manufacturing capacity expansion, management remains confident of delivering sustainable long-term value [SRC-3, SRC-5].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 3.46,
+      "ttft_sec": 5.108,
+      "llm_ttft_sec": 1.648,
+      "total_sec": 6.669,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.2143,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 3,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 3,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Rev",
+            "expected": 9838,
+            "matched": true,
+            "found": 9837.74
+          },
+          {
+            "label": "EBITDA",
+            "expected": 2750,
+            "matched": true,
+            "found": 2749.79
+          },
+          {
+            "label": "PAT",
+            "expected": 1737,
+            "matched": true,
+            "found": 1736.64
+          },
+          {
+            "label": "ROE %",
+            "expected": 32.49,
+            "matched": true,
+            "found": 32.49
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 14,
+        "total_src_citations": 14,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 0,
+        "numeric_claims_total": 0,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 9
+        },
+        {
+          "id": "SRC-2",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 302
+        },
+        {
+          "id": "SRC-3",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 23
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 16
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 56
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 46
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 305
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 254
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 11
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 301
+        },
+        {
+          "id": "SRC-11",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 25
+        },
+        {
+          "id": "SRC-12",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 57
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 306
+        },
+        {
+          "id": "SRC-14",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 8
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SA02",
+      "suite": "single_doc_ar",
+      "symbols": [
+        "SOLARINDS"
+      ],
+      "hops": 1,
+      "query": "In Solar Industries' FY26 Annual Report, what were consolidated finance costs, depreciation & amortization, and employee benefit expenses for FY26?",
+      "expected_answer": "Consolidated FY26 finance costs Rs 133.97 Cr, depreciation Rs 250.87 Cr, employee benefit expenses Rs 844.98 Cr.",
+      "answer": "For the financial year ended March 31, 2026 (**FY2026**), the consolidated financial metrics for **Solar Industries India Limited (SOLARINDS)** are as follows:\n\n* **Consolidated Finance Costs:** **₹133.97 Crore** (comprising bank interest of ₹122.84 Crore, other interest of ₹6.25 Crore, and interest on lease liabilities of ₹4.88 Crore) [SRC-1].\n* **Consolidated Depreciation & Amortization Expense:** **₹250.87 Crore** (comprising property, plant & equipment depreciation of ₹208.68 Crore, right-of-use asset depreciation of ₹21.18 Crore, and intangible asset amortization of ₹21.36 Crore, net of ₹0.35 Crore transferred to product development cost) [SRC-1].\n* **Consolidated Employee Benefit Expenses:** **₹844.98 Crore** (comprising salaries, wages & bonus of ₹500.93 Crore, director remuneration of ₹79.34 Crore, contribution to provident & other funds of ₹39.73 Crore, staff welfare expenses of ₹24.88 Crore, and labour charges including bonus of ₹200.10 Crore) [SRC-1, SRC-8].\n\n### Summary of Consolidated Expenses (FY2026)\n| Expense Head | Amount (₹ Cr) |\n| --- | --- |\n| **Finance Costs** | **133.97** [SRC-1] |\n| **Depreciation and Amortization Expense** | **250.87** [SRC-1] |\n| **Employee Benefit Expense** | **844.98** [SRC-4] |\n\n### Guidance & Forward Outlook\nLooking ahead, Solar Industries is well-positioned to sustain its growth momentum backed by a record defence order book, improving execution on programs such as Pinaka rockets and ammunition systems, and expanding participation in domestic and international contracts providing multi-year revenue visibility [SRC-10]. The international explosives business continues to gain traction across key geographies, and with an improving business mix led by defence and exports, margins are expected to remain healthy alongside continued investments in advanced defence technologies and capacity expansion [SRC-10].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.43,
+      "ttft_sec": 3.676,
+      "llm_ttft_sec": 1.246,
+      "total_sec": 4.91,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.3571,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 5,
+        "micro_gt_total": 5,
+        "matched_ret_pairs": 5,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Finance cost",
+            "expected": 133.97,
+            "matched": true,
+            "found": 133.97
+          },
+          {
+            "label": "Depr",
+            "expected": 250.87,
+            "matched": true,
+            "found": 250.87
+          },
+          {
+            "label": "Employee cost",
+            "expected": 844.98,
+            "matched": true,
+            "found": 844.98
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 7,
+        "total_src_citations": 7,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 7,
+        "numeric_claims_total": 7,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 305
+        },
+        {
+          "id": "SRC-2",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 255
+        },
+        {
+          "id": "SRC-3",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 256
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 254
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 263
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 57
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 218
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 304
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 262
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 56
+        },
+        {
+          "id": "SRC-11",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 220
+        },
+        {
+          "id": "SRC-12",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 306
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 264
+        },
+        {
+          "id": "SRC-14",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 58
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SA03",
+      "suite": "single_doc_ar",
+      "symbols": [
+        "SOLARINDS"
+      ],
+      "hops": 1,
+      "query": "In Solar Industries' FY26 Annual Report, what were Shareholders' Fund, Borrowings, Retained Earnings, Current Ratio, Debt-to-Equity ratio, and Interest Coverage Ratio?",
+      "expected_answer": "Shareholders' Fund Rs 6,277 Cr, Borrowings Rs 1,468 Cr, Retained earnings Rs 4,977 Cr, Current Ratio 2.06, Debt/Equity 0.23, Interest Coverage 20.10.",
+      "answer": "In Solar Industries India Limited’s (`SOLARINDS`) **FY2026** Annual Report (for the financial year ended March 31, 2026), the key financial metrics requested are detailed below on a **Consolidated** basis (along with Standalone figures where applicable for comprehensive review):\n\n### Financial Summary Table (FY2026)\n\n| Financial Metric | Consolidated (₹ Cr) | Standalone (₹ Cr) |\n| --- | --- | --- |\n| **Shareholders’ Fund** (Net Worth) | **₹6,277.20 Cr** [SRC-8] (or **₹6,277 Cr** [SRC-6]) | **₹4,226.82 Cr** [SRC-13] |\n| **Borrowings** (Total Debt) | **₹1,467.84 Cr** [SRC-9] (or **₹1,468 Cr** [SRC-6]) | **₹141.67 Cr** [SRC-12] |\n| **Retained Earnings** (Balance Carried Forward) | **₹4,976.92 Cr** [SRC-13] (or **₹4,977 Cr** [SRC-6]) | **₹2,951.44 Cr** [SRC-8][SRC-13] |\n| **Current Ratio** | **2.06** [SRC-1] | **2.21** [SRC-7] |\n| **Debt-to-Equity Ratio** | **0.23** [SRC-1] | **0.03** [SRC-7] |\n| **Interest Coverage Ratio** | **20.10** [SRC-1] | *Not explicitly reported* |\n\n---\n\n### Key Metric Breakdown & Observations:\n* **Shareholders’ Fund:** The consolidated net worth/shareholders' fund stands at **₹6,277.20 Cr** as of March 31, 2026 (compared to ₹4,386.34 Cr in FY2025) [SRC-8]. \n* **Borrowings:** Total consolidated borrowings (comprising non-current borrowings, current borrowings, and current maturities of long-term debt) aggregate to **₹1,467.84 Cr** [SRC-9].\n* **Retained Earnings:** The consolidated balance of profit carried forward in the statement of profit and loss is **₹4,976.92 Cr** [SRC-13]. \n* **Current Ratio:** Improved moderately to **2.06** on a consolidated basis (up from 1.95 in FY2025) [SRC-1] and **2.21** on a standalone basis [SRC-7].\n* **Debt-to-Equity Ratio:** Maintained at a conservative **0.23** on a consolidated basis [SRC-1] and **0.03** standalone [SRC-7], supported by stronger operational profitability and term loan repayments [SRC-7].\n* **Interest Coverage Ratio:** Stood at **20.10** on a consolidated basis, reflecting a 29.70% expansion driven by higher EBITDA during the current year [SRC-1].\n\n---\n\n### Guidance & Forward Outlook\nLooking ahead, Solar Industries is well-positioned to sustain its growth momentum backed by a record defence order book and improving execution across key programs like Pinaka rockets and ammunition systems [SRC-1]. Multi-year revenue visibility is supported by the ramp-up of defence supplies and expanding long-term domestic and international contracts [SRC-1]. Furthermore, the international explosives business continues to capture steady commodity demand, while margins are anticipated to remain healthy due to an improved business mix led by defence and exports [SRC-1].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 5.69,
+      "ttft_sec": 8.516,
+      "llm_ttft_sec": 2.826,
+      "total_sec": 10.884,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.1538,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 2,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 13,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Net worth",
+            "expected": 6277,
+            "matched": true,
+            "found": 6277.2
+          },
+          {
+            "label": "Borrowings",
+            "expected": 1468,
+            "matched": true,
+            "found": 1467.84
+          },
+          {
+            "label": "D/E",
+            "expected": 0.23,
+            "matched": true,
+            "found": 0.23
+          },
+          {
+            "label": "ICR",
+            "expected": 20.1,
+            "matched": true,
+            "found": 20.1
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 27,
+        "total_src_citations": 27,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 13,
+        "numeric_claims_total": 13,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 56
+        },
+        {
+          "id": "SRC-2",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 254
+        },
+        {
+          "id": "SRC-3",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 320
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 297
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 326
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 16
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 240
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 58
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 321
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 296
+        },
+        {
+          "id": "SRC-11",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 327
+        },
+        {
+          "id": "SRC-12",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 238
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 57
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SA04",
+      "suite": "single_doc_ar",
+      "symbols": [
+        "SOLARINDS"
+      ],
+      "hops": 1,
+      "query": "In Solar Industries' FY26 Annual Report, what were total manufacturing facilities, countries served, total employees, FY26 CAPEX, and cumulative 7-year R&D investment?",
+      "expected_answer": "40+ global manufacturing facilities, 90+ countries, 15,727 total employees, Rs 1,556 Cr FY26 CAPEX, Rs 51.03 Cr R&D over 7 years (FY26 Rs 12.16 Cr).",
+      "answer": "Based on Solar Industries India Limited’s (**SOLARINDS**) FY2026 Annual Report and audited financial data, here are the key operational and financial metrics requested:\n\n* **Total Manufacturing Facilities:** **40+** manufacturing facilities globally (across domestic and international markets) [SRC-1][SRC-2].\n* **Countries Served:** Presence in **90+** countries [SRC-1].\n* **Total Employees:** **15,727** (total workforce / total employees) [SRC-1][SRC-4]. *(Note: Permanent employees stand at **1,410** and total workers at **6,036**, bringing the total workforce/employees to **15,727**) [SRC-3][SRC-4][SRC-9].*\n* **FY26 CAPEX:** **₹1,556 Cr** (as reported in manufactured capital highlights) [SRC-1][SRC-4], while the audited annual cash flow statement lists **₹1,739 Cr** [SQL-CAPEX].\n* **Cumulative 7-year R&D Investment:** **₹51.03 Cr** (R&D investment over the last seven years) [SRC-1][SRC-4].\n\n### Summary Table\n\n| Metric | FY26 Data | Source Citation |\n| --- | --- | --- |\n| **Total Manufacturing Facilities** | **40+** globally | [SRC-1][SRC-2] |\n| **Countries Served** | **90+** countries | [SRC-1] |\n| **Total Workforce / Employees** | **15,727** | [SRC-1][SRC-4] |\n| **FY26 CAPEX** | **₹1,556 Cr** *(Reported)* / **₹1,739 Cr** *(Cash Flow)* | [SRC-1][SRC-4], [SQL-1] |\n| **Cumulative 7-year R&D Investment** | **₹51.03 Cr** | [SRC-1][SRC-4] |\n\n### Guidance & Forward Outlook\nAccording to the company's disclosures, Solar Industries maintains a strong growth outlook enabled by healthy demand, disciplined execution, and an robust defence order book exceeding **₹21,300 Cr** [SRC-1][SRC-2][SRC-6]. Strategic investments in capacity expansion (such as greenfield projects and upcoming RDX/HMX facilities) and scaling domestic defence indigenization under Atmanirbhar Bharat position the company for continued momentum across its mining, infrastructure, and international segments [SRC-4][SRC-6][SRC-11].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.61,
+      "ttft_sec": 4.507,
+      "llm_ttft_sec": 1.897,
+      "total_sec": 6.228,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.5,
+        "page_precision": 0.1429,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 4,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Employees",
+            "expected": 15727,
+            "matched": true,
+            "found": 15727.0
+          },
+          {
+            "label": "CAPEX",
+            "expected": 1556,
+            "matched": true,
+            "found": 1556.0
+          },
+          {
+            "label": "7yr R&D",
+            "expected": 51.03,
+            "matched": true,
+            "found": 51.03
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 27,
+        "total_src_citations": 27,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 5,
+        "numeric_claims_total": 5,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 9
+        },
+        {
+          "id": "SRC-2",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 24
+        },
+        {
+          "id": "SRC-3",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 144
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 16
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 26
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 55
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 142
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 141
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 127
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 10
+        },
+        {
+          "id": "SRC-11",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 25
+        },
+        {
+          "id": "SRC-12",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 145
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 27
+        },
+        {
+          "id": "SRC-14",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 53
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SA05",
+      "suite": "single_doc_ar",
+      "symbols": [
+        "SOLARINDS"
+      ],
+      "hops": 1,
+      "query": "In Solar Industries' FY26 Annual Report, what defence milestones were achieved with Pinaka Enhanced Mk-I and Nagastra-1, and what was FY26 defence revenue and order book?",
+      "expected_answer": "First private company to dispatch Pinaka Enhanced Mk-I rocket system to Indian Army; Nagastra-1 validated (450 Nagastra-1R units, >80% indigenous content); FY26 defence revenue Rs 2,634 Cr (+94% YoY); order book ~Rs 21,300 Cr.",
+      "answer": "**Solar Industries India Limited (SOLARINDS)** achieved several key operational and financial milestones in its defence business during **FY2026**, as outlined in its annual report.\n\n### 1. Defence Milestones Achieved (FY2026)\n* **Pinaka Enhanced Mk-I:** Solar Defence and Aerospace created history by becoming the **first private company to dispatch the Pinaka Enhanced Mk-I rocket system to the Indian Army** [SRC-5].\n* **Nagastra-1 / Nagastra-1R:** \n  * The **successful performance of the Nagastra-1 loitering munition** validated the company's indigenous defence technology capabilities and reinforced its contribution to India's strategic self-reliance [SRC-5]. \n  * Furthermore, the Indian Army ordered **450 Nagastra-1R units** in **FY 2025–26**, backed by **over 80% indigenous content** [SRC-7]. The programme previously involved deploying approximately 40 systems during the trial phase with an investment of around **₹20 Cr.** [SRC-7].\n\n### 2. FY2026 Defence Revenue and Order Book\n* **Defence Revenue:** The defence business nearly doubled its revenue with a **94% year-on-year increase to ₹2,634 crore** in **FY2026** [SRC-5].\n* **Defence Order Book:** The overall defence order book stood at approximately **₹21,300 crore** (noted elsewhere in the report as over **₹18,000 crore**), providing strong multi-year revenue visibility [SRC-5, SRC-6].\n\n---\n\n### Guidance & Forward Outlook\n* **Growth Aspiration:** Management has stated an aspiration to reach **₹14,000 crore** in revenue and significantly expand the defence business while continuing to strengthen the core industrial explosives platform [SRC-14].\n* **Revenue Visibility & Execution:** The company is well-positioned to sustain its growth momentum supported by a record defence order book, improving execution across key programmes like Pinaka rockets and ammunition systems, and expanding participation in long-term domestic and international contracts [SRC-4].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 3.08,
+      "ttft_sec": 5.145,
+      "llm_ttft_sec": 2.065,
+      "total_sec": 6.411,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.6667,
+        "page_precision": 0.1429,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Defence rev",
+            "expected": 2634,
+            "matched": true,
+            "found": 2634.0
+          },
+          {
+            "label": "OB",
+            "expected": 21300,
+            "matched": true,
+            "found": 21300.0
+          },
+          {
+            "label": "Nagastra units",
+            "expected": 450,
+            "matched": true,
+            "found": 450.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 7,
+        "total_src_citations": 7,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 6,
+        "numeric_claims_total": 6,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 8
+        },
+        {
+          "id": "SRC-2",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 45
+        },
+        {
+          "id": "SRC-3",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 48
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 56
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 12
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 55
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 27
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 254
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 6
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 11
+        },
+        {
+          "id": "SRC-11",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 44
+        },
+        {
+          "id": "SRC-12",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 47
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 57
+        },
+        {
+          "id": "SRC-14",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 13
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SA06",
+      "suite": "single_doc_ar",
+      "symbols": [
+        "APOLLO"
+      ],
+      "hops": 1,
+      "query": "In Apollo Micro Systems' FY25 Annual Report, what were FY25 consolidated revenue from operations, YoY revenue growth %, EBITDA, and EBITDA growth %?",
+      "expected_answer": "FY25 consolidated revenue Rs 562.07 Cr (+51.24% YoY), EBITDA Rs 132 Cr (+54% YoY).",
+      "answer": "In **Apollo Micro Systems Limited (APOLLO)**, the consolidated financial performance for **FY2025** is reported as follows:\n\n* **Consolidated Revenue from Operations:** **₹56,206.92 lakhs** (or **₹562.07 Crores**) [SRC-1][SRC-4]\n* **YoY Revenue Growth %:** **51.24%** [SRC-1]\n* **Consolidated EBITDA:** **₹13,209.51 lakhs** (or **₹132.10 Crores**) [SRC-3] / **₹1,292.1 million** (excluding other income) [SRC-6]\n* **EBITDA Growth %:** **54.15%** (consolidated) [SRC-3] / **54.07%** (standalone/general) [SRC-1] / **54%** (surged) [SRC-4]\n\n---\n\n### **Financial Performance Summary Table**\n\n| Metric | FY25 | FY24 | YoY Growth / Change |\n| :--- | :--- | :--- | :--- |\n| **Consolidated Revenue from Operations** | **₹56,206.92 Lakhs** (**₹562.07 Cr**) [SRC-1][SRC-4] | ₹37,163.42 Lakhs [SRC-1] | **+51.24%** [SRC-1] |\n| **Consolidated EBITDA** | **₹13,209.51 Lakhs** [SRC-3] / **₹1,292.1 Mn** [SRC-6] | ₹8,569.16 Lakhs [SRC-3] | **+54.15%** (Consolidated) [SRC-3] |\n| **Consolidated EBITDA Margin** | **23.5%** [SRC-4] / **23.71%** [SRC-1] | 23.27% [SRC-1] | +1.87% bps [SRC-1] |\n| **Consolidated Profit After Tax (PAT)** | **₹5,635.77 Lakhs** [SRC-3] | ₹3,110.66 Lakhs [SRC-3] | **+66.01%** [SRC-3] |\n\n---\n\n### **Guidance & Forward Outlook**\n* **Projected Revenue CAGR:** Projected revenue compound annual growth rate (CAGR) of **45–50%** over the next two years [SRC-4].\n* **Working Capital & Operations:** A working capital cycle reduction target of **100–120 days** (effective from FY27) [SRC-4].\n* **Strategic Growth Drivers:** Growth is propelled by the transition of key development programs into serial production, efficient execution of high-value system integration projects, facility expansions (such as Unit-2 at Adibatla and the upcoming Unit-3 at Hardware Park-II), and the backward-integrated acquisition of IDL Explosives Limited [SRC-3][SRC-4][SRC-8].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.8,
+      "ttft_sec": 6.301,
+      "llm_ttft_sec": 3.501,
+      "total_sec": 8.026,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.5,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.6667,
+        "page_precision": 0.1429,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Rev",
+            "expected": 562.07,
+            "matched": true,
+            "found": 562.07
+          },
+          {
+            "label": "Rev growth %",
+            "expected": 51.24,
+            "matched": true,
+            "found": 51.24
+          },
+          {
+            "label": "EBITDA",
+            "expected": 132,
+            "matched": true,
+            "found": 132.1
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 28,
+        "total_src_citations": 28,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 24,
+        "numeric_claims_total": 24,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 33
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 48
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 55
+        },
+        {
+          "id": "SRC-4",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 7
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 72
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 8
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 69
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 32
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 54
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 49
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 74
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 71
+        },
+        {
+          "id": "SRC-13",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 34
+        },
+        {
+          "id": "SRC-14",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 56
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SA07",
+      "suite": "single_doc_ar",
+      "symbols": [
+        "APOLLO"
+      ],
+      "hops": 1,
+      "query": "In Apollo Micro Systems' FY25 Annual Report, what are the sizes and locations of its Mallapur, Adibatla, and Hardware Park-II manufacturing facilities?",
+      "expected_answer": "55,000 sq ft Mallapur (Hyderabad) + 40,000 sq ft Adibatla (Unit-2) + 350,000 sq ft Hardware Park-II (Unit-3 under construction).",
+      "answer": "Based on Apollo Micro Systems' FY25 Annual Report, the sizes and locations of its Mallapur, Adibatla, and Hardware Park-II manufacturing facilities are as follows:\n\n### Manufacturing Facility Details\n\n| Facility Name / Unit | Location | Size / Built-up Area | Operational Status / Details |\n| :--- | :--- | :--- | :--- |\n| **Mallapur Plant** (Existing Facility / Unit I) | IDA Mallapur, Uppal Mandal, Hyderabad, Telangana `[SRC-1][SRC-5]` | **55,000 sq. ft.** `[SRC-1]` | Existing plant; dedicated to R&D activities `[SRC-1][SRC-11]`. |\n| **Adibatla Unit** (Existing Facility / Unit II) | Adibatla, Hyderabad, Telangana `[SRC-1]` | **40,000 sq. ft.** `[SRC-1]` | Became partially operational during FY25, housing advanced integration bays and cleanroom facilities `[SRC-1][SRC-9]`. |\n| **Hardware Park-II Facility** (Future Facility / Unit III) | Hardware Park-II, Hyderabad, Telangana `[SRC-1]` | **350,000 sq. ft.** `[SRC-1]` | State-of-the-art integrated facility under phased construction/commissioning; designed to house cleanrooms, high-throughput assembly lines, ESS chambers, automated testing bays, and a new weapon integration facility `[SRC-1][SRC-9][SRC-11][SRC-12]`. |\n\n---\n\n### Guidance & Forward Outlook\n* **Capacity Expansion & Production:** Production operations are centered in Unit II and Unit III, with Unit III acting as the consolidated manufacturing hub to streamline operations `[SRC-11]`. Unit-2 production was slated to commence by Q2 FY26, while the 350,000 sq. ft. Unit-3 facility involves a proposed capex of **₹250 crore** `[SRC-12]`.\n* **Financial & Growth Targets:** Management projects a revenue CAGR of **45–50%** over the next two years and targets a working capital cycle reduction to **100–120 days** starting from FY27 `[SRC-9]`.",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.46,
+      "ttft_sec": 3.441,
+      "llm_ttft_sec": 0.981,
+      "total_sec": 4.82,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.5,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.0714,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 1,
+        "micro_gt_total": 1,
+        "matched_ret_pairs": 1,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Mallapur",
+            "expected": 55000,
+            "matched": true,
+            "found": 55000.0
+          },
+          {
+            "label": "Adibatla",
+            "expected": 40000,
+            "matched": true,
+            "found": 40000.0
+          },
+          {
+            "label": "Unit-3",
+            "expected": 350000,
+            "matched": true,
+            "found": 350000.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 18,
+        "total_src_citations": 18,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 9,
+        "numeric_claims_total": 9,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 15
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 46
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 16
+        },
+        {
+          "id": "SRC-4",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 47
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 48
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 40
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 49
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 73
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 7
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 6
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 32
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 6
+        },
+        {
+          "id": "SRC-13",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 38
+        },
+        {
+          "id": "SRC-14",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 41
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SA08",
+      "suite": "single_doc_ar",
+      "symbols": [
+        "APOLLO"
+      ],
+      "hops": 1,
+      "query": "In Apollo Micro Systems' FY25 Annual Report, which company was acquired for explosives vertical integration, through which subsidiary, and what year was Apollo founded?",
+      "expected_answer": "Founded in 1985; acquired IDL Explosives Ltd. through subsidiary Apollo Defence Industries Pvt. Ltd.",
+      "answer": "Based on Apollo Micro Systems' FY25 Annual Report, here are the details regarding the acquisition and the company's foundation:\n\n* **Acquired Company:** **IDL Explosives Limited** (acquired from GOCL Corporation Limited) for explosives vertical integration [SRC-4][SRC-7].\n* **Acquiring Subsidiary:** **Apollo Defence Industries Private Limited (ADIPL)** [SRC-6][SRC-7].\n* **Company Foundation Year:** **1985** (incorporated as AMS Proprietary Company) [SRC-1][SRC-3].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.34,
+      "ttft_sec": 4.798,
+      "llm_ttft_sec": 2.458,
+      "total_sec": 5.122,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.5,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.2857,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 4,
+        "micro_gt_total": 4,
+        "matched_ret_pairs": 4,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 1,
+        "matched": 1,
+        "details": [
+          {
+            "label": "Founded",
+            "expected": 1985,
+            "matched": true,
+            "found": 1985.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 6,
+        "total_src_citations": 6,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 0,
+        "numeric_claims_total": 0,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 5
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 20
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 4
+        },
+        {
+          "id": "SRC-4",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 6
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 3
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 11
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 32
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 11
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 7
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 9
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 33
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 18
+        },
+        {
+          "id": "SRC-13",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 8
+        },
+        {
+          "id": "SRC-14",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 5
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SA09",
+      "suite": "single_doc_ar",
+      "symbols": [
+        "APOLLO"
+      ],
+      "hops": 1,
+      "query": "In Apollo Micro Systems' FY25 Annual Report (Part 2 statutory/BRSR disclosures), how many permanent employees did Apollo have as of March 31, 2025, broken down by male and female?",
+      "expected_answer": "405 total permanent employees: 332 male, 73 female, 0 transgender.",
+      "answer": "As of March 31, 2025, **Apollo Micro Systems Limited** (**APOLLO**) had a total of **405** permanent employees [_SRC-1_]. \n\nThe breakdown of permanent employees by male and female as of the close of the financial year is as follows:\n\n| Category | Number of Permanent Employees |\n| :--- | :--- |\n| **Male** | **332** [_SRC-1_] |\n| **Female** | **73** [_SRC-1_] |\n| **Total** | **405** [_SRC-1_] |",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 10.69,
+      "ttft_sec": 14.475,
+      "llm_ttft_sec": 3.785,
+      "total_sec": 14.9,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.5,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.6667,
+        "page_precision": 0.1538,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 13,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Total emp",
+            "expected": 405,
+            "matched": true,
+            "found": 405.0
+          },
+          {
+            "label": "Male",
+            "expected": 332,
+            "matched": true,
+            "found": 332.0
+          },
+          {
+            "label": "Female",
+            "expected": 73,
+            "matched": true,
+            "found": 73.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 0,
+        "total_src_citations": 0,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 0,
+        "numeric_claims_total": 0,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 60
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 57
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 48
+        },
+        {
+          "id": "SRC-4",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 66
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 50
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 33
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 54
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 4
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 5
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 63
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 64
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 62
+        },
+        {
+          "id": "SRC-13",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 67
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "SA10",
+      "suite": "single_doc_ar",
+      "symbols": [
+        "APOLLO"
+      ],
+      "hops": 1,
+      "query": "In Apollo Micro Systems' FY25 Annual Report (Part 2), what NCD financing amount was raised through its subsidiary backed by a corporate guarantee?",
+      "expected_answer": "Rs 50 crore via Non-Convertible Debentures (NCDs) through subsidiary Apollo Defence Industries backed by a corporate guarantee.",
+      "answer": "In **Apollo Micro Systems Limited's (APOLLO)** FY25 Annual Report, the NCD financing raised through its subsidiary backed by a corporate guarantee is as follows:\n\n* **Subsidiary Issuer:** Apollo Defence Industries Private Limited (a subsidiary company) approved the issuance of 5,000 Unlisted, Secured, Redeemable, Non-Convertible Debentures (NCDs) of face value ₹1,00,000 each, aggregating to **₹50 crores** on a preferential basis by way of private placement to institutional investors/financial institutions for a tenure of three years [SRC-3].\n* **Corporate Guarantee:** To support this fund-raising, the Board of Directors of Apollo Micro Systems Limited approved and extended a Corporate Guarantee of **₹50 crores** in favour of Axis Trustee Services Limited on behalf of the Debenture Holders [SRC-1][SRC-3].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 3.07,
+      "ttft_sec": 6.444,
+      "llm_ttft_sec": 3.374,
+      "total_sec": 7.052,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.5,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.0714,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 1,
+        "micro_gt_hits": 1,
+        "micro_gt_total": 1,
+        "matched_ret_pairs": 1,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 1,
+        "matched": 1,
+        "details": [
+          {
+            "label": "NCD Cr",
+            "expected": 50,
+            "matched": true,
+            "found": 50.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 3,
+        "total_src_citations": 3,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 4,
+        "numeric_claims_total": 4,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 60
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 11
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 45
+        },
+        {
+          "id": "SRC-4",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 65
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 52
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 14
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 13
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 22
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 23
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 24
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 61
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 8
+        },
+        {
+          "id": "SRC-13",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 44
+        },
+        {
+          "id": "SRC-14",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 64
+        }
+      ],
+      "manual_grade": null
+    }
+  ]
+}

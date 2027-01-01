@@ -1,0 +1,2069 @@
+{
+  "metadata": {
+    "suite_id": "multi_doc_ar",
+    "title": "Multi-Doc Annual Report",
+    "date": "2027-01-01 11:23 UTC",
+    "synth_provider": "gemini",
+    "synth_model": "gemini-3.5-flash-lite",
+    "stage2_model": "gemini-3.1-flash-lite",
+    "judge": "manual_direct_review + deterministic_groundedness",
+    "dataset": "suite_multi_doc_ar.jsonl"
+  },
+  "summary": {
+    "n": 10,
+    "bm25_doc_recall": 1.0,
+    "bm25_doc_precision": 0.7334,
+    "bm25_page_hit": 0.7,
+    "bm25_page_recall_entry": 0.4833,
+    "bm25_page_recall_micro": 0.3214,
+    "bm25_page_precision": 0.1286,
+    "doc_recall": 1.0,
+    "doc_precision": 0.7334,
+    "page_hit": 1.0,
+    "page_recall_entry": 0.7667,
+    "page_recall_micro": 0.4643,
+    "page_precision": 0.1444,
+    "micro_gt_hits": 26,
+    "micro_gt_total": 56,
+    "matched_ret_pairs": 26,
+    "total_ret_pairs": 180,
+    "numeric_matched": 29,
+    "numeric_total": 35,
+    "numeric_exact_match": 0.8286,
+    "valid_src_citations": 260,
+    "total_src_citations": 260,
+    "citation_valid_rate": 1.0,
+    "numeric_claims_supported": 205,
+    "numeric_claims_total": 214,
+    "numeric_groundedness_rate": 0.9579,
+    "retrieval_p50_sec": 3.04,
+    "retrieval_p95_sec": 7.31,
+    "ttft_p50_sec": 5.154,
+    "ttft_p95_sec": 9.172,
+    "llm_ttft_p50_sec": 1.764,
+    "llm_ttft_p95_sec": 2.934,
+    "total_p50_sec": 9.198,
+    "total_p95_sec": 13.897,
+    "mean_total_sec": 9.787
+  },
+  "bm25_baseline": [
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.6667,
+      "page_hit": 0.0,
+      "page_recall_entry": 0.0,
+      "page_recall_micro": 0.0,
+      "page_precision": 0.0,
+      "doc_entry_hits": 0,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 0,
+      "micro_gt_total": 6,
+      "matched_ret_pairs": 0,
+      "total_ret_pairs": 14,
+      "misses": [
+        {
+          "doc_name": "SOLARINDS_2026_Annual_Report_2026",
+          "expected": [
+            9,
+            16,
+            57
+          ],
+          "got": [
+            146,
+            148,
+            244,
+            246,
+            247,
+            325,
+            326
+          ]
+        },
+        {
+          "doc_name": "2025_Financial_Year_2025_from_bse_part1",
+          "expected": [
+            6,
+            7,
+            8
+          ],
+          "got": [
+            3,
+            54,
+            55,
+            60,
+            62
+          ]
+        }
+      ],
+      "latency_sec": 0.307
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.6667,
+      "page_hit": 1.0,
+      "page_recall_entry": 0.5,
+      "page_recall_micro": 0.1667,
+      "page_precision": 0.0714,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 6,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 14,
+      "misses": [
+        {
+          "doc_name": "SOLARINDS_2026_Annual_Report_2026",
+          "expected": [
+            9,
+            30,
+            56
+          ],
+          "got": [
+            123,
+            125,
+            128,
+            144,
+            145,
+            146,
+            147
+          ]
+        }
+      ],
+      "latency_sec": 0.082
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.6667,
+      "page_hit": 0.0,
+      "page_recall_entry": 0.0,
+      "page_recall_micro": 0.0,
+      "page_precision": 0.0,
+      "doc_entry_hits": 0,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 0,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 0,
+      "total_ret_pairs": 14,
+      "misses": [
+        {
+          "doc_name": "SOLARINDS_2026_Annual_Report_2026",
+          "expected": [
+            9,
+            16
+          ],
+          "got": [
+            7,
+            15,
+            23,
+            24,
+            25,
+            325,
+            326
+          ]
+        },
+        {
+          "doc_name": "2025_Financial_Year_2025_from_bse_part1",
+          "expected": [
+            15
+          ],
+          "got": [
+            3
+          ]
+        }
+      ],
+      "latency_sec": 0.083
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.6667,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.7143,
+      "page_precision": 0.3571,
+      "doc_entry_hits": 2,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 5,
+      "micro_gt_total": 7,
+      "matched_ret_pairs": 5,
+      "total_ret_pairs": 14,
+      "misses": [],
+      "latency_sec": 0.089
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.6667,
+      "page_hit": 0.0,
+      "page_recall_entry": 0.0,
+      "page_recall_micro": 0.0,
+      "page_precision": 0.0,
+      "doc_entry_hits": 0,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 0,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 0,
+      "total_ret_pairs": 14,
+      "misses": [
+        {
+          "doc_name": "SOLARINDS_2026_Annual_Report_2026",
+          "expected": [
+            9,
+            16
+          ],
+          "got": [
+            211,
+            255,
+            256,
+            275,
+            297,
+            305,
+            320
+          ]
+        },
+        {
+          "doc_name": "2025_Financial_Year_2025_from_bse_part2",
+          "expected": [
+            45
+          ],
+          "got": [
+            8,
+            9,
+            11,
+            51,
+            52,
+            53
+          ]
+        }
+      ],
+      "latency_sec": 0.095
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.6667,
+      "page_hit": 1.0,
+      "page_recall_entry": 0.5,
+      "page_recall_micro": 0.3333,
+      "page_precision": 0.0714,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 14,
+      "misses": [
+        {
+          "doc_name": "2025_Financial_Year_2025_from_bse_part1",
+          "expected": [
+            14
+          ],
+          "got": [
+            3,
+            62
+          ]
+        }
+      ],
+      "latency_sec": 0.096
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 0.5,
+      "page_recall_micro": 0.3333,
+      "page_precision": 0.1429,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 6,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 14,
+      "misses": [
+        {
+          "doc_name": "2025_Financial_Year_2025_from_bse_part2",
+          "expected": [
+            4,
+            21,
+            45
+          ],
+          "got": [
+            39,
+            40,
+            49,
+            50,
+            60,
+            61,
+            66
+          ]
+        }
+      ],
+      "latency_sec": 0.079
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.6667,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.6667,
+      "page_precision": 0.2857,
+      "doc_entry_hits": 2,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 4,
+      "micro_gt_total": 6,
+      "matched_ret_pairs": 4,
+      "total_ret_pairs": 14,
+      "misses": [],
+      "latency_sec": 0.099
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 0.3333,
+      "page_recall_micro": 0.2222,
+      "page_precision": 0.1429,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 3,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 9,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 14,
+      "misses": [
+        {
+          "doc_name": "2025_Financial_Year_2025_from_bse_part1",
+          "expected": [
+            6,
+            7
+          ],
+          "got": [
+            3,
+            54
+          ]
+        },
+        {
+          "doc_name": "2025_Financial_Year_2025_from_bse_part2",
+          "expected": [
+            4,
+            21
+          ],
+          "got": [
+            49,
+            50,
+            60,
+            61,
+            66
+          ]
+        }
+      ],
+      "latency_sec": 0.093
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.6667,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.4286,
+      "page_precision": 0.2143,
+      "doc_entry_hits": 2,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 3,
+      "micro_gt_total": 7,
+      "matched_ret_pairs": 3,
+      "total_ret_pairs": 14,
+      "misses": [],
+      "latency_sec": 0.106
+    }
+  ],
+  "per_question": [
+    {
+      "id": "MA01",
+      "suite": "multi_doc_ar",
+      "symbols": [
+        "SOLARINDS",
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Compare FY audited consolidated revenue and EBITDA from Solar Industries' FY26 Annual Report against Apollo Micro Systems' FY25 Annual Report.",
+      "expected_answer": "Solar FY26 rev Rs 9,838 Cr and EBITDA Rs 2,750 Cr. Apollo FY25 rev Rs 562.07 Cr and EBITDA Rs 132 Cr.",
+      "answer": "### Executive Summary\n\nA comparative analysis of the audited consolidated financial performance of **Solar Industries India Limited (SOLARINDS)** for **FY2026** against **Apollo Micro Systems Limited (APOLLO)** for **FY25** reveals stark differences in operational scale, revenue generation, and profitability. Solar Industries operates at a significantly larger scale with consolidated revenue exceeding ₹9,800 Cr, whereas Apollo Micro Systems recorded consolidated revenue of ₹562.07 Cr ($\\text{Rs } 56,206.92\\text{ Lakhs}$) [SRC-2][SRC-5].\n\n---\n\n### Side-by-Side Financial Comparison\n\n| Metric / Financial Item | Solar Industries India (SOLARINDS) — FY2026 | Apollo Micro Systems (APOLLO) — FY25 |\n| :--- | :--- | :--- |\n| **Consolidated Revenue from Operations** | **₹9,837.74 Cr** [SRC-5] | **₹562.07 Cr** ($\\text{Rs } 56,206.92\\text{ Lakhs}$) [SRC-2] |\n| **Consolidated EBITDA** | **₹2,749.79 Cr** [SRC-16] | **₹132.10 Cr** ($\\text{Rs } 13,209.51\\text{ Lakhs}$) [SRC-12] / **₹133.27 Cr** ($\\text{Rs } 13,326.72\\text{ Lakhs}$) [SRC-6]* |\n| **Consolidated Net Profit (PAT)** | **₹1,736.64 Cr** [SRC-5] | **₹56.36 Cr** ($\\text{Rs } 5,635.77\\text{ Lakhs}$) [SRC-2] |\n| **Basic Earnings Per Share (EPS)** | **₹185.39** [SRC-5] | **₹1.86** [SRC-2] |\n| **Return on Equity (ROE) / Net Worth** | **27.67%** (RONW) [SRC-7] | **10.15%** (RoE) [SRC-6] |\n\n*\\*Note: Apollo Micro Systems' FY25 Directors' Report lists consolidated EBITDA as ₹13,209.51 lakhs [SRC-12], while the Management Discussion and Analysis section cites ₹13,326.72 lakhs [SRC-6].*\n\n---\n\n### Company-Specific Performance & Strategic Takeaways\n\n#### 1. Solar Industries India Limited (SOLARINDS) — FY2026\n* **Financial Performance:** Consolidated revenue from operations grew by **30.46%** YoY to **₹9,837.74 Cr** (up from ₹7,540.26 Cr in FY2025) [SRC-5]. Operating profit (EBITDA before exceptional items) stood at **₹2,749.79 Cr** compared to ₹2,031.19 Cr in FY2025 [SRC-16]. Profit After Tax (PAT) reached **₹1,736.64 Cr** [SRC-5].\n* **Operational & Strategic Takeaways:** Growth was propelled by strong execution in the defence segment (including programs like Pinaka rockets and ammunition systems) and sustained momentum in international explosives and industrial operations [SRC-7]. The company’s order book stands robust at **₹21,300 Cr+** [SRC-17].\n\n#### 2. Apollo Micro Systems Limited (APOLLO) — FY25\n* **Financial Performance:** Consolidated revenue from operations surged **51.24%** YoY to **₹562.07 Cr** ($\\text{Rs } 56,206.92\\text{ Lakhs}$) [SRC-2][SRC-6]. Consolidated EBITDA increased by **54%** to approximately **₹132.10 Cr** ($\\text{Rs } 13,209.51\\text{ Lakhs}$) [SRC-11][SRC-12], yielding an EBITDA margin of **23.5%** [SRC-11]. Consolidated Net Profit (PAT) grew by **66.01%** to **₹56.36 Cr** ($\\text{Rs } 5,635.77\\text{ Lakhs}$) [SRC-2][SRC-12].\n* **Operational & Strategic Takeaways:** Growth was driven by the transition of key development programs into serial production and high-value system integration projects [SRC-11]. Strategic initiatives include the acquisition of IDL Explosives Limited to enhance backward integration and expand defence production capabilities [SRC-15].\n\n---\n\n### Guidance & Forward Outlook\n\n* **Solar Industries (FY2026 Report):** The company remains confident of delivering sustainable growth, backed by a record defence order book, multi-year revenue visibility from domestic and international contracts, expanding capabilities in advanced defence technologies, and an improving business mix led by defence and exports [SRC-7].\n* **Apollo Micro Systems (FY25 Report):** Management projects a revenue CAGR of **45–50%** over the next two years [SRC-11]. The company is strategically positioning itself to transition from a niche subsystem supplier to a prime contractor role in verticals such as precision munitions, embedded guidance, and smart explosives, supported by expanded infrastructure like Unit-3 at Hardware Park-II [SRC-11][SRC-12].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 3.36,
+      "ttft_sec": 5.847,
+      "llm_ttft_sec": 2.487,
+      "total_sec": 9.06,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.6667,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.5,
+        "page_precision": 0.1667,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 3,
+        "micro_gt_total": 6,
+        "matched_ret_pairs": 3,
+        "total_ret_pairs": 18,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Solar rev",
+            "expected": 9838,
+            "matched": true,
+            "found": 9800.0
+          },
+          {
+            "label": "Solar EBITDA",
+            "expected": 2750,
+            "matched": true,
+            "found": 2749.79
+          },
+          {
+            "label": "Apollo rev",
+            "expected": 562.07,
+            "matched": true,
+            "found": 562.07
+          },
+          {
+            "label": "Apollo EBITDA",
+            "expected": 132,
+            "matched": true,
+            "found": 132.1
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 33,
+        "total_src_citations": 33,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 33,
+        "numeric_claims_total": 34,
+        "numeric_groundedness_rate": 0.9705882352941176
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 46
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 54
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 51
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 9
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 254
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 33
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 56
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 2
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 23
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 9
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 7
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 55
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 10
+        },
+        {
+          "id": "SRC-14",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 52
+        },
+        {
+          "id": "SRC-15",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 32
+        },
+        {
+          "id": "SRC-16",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 57
+        },
+        {
+          "id": "SRC-17",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 24
+        },
+        {
+          "id": "SRC-18",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 8
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MA02",
+      "suite": "multi_doc_ar",
+      "symbols": [
+        "SOLARINDS",
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Compare total workforce / permanent employee headcounts between Solar Industries (FY26 Annual Report) and Apollo Micro Systems (FY25 Annual Report statutory/BRSR disclosures).",
+      "expected_answer": "Solar Industries 15,727 total workforce vs Apollo Micro Systems 405 permanent employees (332 male, 73 female).",
+      "answer": "### Executive Workforce Comparison: Solar Industries India vs. Apollo Micro Systems\n\nA comparison of the permanent employee headcounts and total workforce disclosures between **Solar Industries India Limited (SOLARINDS)** (from its FY2026 Annual Report/BRSR) and **Apollo Micro Systems Limited (APOLLO)** (from its FY2025 Annual Report statutory/BRSR disclosures) is detailed below.\n\n---\n\n### Side-by-Side Workforce & Headcount Comparison\n\n| Workforce Metric / Category | Solar Industries India (FY2026) | Apollo Micro Systems (FY2025) |\n| :--- | :--- | :--- |\n| **Permanent Employees** | **1,410** (Male: 1,274, Female: 136) [SRC-14] | **405** (Male: 332, Female: 73) [SRC-9][SRC-15] |\n| **Other than Permanent Employees** | **0** [SRC-14] | **-** (Not reported / Nil) [SRC-15] |\n| **Total Employees** | **1,410** [SRC-14] | **405** (~400 mentioned in corporate overview) [SRC-3][SRC-15] |\n| **Permanent Workers** | **941** (Male: 922, Female: 19) [SRC-14] | **-** (Not reported / Nil) [SRC-2][SRC-7] |\n| **Other than Permanent Workers** | **5,095** (Male: 4,048, Female: 1,047) [SRC-14] | **-** (Not reported / Nil) [SRC-2][SRC-7] |\n| **Total Workers** | **6,036** [SRC-14] | **-** (Not reported / Nil) [SRC-2][SRC-7] |\n| **Total Workforce (Employees + Workers)** | **15,727** total workforce reported as of March 31, 2026 [SRC-4] | **405** total permanent employees reported as close of financial year [SRC-9] |\n| **Differently Abled Permanent Employees** | **0** [SRC-6] | **2** (Male: 2, Female: 0) [SRC-7] |\n| **Permanent Employee Turnover Rate** | **13.9%** (Male: 12.5%, Female: 1.4%) [SRC-6] | **11.00%** (Male: 9.17%, Female: 1.83%) [SRC-7] |\n\n---\n\n### Key Takeaways by Company\n\n#### 1. Solar Industries India Limited (SOLARINDS) — FY2026\n* **Workforce Scale:** As of March 31, 2026, Solar Industries reported a total workforce of **15,727** supporting its domestic and international operations [SRC-4]. \n* **BRSR Breakdown:** BRSR disclosures specify **1,410 permanent employees** (1,274 males, 136 females) and **6,036 total workers** (941 permanent, 5,095 other-than-permanent/contractual) [SRC-14].\n* **Safety & Welfare:** The company maintains an Occupational Health and Safety Management System aligned with **ISO 45001** across key manufacturing sites [SRC-1]. Life insurance is extended to all employees and workers, with workers additionally covered by ESIC benefits [SRC-18].\n\n#### 2. Apollo Micro Systems Limited (APOLLO) — FY2025\n* **Workforce Scale:** Apollo Micro Systems reported **405 total permanent employees** as of the close of FY2025 (332 males, 73 females) [SRC-9][SRC-15]. Corporate overview sections reference a talent pool of **~400 total employees**, including **165+ employees in R&D** [SRC-3].\n* **Worker Disclosures:** Permanent and non-permanent worker categories under BRSR essential indicators are listed as nil/not reported [SRC-2][SRC-7].\n* **Diversity & Inclusion:** Female permanent employees account for **18.02%** of the permanent employee base (73 out of 405) [SRC-15]. Gross wages paid to females represented **11.63%** of total wages paid in FY2025 [SRC-12].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 3.04,
+      "ttft_sec": 6.297,
+      "llm_ttft_sec": 3.257,
+      "total_sec": 9.192,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.6667,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.3333,
+        "page_precision": 0.1111,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 6,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 18,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Solar emp",
+            "expected": 15727,
+            "matched": true,
+            "found": 15727.0
+          },
+          {
+            "label": "Apollo emp",
+            "expected": 405,
+            "matched": true,
+            "found": 405.0
+          },
+          {
+            "label": "Apollo male",
+            "expected": 332,
+            "matched": true,
+            "found": 332.0
+          },
+          {
+            "label": "Apollo female",
+            "expected": 73,
+            "matched": true,
+            "found": 73.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 34,
+        "total_src_citations": 34,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 32,
+        "numeric_claims_total": 32,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 146
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 66
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 16
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 56
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 15
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 128
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 50
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 125
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 4
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 5
+        },
+        {
+          "id": "SRC-11",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 147
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 67
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 58
+        },
+        {
+          "id": "SRC-14",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 127
+        },
+        {
+          "id": "SRC-15",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 49
+        },
+        {
+          "id": "SRC-16",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 123
+        },
+        {
+          "id": "SRC-17",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 17
+        },
+        {
+          "id": "SRC-18",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 148
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MA03",
+      "suite": "multi_doc_ar",
+      "symbols": [
+        "SOLARINDS",
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Compare manufacturing footprints and geographic reach strictly from Solar Industries' FY26 Annual Report and Apollo Micro Systems' FY25 Annual Report (Part 1).",
+      "expected_answer": "Solar: 40+ global manufacturing facilities, 90+ countries. Apollo: Hyderabad plants (55,000 sq ft Mallapur + 40,000 sq ft Adibatla + 350,000 sq ft Unit-3 Hardware Park-II).",
+      "answer": "### Manufacturing Footprints and Geographic Reach Comparison: Solar Industries India vs. Apollo Micro Systems\n\n---\n\n### **Executive Summary**\nA comparison of the manufacturing footprints and geographic reach of **Solar Industries India Limited (SOLARINDS)** (based on its FY2026 Annual Report) and **Apollo Micro Systems Limited (APOLLO)** (based on its FY2025 Annual Report) highlights two distinctly different scales of operation. **Solar Industries** operates a massive, globally distributed footprint spanning over **40+ manufacturing locations** [SRC-17] and exports to **more than 90 countries** [SRC-1]. In contrast, **Apollo Micro Systems** operates on a concentrated domestic footprint consisting of **2 existing plants** in Hyderabad, **1 upcoming integrated facility** [SRC-3], and serves clients nationally across **21 states** with **nil exports** [SRC-14].\n\n---\n\n### **Side-by-Side Comparison Table**\n\n| Metric / Parameter | Solar Industries India (SOLARINDS) | Apollo Micro Systems (APOLLO) |\n| :--- | :--- | :--- |\n| **Annual Report Period** | FY2026 [SRC-1] | FY2025 [SRC-2] |\n| **Manufacturing Footprint (Scale & Locations)** | **40+ manufacturing locations** across domestic and international markets [SRC-17]; upcoming RDX, HMX, and Dhule greenfield facilities [SRC-12]. | **2 existing facilities** (55,000 sq. ft. in Mallapur and 40,000 sq. ft. in Adibatla, Hyderabad); **1 upcoming 350,000 sq. ft.** integrated facility at Hardware Park-II, Hyderabad [SRC-3]. |\n| **Geographic Reach & Export Markets** | Products reach customers in **more than 90 countries** [SRC-1] supported by an expansive international manufacturing footprint [SRC-1] (including plants in Zimbabwe, Kazakhstan, Nigeria, Ghana, Tanzania, Indonesia, Turkey, South Africa, etc.) [SRC-6][SRC-12][SRC-13]. | Serves customers nationally across **21 states** in India [SRC-14]. International presence/exports: **Nil (0 countries)** [SRC-14]. |\n| **Core Business / Product Portfolio** | Industrial explosives, initiating systems, defence products (rockets, ammunition, propellants, loitering munition like NAGASTRA-1), and advanced technologies [SRC-1][SRC-10]. | Manufacture of electronic components (computer, electronic, communication, and scientific measuring/control equipment - NIC Code 2610) [SRC-14]; missile electronics, avionics, and RF systems [SRC-3]. |\n| **Key Customers & Segments** | Mining, infrastructure, and global defence applications (including the Indian Army and Navy) [SRC-10][SRC-13]. | Government organizations, DRDO, DPSUs, shipyards, ordinance factories, and private firms (Tata, L&T, Bharat Forge, Solar Industries) [SRC-14]. |\n| **Workforce & Safety Structure** | Centralized oversight framework ensuring process standardisation across domestic and international facilities with automated human-explosive zero-interaction safety standards [SRC-12]. | **405 total permanent employees** (332 male, 73 female) [SRC-14]; 165+ employees in R&D [SRC-4]. Implements occupational health and safety systems (Note: reported having no workers) [SRC-7]. |\n\n---\n\n### **Detailed Company-Specific Breakdown**\n\n#### **1. Solar Industries India Limited (SOLARINDS)**\n* **Manufacturing Scale:** Features an expansive manufactured capital base comprising **over 40 manufacturing locations** spanning both domestic and international markets [SRC-17]. Infrastructure is continually upgraded with defence-grade capabilities, backward integration, and digital process tools [SRC-12]. Recent expansions include upcoming RDX and HMX facilities, a Dhule greenfield plant, a Rajasthan explosives acquisition, and robotics/UAV capabilities at MIHAN, Nagpur [SRC-12].\n* **Global Footprint & Reach:** Serves customers in **over 90 countries** [SRC-1] backed by an extensive international distribution network and overseas manufacturing facilities in regions such as Africa (Nigeria, Zimbabwe, Ghana, Tanzania, South Africa, Zambia), Central Asia/Europe (Turkey, Kazakhstan), and Southeast Asia (Indonesia) [SRC-6][SRC-12][SRC-13]. This global footprint acts as a strategic de-risking mechanism against domestic cyclicality [SRC-8].\n\n#### **2. Apollo Micro Systems Limited (APOLLO)**\n* **Manufacturing Scale:** Operates out of **two existing plants** in Hyderabad—a **55,000 sq. ft.** plant in Mallapur and a **40,000 sq. ft.** unit in Adibatla [SRC-3]. To scale operations for high-tech manufacturing in missile electronics, avionics, and RF systems, it is constructing a state-of-the-art **350,000 sq. ft.** integrated facility at Hardware Park-II, Hyderabad [SRC-3]. Additionally, vertical integration is being pursued via the acquisition of IDL Explosives Ltd. through Apollo Defence Industries Pvt. Ltd. [SRC-5]\n* **Geographic Reach & Markets:** Operations are heavily domestic, serving clients across **21 states** in India [SRC-14]. The company reports **nil international exports (0 countries)** and derives 100% of its turnover from the manufacture of electronic components (NIC code 2610) [SRC-14]. Its primary customer base comprises Indian defense entities, including the DRDO, DPSUs, shipyards, and private sector partners like L&T, Tata, Bharat Forge, and Solar Industries [SRC-14].\n\n---\n\n### **Guidance & Forward Outlook**\n* **Solar Industries (FY2026 AR):** Highlights strong medium-term demand visibility (5–7 years) in global defence spending, ammunition shortages (such as 155mm artillery shells), and expanding international mining activity across Africa, Southeast Asia, and Eurasian markets [SRC-10]. It aims to capitalize on a robust defence order book exceeding **₹21,300 Crore** [SRC-17] (including over **₹18,000 Crore** in defence orders) [SRC-10] driven by programs like Pinaka rockets and MPATGM [SRC-10].\n* **Apollo Micro Systems (FY2025 AR):** Focuses on leveraging strong policy tailwinds (Atmanirbhar Bharat, Positive Indigenisation Lists) and participating in over **60+ Defence Capital Procurement Programmes** [SRC-5]. Growth will be anchored by ramping up production at the upcoming Hardware Park-II facility and scaling strategic alliances with DRDO, BEL, GRSE, and BDL [SRC-3][SRC-5].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.79,
+      "ttft_sec": 3.877,
+      "llm_ttft_sec": 1.087,
+      "total_sec": 8.026,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.6667,
+        "page_hit": 1.0,
+        "page_recall_entry": 0.5,
+        "page_recall_micro": 0.3333,
+        "page_precision": 0.0556,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 1,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 1,
+        "total_ret_pairs": 18,
+        "misses": [
+          {
+            "doc_name": "SOLARINDS_2026_Annual_Report_2026",
+            "expected": [
+              9,
+              16
+            ],
+            "got": [
+              7,
+              8,
+              10,
+              11,
+              15,
+              24,
+              25,
+              53,
+              55
+            ]
+          }
+        ]
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Solar fac",
+            "expected": 40,
+            "matched": true,
+            "found": 40.0
+          },
+          {
+            "label": "Solar countries",
+            "expected": 90,
+            "matched": true,
+            "found": 90.0
+          },
+          {
+            "label": "Apollo Mallapur",
+            "expected": 55000,
+            "matched": true,
+            "found": 55000.0
+          },
+          {
+            "label": "Apollo Unit-3",
+            "expected": 350000,
+            "matched": true,
+            "found": 350000.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 48,
+        "total_src_citations": 48,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 23,
+        "numeric_claims_total": 23,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 10
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 48
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 15
+        },
+        {
+          "id": "SRC-4",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 16
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 11
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 7
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 63
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 15
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 74
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 55
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 12
+        },
+        {
+          "id": "SRC-12",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 25
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 8
+        },
+        {
+          "id": "SRC-14",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 49
+        },
+        {
+          "id": "SRC-15",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 9
+        },
+        {
+          "id": "SRC-16",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 53
+        },
+        {
+          "id": "SRC-17",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 24
+        },
+        {
+          "id": "SRC-18",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 11
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MA04",
+      "suite": "multi_doc_ar",
+      "symbols": [
+        "SOLARINDS",
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Compare vertical integration and defence product milestones in Solar Industries' FY26 Annual Report (Pinaka, Nagastra-1) against Apollo Micro Systems' FY25 Annual Report (IDL Explosives acquisition, Prachand mine, subsystems).",
+      "expected_answer": "Solar: first private Pinaka Enhanced Mk-I dispatch, Nagastra-1 loitering munition (450 Nagastra-1R units), FY26 defence rev Rs 2,634 Cr. Apollo: acquired IDL Explosives Ltd. via Apollo Defence Industries, Prachand anti-tank mine ToT, missile/naval/space subsystems.",
+      "answer": "### Executive Overview\n\n**Solar Industries India Limited (SOLARINDS)** and **Apollo Micro Systems Limited (APOLLO)** are prominent participants in India’s defense and industrial ecosystem, capitalizing on structural tailwinds from *Atmanirbhar Bharat* [SRC-1][SRC-4]. Solar Industries achieved a record consolidated revenue of **₹9,838.0 Cr** in FY2026 [SRC-1], driven by explosive growth in its defense segment and scaling of indigenous high-energy systems. Apollo Micro Systems reported consolidated revenue of **₹562.07 Cr** in FY2025 [SRC-4] (with standalone/computed sales growing to **₹904.0 Cr** in FY2026), driven by its transformation from a niche subsystem supplier into a system-of-systems integration and backward-integrated player [SRC-4].\n\n---\n\n### Side-by-Side Financial Comparison\n\n| Financial Metric / Ratio | Solar Industries (SOLARINDS) — FY2026 | Apollo Micro Systems (APOLLO) — FY2025 |\n| :--- | :--- | :--- |\n| **Market Capitalization** | **₹181,975.0 Cr** [SOLARINDS Data] | **₹15,097.0 Cr** [APOLLO Data] |\n| **Revenue / Sales** | **₹9,838.0 Cr** [SQL-1] | **₹562.0 Cr** (Exact filing: **₹562.07 Cr** / **₹37,163.42 Lakhs** prior) [SRC-4] |\n| **EBITDA** | **₹2,717.0 Cr** [SQL-2] | **₹132.0 Cr** (Exact filing: **₹132.09 Cr** / **₹13,209.51 Lakhs**) [SRC-4] |\n| **Net Profit (PAT)** | **₹1,737.0 Cr** [SQL-1] | **₹56.0 Cr** (Exact filing: **₹56.36 Cr** / **₹5,635.77 Lakhs**) [SRC-4] |\n| **Operating Profit Margin (OPM)** | **28.0%** [SQL-1] | **23.0%** [APOLLO Data] |\n| **Net Profit Margin** | **17.66%** [SQL-2] | **9.96%** [SQL-2] |\n| **Return on Equity (ROE)** | **27.67%** [SQL-2] | **9.23%** [SQL-2] |\n| **Return on Capital Employed (ROCE)** | **31.61%** [SQL-2] | **12.1%** [SQL-2] |\n| **Debt / Equity Ratio** | **0.24** [SQL-2] | **0.55** [SQL-2] |\n| **Free Cash Flow (FCF)** | **-₹1,072.0 Cr** [SQL-4] | **-₹82.0 Cr** [SQL-4] |\n\n*(Note: Solar Industries figures reflect audited FY2026 numbers [SQL-1], whereas Apollo Micro Systems figures reflect audited FY2025 filings [SRC-4].)*\n\n---\n\n### Vertical Integration & Defense Product Milestones\n\n#### 1. Solar Industries India Limited (SOLARINDS)\n* **Defense Revenue & Order Book:** Solar’s defense business nearly doubled with a **94% YoY** increase to **₹2,634 crore** in FY2026, backed by an overall order book of approximately **₹21,300 crore** [SRC-1].\n* **Key Product Milestones:** \n  * **Pinaka:** Solar Defence and Aerospace created history by becoming the first private company to dispatch the **Pinaka Enhanced Mk-I rocket system** to the Indian Army [SRC-1]. The Pinaka Enhanced Range development spanned over eight years, involving the manufacture of nearly 100 trial rockets [SRC-8].\n  * **Nagastra-1:** Successful performance and delivery of the **Nagastra-1 loitering munition** to the Indian Army validated indigenous capabilities, featuring **80%+ indigenous content** and an initial order of **450 units** in FY 2025-26 [SRC-1][SRC-8]. The trial phase involved ~40 systems with an investment of around **₹20 Cr.** [SRC-8].\n* **Vertical Integration:** Backed by large-scale capacity for high-energy materials (including SEBEX 2, SEBEX 3, composite/multi-base propellant technologies, and TNT plants) [SRC-11], ensuring supply security and cost efficiency across its integrated manufacturing footprint [SRC-13].\n\n#### 2. Apollo Micro Systems Limited (APOLLO)\n* **Strategic Acquisition & Vertical Integration:** Apollo acquired **IDL Explosives Limited** through Apollo Defence Industries Pvt. Ltd., marking a pivotal step toward vertical integration [SRC-2]. This acquisition internalizes critical capabilities (combining warhead and fuze manufacturing with electronic systems engineering), improves cost structures, supports margin expansion, and utilizes underutilized infrastructure and significant land banks [SRC-2][SRC-7].\n* **Key Product Milestones & Subsystems:**\n  * **Prachand Munition & Ordnance:** Developed hardware for Prachand munition, Mini Depth Charge (MDC) ESAD-based fuzes, torpedo control panels, underwater/moored mines, and Anti-Submarine Warfare (ASW) rockets [SRC-5][SRC-14].\n  * **R&D and Technology Collaborations:** Invested **₹3,352.30 Lakhs** in R&D during FY2024–25 [SRC-5]. Maintained active partnerships with DRDO, BEL, GRSE, BDL, and Munitions India Ltd., contributing to over **60+ Defence Capital Procurement Programmes** and **150+ active indigenous programmes** [SRC-2][SRC-7].\n  * **Infrastructure Expansion:** Unit-2 at Adibatla commenced production, while Unit-3 (a 350,000 sq. ft. facility with a proposed capex of **₹250 crore**) is under phased construction to act as a consolidated hub [SRC-7].\n\n---\n\n### Guidance & Forward Outlook\n\n* **Solar Industries (SOLARINDS):** The MD & CEO outlined a revenue aspiration to reach **₹14,000 crore**, with a core focus on systematically scaling operations, expanding the defense business, maintaining strict safety protocols, and enhancing management bandwidth [SRC-13].\n* **Apollo Micro Systems (APOLLO):** Management expects its R&D investments and backward-integrated acquisitions to start yielding commercial value and order conversions through FY2025–26 and FY2026–27. The company is actively transitioning from a niche subsystem supplier to a prime contractor/system-of-integrator role in precision munitions, embedded guidance, and smart explosives [SRC-4][SRC-5].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 3.04,
+      "ttft_sec": 5.58,
+      "llm_ttft_sec": 2.54,
+      "total_sec": 10.042,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.6667,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.7143,
+        "page_precision": 0.2778,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 5,
+        "micro_gt_total": 7,
+        "matched_ret_pairs": 5,
+        "total_ret_pairs": 18,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 2,
+        "matched": 2,
+        "details": [
+          {
+            "label": "Solar def rev",
+            "expected": 2634,
+            "matched": true,
+            "found": 2634.0
+          },
+          {
+            "label": "Nagastra units",
+            "expected": 450,
+            "matched": true,
+            "found": 450.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 29,
+        "total_src_citations": 29,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 15,
+        "numeric_claims_total": 16,
+        "numeric_groundedness_rate": 0.9375
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 12
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 11
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 11
+        },
+        {
+          "id": "SRC-4",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 55
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 62
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 8
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 6
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 27
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 5
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 4
+        },
+        {
+          "id": "SRC-11",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 48
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 59
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 13
+        },
+        {
+          "id": "SRC-14",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 10
+        },
+        {
+          "id": "SRC-15",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 11
+        },
+        {
+          "id": "SRC-16",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 26
+        },
+        {
+          "id": "SRC-17",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 47
+        },
+        {
+          "id": "SRC-18",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 14
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MA05",
+      "suite": "multi_doc_ar",
+      "symbols": [
+        "SOLARINDS",
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Compare capital expenditure, debt/funding actions, and balance-sheet scale across Solar Industries' FY26 Annual Report (borrowings, CAPEX, net worth) and Apollo Micro Systems' FY25 Annual Report Part 2 (NCD issue via subsidiary).",
+      "expected_answer": "Solar: Shareholders' Fund Rs 6,277 Cr, Borrowings Rs 1,468 Cr, FY26 CAPEX Rs 1,556 Cr. Apollo Part 2: Rs 50 Cr NCD issued by Apollo Defence Industries backed by corporate guarantee.",
+      "answer": "### Executive Summary\n\nA comparative analysis of **Solar Industries India (SOLARINDS)** (FY2026 Annual Report) and **Apollo Micro Systems (APOLLO)** (FY2025 Annual Report) highlights significant differences in balance-sheet scale, capital expenditure intensity, and funding actions. **Solar Industries** operates at a vastly larger financial scale with robust operational cash flows supporting massive organic capacity expansion, whereas **Apollo Micro Systems** exhibits high growth in a smaller cap-goods footprint, utilizing equity dilution, working capital expansion, and subsidiary-level financial arrangements to fund its operations.\n\n---\n\n### Side-by-Side Comparison: Capital Expenditure, Debt, & Balance-Sheet Scale\n\n| Financial / Operational Metric | Solar Industries India (SOLARINDS) — **FY2026** | Apollo Micro Systems (APOLLO) — **FY2025** |\n| :--- | :--- | :--- |\n| **Market Capitalization** | **₹181,975.0 Cr** [SQL-SOLARINDS] | **₹15,097.0 Cr** [SQL-APOLLO] |\n| **Revenue from Operations** | **₹9,838.0 Cr** [SQL-SOLARINDS] | **₹562.0 Cr** (or ₹56,206.92 Lakhs) [SQL-APOLLO, SRC-2] |\n| **Net Profit (PAT)** | **₹1,737.0 Cr** [SQL-SOLARINDS] | **₹56.0 Cr** (or ₹5,724.16 Lakhs) [SQL-APOLLO, SRC-2] |\n| **Total Assets** | **₹10,733.0 Cr** [SQL-SOLARINDS] | **₹1,299.0 Cr** (or ₹1,26,223.76 Lakhs) [SQL-APOLLO, SRC-2] |\n| **Consolidated Net Worth / Total Equity** | **₹6,277.0 Cr** (Equity Cap: ₹18 Cr, Reserves: ₹6,259 Cr) [SQL-SOLARINDS] | **₹607.0 Cr** (Equity Cap: ₹31 Cr, Reserves: ₹576 Cr) [SQL-APOLLO] |\n| **Total Borrowings** | **₹1,524.0 Cr** (Non-current: ₹820.36 Cr, Current: ₹281.09 Cr, Current maturities: ₹366.39 Cr) [SQL-SOLARINDS, SRC-14] | **₹335.0 Cr** (or ₹33,535 Lakhs) [SQL-APOLLO, SRC-2] |\n| **Capital Expenditure (CAPEX)** | **₹1,556 Cr** (per operational highlights) / **₹1,739.12 Cr** (cash outflow for PPE, CWIP & advances) [SRC-6, SRC-10] | **₹92.0 Cr** [SQL-APOLLO] |\n| **Debt / Equity Ratio** | **0.24** [SQL-SOLARINDS] | **0.55** (Net debt-to-equity: **1.07**) [SQL-APOLLO, SRC-2] |\n| **Key Funding & Subsidiary Actions** | Broad-based bank term loans, working capital lines, NCDs, and foreign subsidiary borrowings under strict debt covenants [SRC-8, SRC-14]. | Preferential warrants/shares issuances approved via EGMs [SRC-4, SRC-5]; subsidiary-level loan arrangements (e.g., Ananya SIP RF Technologies loan at **11.70% p.a.**) [SRC-12]. |\n\n---\n\n### Detailed Analysis by Company\n\n#### 1. Solar Industries India Limited (SOLARINDS) — FY2026\n* **Balance-Sheet Scale:** Total assets and total liabilities stand at **₹10,733.0 Cr** as of March 31, 2026, backed by a strong consolidated net worth of **₹6,277.0 Cr** (comprising **₹18.0 Cr** equity capital and **₹6,259.0 Cr** in reserves) [SQL-SOLARINDS]. \n* **Capital Expenditure:** Capital deployment remained aggressive with a cash outflow for property, plant, equipment, CWIP, and capital advances totaling **₹1,739.12 Cr** (**₹1,556 Cr** reported in operational highlights) [SRC-6, SRC-10]. This drove fixed assets to **₹4,006.0 Cr** and CWIP to **₹731.0 Cr** [SQL-SOLARINDS].\n* **Debt / Funding Actions:** Total borrowings closed at **₹1,524.0 Cr** (consisting of non-current borrowings of **₹820.36 Cr**, current borrowings of **₹281.09 Cr**, and current maturities of long-term debt of **₹366.39 Cr**) [SRC-14]. Net debt stood at **₹987.44 Cr** against a net gearing ratio of **13.59%** [SRC-1]. Funding sources include secured Indian Rupee term loans from banks, overseas subsidiary borrowings linked to 6-month SOFR + 1.4% or local rates, working capital facilities, and minor amounts of Non-Convertible Debentures (**₹11.67 Cr** current maturity) [SRC-8, SRC-14]. The group satisfied all debt covenants [SRC-8, SRC-14].\n\n#### 2. Apollo Micro Systems Limited (APOLLO) — FY25\n* **Balance-Sheet Scale:** Total assets and liabilities reached **₹1,299.0 Cr** (₹1,26,223.76 lakhs) as of March 31, 2025 [SQL-APOLLO, SRC-2]. Total equity stood at **₹607.0 Cr** (Equity Share Capital: **₹31.0 Cr** / ₹3,064.90 lakhs; Other Equity: **₹576.0 Cr** / ₹57,797.00 lakhs) [SQL-APOLLO, SRC-2].\n* **Capital Expenditure:** FY25 CAPEX was reported at **₹92.0 Cr** [SQL-APOLLO], with tangible assets expanding to **₹17,584 lakhs** (an increase of **23.99%** YoY) alongside **₹72.0 Cr** in CWIP [SQL-APOLLO, SRC-2].\n* **Debt / Funding Actions:** Total borrowings increased to **₹335.0 Cr** (₹33,535 lakhs) as of March 31, 2025, compared to ₹20,604 lakhs in FY24 [SQL-APOLLO, SRC-2]. The net debt-to-equity ratio stood at **1.07** [SRC-2]. Funding maneuvers included significant equity and warrant issuances via extraordinary general meetings (EGMs) (such as preferential issues to promoters and non-promoters) and authorizations to borrow under Sections 180(1)(c) and 180(1)(a) of the Companies Act, 2013 [SRC-4, SRC-5]. At the subsidiary level, inter-company arrangements included an on-demand loan extended to subsidiary *Ananya SIP RF Technologies Private Limited* carrying interest at **11.70% p.a.** (outstanding balance of **₹1,685.61 Lakhs**) [SRC-12].\n\n---\n\n### Guidance & Forward Outlook\n* **Solar Industries India:** The company highlights a strong growth outlook supported by healthy demand, disciplined execution, expanding export capabilities, and a robust order book of **₹21,300 Cr** [SRC-6, SRC-17]. Strategic positioning is underpinned by continuous technological innovation, execution strength, and expanding international footprints [SRC-17].\n* **Apollo Micro Systems:** Strategic outlook emphasizes reinforcing the R&D foundation, moving up the value chain to become a global Original Equipment Manufacturer (OEM) delivering complete high-reliability solutions, and expanding international footprints with advanced export-ready defense and space systems [SRC-15].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 5.93,
+      "ttft_sec": 7.662,
+      "llm_ttft_sec": 1.732,
+      "total_sec": 13.025,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.6667,
+        "page_hit": 1.0,
+        "page_recall_entry": 0.5,
+        "page_recall_micro": 0.3333,
+        "page_precision": 0.0556,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 1,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 1,
+        "total_ret_pairs": 18,
+        "misses": [
+          {
+            "doc_name": "2025_Financial_Year_2025_from_bse_part2",
+            "expected": [
+              45
+            ],
+            "got": [
+              8,
+              11,
+              13,
+              36,
+              37,
+              51,
+              59
+            ]
+          }
+        ]
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 2,
+        "details": [
+          {
+            "label": "Solar NW",
+            "expected": 6277,
+            "matched": true,
+            "found": 6277.0
+          },
+          {
+            "label": "Solar CAPEX",
+            "expected": 1556,
+            "matched": true,
+            "found": 1556.0
+          },
+          {
+            "label": "Apollo NCD",
+            "expected": 50,
+            "matched": false,
+            "found": null
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 7,
+        "total_src_citations": 7,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 5,
+        "numeric_claims_total": 6,
+        "numeric_groundedness_rate": 0.8333333333333334
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 320
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 33
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 11
+        },
+        {
+          "id": "SRC-4",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 36
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 37
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 9
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 59
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 297
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 51
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 255
+        },
+        {
+          "id": "SRC-11",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 256
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 13
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 211
+        },
+        {
+          "id": "SRC-14",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 321
+        },
+        {
+          "id": "SRC-15",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 34
+        },
+        {
+          "id": "SRC-16",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 8
+        },
+        {
+          "id": "SRC-17",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 11
+        },
+        {
+          "id": "SRC-18",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 295
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MA06",
+      "suite": "multi_doc_ar",
+      "symbols": [
+        "SOLARINDS",
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Compare R&D investments and engineering capabilities in Solar Industries' FY26 Annual Report against Apollo Micro Systems' FY25 Annual Report.",
+      "expected_answer": "Solar FY26 R&D expenditure Rs 12.16 Cr, 7-yr cumulative Rs 51.03 Cr, product development Rs 24.82 Cr. Apollo multidisciplinary embedded hardware/software R&D across aerospace/naval/space (DRDO/BEL/BDL partner).",
+      "answer": "### Executive Comparison: R&D Investments and Engineering Capabilities\n\n| Metric / Parameter | Solar Industries India (SOLARINDS) — FY2026 Annual Report | Apollo Micro Systems (APOLLO) — FY2025 Annual Report |\n| :--- | :--- | :--- |\n| **Market Capitalization** | **₹181,975.0 Cr** [SOLARINDS API] | **₹15,097.0 Cr** [APOLLO API] |\n| **Annual Revenue / Turnover** | **₹9,838.0 Cr** [SQL-1] | **₹562.0 Cr** [SQL-3] |\n| **R&D Expenditure (Absolute)** | **₹2.40 Cr** (Capital: ₹2.40 Cr, Recurring: ₹0) [SRC-10] | Not explicitly stated in absolute currency terms in the provided FY25 text excerpts. |\n| **R&D as % of Turnover** | **0.07%** [SRC-10] | **~6% to ~9%** historical range across FY21–FY25 (specifically **6% in FY25**) [SRC-3] |\n| **Engineering & Technical Talent** | Relies on Mining Engineers, Technical Service providers, Defence personnel, and aeronautical workforce [SRC-1] | **165+ employees** dedicated to R&D out of ~400 total employees (~41.25% R&D staff concentration) [SRC-9, SRC-18] |\n| **Manufacturing Infrastructure** | Expanding footprint across energetic materials and industrial explosive plants with increased depreciation / capex readiness [SRC-5, SRC-7] | Operating existing facilities at Mallapur (**55,000 sq. ft.**) and Adibatla, Hyderabad (**40,000 sq. ft.**); commissioning a **350,000 sq. ft.** facility at Hardware Park-II [SRC-8] |\n| **Key Products & Core Focus** | Industrial explosives, rockets, missiles, long-range/surveillance UAVs (MALE class, VTOL), counter-drone systems, loitering munitions (Nagastra-1 / 1R), Pinaka Enhanced/Guided systems, high-energetic materials (SEBEX 2/3) [SRC-1, SRC-11, SRC-13] | Embedded hardware and software for Aerospace, Avionics, Space, Naval, On-Board Systems, Ground Support Equipment, aerial bombs, underwater acoustic sensors, critical actuation systems, secured data links, missile launch controllers, torpedo electronics [SRC-3] |\n| **Collaborative R&D & IP Strategy** | Multi-disciplinary collaborations across government laboratories, academic institutions, and industry partners; strict control over shared technical data to protect proprietary advantage [SRC-11] | Recognized as a Collaborative R&D Partner by Bharat Electronics Limited (BEL); engages with DRDO and DPSUs (like BDL for AUV platforms) with IP protected via non-disclosure agreements and joint development contracts [SRC-3] |\n\n---\n\n### Detailed Analysis by Company\n\n#### 1. Solar Industries India Limited (SOLARINDS) — FY2026\n* **R&D Financials & Intensity:** Total R&D expenditure for FY2025–26 stood at **₹2.40 Cr** (entirely comprising capital expenditure; recurring R&D expenditure was reported as **₹0**), representing **0.07%** of turnover [SRC-10]. \n* **Engineering & R&D Scope:** Solar's intellectual capital rests on mining engineers, technical service providers, defence personnel, and an aeronautical workforce [SRC-1]. Its innovation pipeline spans multi-year development cycles (e.g., the Pinaka Enhanced Range system development spanned over 8 years involving ~100 trial rockets, and the Nagastra loitering munition program required ~40 systems with an investment of ~₹20 Cr during the trial phase) [SRC-11].\n* **Key R&D Focus Areas:** Long-range and surveillance UAVs (MALE class, hybrid VTOL), counter-drone systems, green explosives, precision-guided munitions (ATGMs, IM-compliant warheads, bunker busters), AI and robotics integration, and new-generation high-energy material formulations [SRC-11]. Over the past five years, its digitization and automation research team completed **250+ projects** [SRC-1].\n\n#### 2. Apollo Micro Systems Limited (APOLLO) — FY2025\n* **R&D Financials & Intensity:** While absolute monetary expenditure on R&D is not explicitly broken down in the provided FY25 excerpts, Apollo highlights its R&D intensity through historical percentage metrics: R&D as a percentage of revenue tracked at **7%** (FY21), **6%** (FY22), **9%** (FY23), **8%** (FY24), and **6%** (FY25) [SRC-3].\n* **Engineering & R&D Scope:** Out of a total permanent workforce of **405 employees**, **165+ employees** are deployed directly in R&D, showing a heavy engineering focus (~41.25% talent allocation) [SRC-9, SRC-18]. The R&D team possesses deep expertise in embedded hardware and software across aerospace, avionics, space, naval, and ground support equipment [SRC-3].\n* **Infrastructure & Collaborations:** Apollo operates existing plants in Mallapur (**55,000 sq. ft.**) and Adibatla (**40,000 sq. ft.**) and is building a **350,000 sq. ft.** facility at Hardware Park-II, Hyderabad, featuring cleanrooms, high-throughput assembly lines, ESS chambers, and automated testing bays [SRC-8]. It maintains strategic co-engineering tie-ups with DRDO labs, DPSUs (such as Bharat Dynamics Limited for AUV platforms), and is recognized as a collaborative R&D partner by Bharat Electronics Limited (BEL) [SRC-3].\n\n---\n\n### Guidance & Forward Outlook\n* **Solar Industries (SOLARINDS):** Management has set a strategic aspiration to reach **₹14,000 crore** in revenue, driven by a scaled-up defence vertical, international footprint expansion across Africa, Central Asia, and Southeast Asia, full-scale IIoT-enabled smart factory implementation, and renewable energy capacity expansion [SRC-7, SRC-10].\n* **Apollo Micro Systems (APOLLO):** Future growth is anchored on commissioning its large-scale **350,000 sq. ft.** facility at Hardware Park-II to serve as a scalable manufacturing platform for missile electronics, avionics, and RF systems, supported by backward-integrated sourcing and modular engineering practices [SRC-8].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.93,
+      "ttft_sec": 4.352,
+      "llm_ttft_sec": 1.422,
+      "total_sec": 9.204,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.6667,
+        "page_hit": 1.0,
+        "page_recall_entry": 0.5,
+        "page_recall_micro": 0.3333,
+        "page_precision": 0.0556,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 1,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 1,
+        "total_ret_pairs": 18,
+        "misses": [
+          {
+            "doc_name": "SOLARINDS_2026_Annual_Report_2026",
+            "expected": [
+              9,
+              16
+            ],
+            "got": [
+              12,
+              13,
+              15,
+              26,
+              27,
+              47,
+              48,
+              79,
+              80
+            ]
+          }
+        ]
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 0,
+        "details": [
+          {
+            "label": "Solar FY26 R&D",
+            "expected": 12.16,
+            "matched": false,
+            "found": null
+          },
+          {
+            "label": "Solar 7yr R&D",
+            "expected": 51.03,
+            "matched": false,
+            "found": null
+          },
+          {
+            "label": "Solar prod dev",
+            "expected": 24.82,
+            "matched": false,
+            "found": null
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 18,
+        "total_src_citations": 18,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 11,
+        "numeric_claims_total": 13,
+        "numeric_groundedness_rate": 0.8461538461538461
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 26
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 59
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 14
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 47
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 15
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 12
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 13
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 15
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 16
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 80
+        },
+        {
+          "id": "SRC-11",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 27
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 58
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 48
+        },
+        {
+          "id": "SRC-14",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 12
+        },
+        {
+          "id": "SRC-15",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 79
+        },
+        {
+          "id": "SRC-16",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 57
+        },
+        {
+          "id": "SRC-17",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 42
+        },
+        {
+          "id": "SRC-18",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 49
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MA07",
+      "suite": "multi_doc_ar",
+      "symbols": [
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Across BOTH parts of Apollo Micro Systems' FY25 Annual Report (Part 1 & Part 2), combine its FY25 consolidated revenue & EBITDA growth, manufacturing plant sizes, permanent employee gender split, and Rs 50 Cr NCD financing.",
+      "expected_answer": "Part 1: rev Rs 562.07 Cr (+51.24%), EBITDA Rs 132 Cr (+54%), Mallapur 55,000 sq ft + Adibatla 40,000 sq ft + Unit-3 350,000 sq ft. Part 2: 405 permanent employees (332 male, 73 female), Rs 50 Cr NCD.",
+      "answer": "Based on Apollo Micro Systems Limited’s (APOLLO) FY25 Annual Report and financial disclosures, here is the synthesis of its consolidated revenue and EBITDA growth, manufacturing plant sizes, permanent employee gender split, and debt financing:\n\n### 1. FY25 Consolidated Revenue & EBITDA Performance\n* **Consolidated Revenue from Operations:** For FY25, consolidated revenue from operations stood at **₹56,206.92 Lakhs** (**₹562.07 Cr**), compared to **₹37,163.42 Lakhs** (**₹371.63 Cr**) in FY24, representing a year-over-year revenue growth of **51.24%** [SRC-12]. \n* **Consolidated EBITDA (excluding other income):** For FY25, EBITDA stood at **₹1,292.1 million** (**₹129.21 Cr**), compared to **₹838.7 million** (**₹83.87 Cr**) in FY24, representing a year-over-year EBITDA growth of **54.06%** [SRC-3].\n\n### 2. Manufacturing Plant Sizes & Facilities\nApollo Micro Systems operates and is expanding the following manufacturing and operational facilities:\n* **Existing Facility (Mallapur, Hyderabad):** **55,000 sq. ft.** [SRC-6]\n* **Existing Facility (Adibatla, Hyderabad):** **40,000 sq. ft.** [SRC-6]\n* **Future/Under-Construction Facility (Hardware Park-II, Hyderabad):** A state-of-the-art **350,000 sq. ft.** integrated facility designed for advanced manufacturing (missile electronics, avionics, and RF systems) [SRC-6].\n\n### 3. Permanent Employee Gender Split\nAs of March 31, 2025, the company had a total of **405 permanent employees** [SRC-2]:\n* **Male Permanent Employees:** **332** (**81.97%**) [SRC-2]\n* **Female Permanent Employees:** **73** (**18.02%**) [SRC-2]\n*(Note: The company reported zero permanent or temporary workers as of FY25 end) [SRC-2, SRC-13].*\n\n### 4. Rs 50 Cr NCD Financing\n* *Status in Retrieved Excerpts:* The provided annual report excerpts and financial statements do not contain details regarding a **Rs 50 Cr Non-Convertible Debenture (NCD) financing** transaction. Disclosed credit facilities instead reference an Acuité-rated **₹393.50 Crores Line of Credit** (comprising ₹85.00 Crores short-term and ₹308.50 Crores long-term) [SRC-4].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.66,
+      "ttft_sec": 3.943,
+      "llm_ttft_sec": 1.283,
+      "total_sec": 5.68,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 0.5,
+        "page_recall_micro": 0.1667,
+        "page_precision": 0.0769,
+        "doc_entry_hits": 1,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 1,
+        "micro_gt_total": 6,
+        "matched_ret_pairs": 1,
+        "total_ret_pairs": 13,
+        "misses": [
+          {
+            "doc_name": "2025_Financial_Year_2025_from_bse_part2",
+            "expected": [
+              4,
+              21,
+              45
+            ],
+            "got": [
+              39,
+              40,
+              49,
+              50,
+              61,
+              66
+            ]
+          }
+        ]
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Rev",
+            "expected": 562.07,
+            "matched": true,
+            "found": 562.07
+          },
+          {
+            "label": "EBITDA",
+            "expected": 132,
+            "matched": false,
+            "found": null
+          },
+          {
+            "label": "Emp",
+            "expected": 405,
+            "matched": true,
+            "found": 405.0
+          },
+          {
+            "label": "NCD",
+            "expected": 50,
+            "matched": true,
+            "found": 50.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 9,
+        "total_src_citations": 9,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 18,
+        "numeric_claims_total": 20,
+        "numeric_groundedness_rate": 0.9
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 34
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 49
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 8
+        },
+        {
+          "id": "SRC-4",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 56
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 16
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 15
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 40
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 61
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 39
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 66
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 32
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 54
+        },
+        {
+          "id": "SRC-13",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 50
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MA08",
+      "suite": "multi_doc_ar",
+      "symbols": [
+        "SOLARINDS",
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Compare the FY audited financial highlights (revenue growth %, PAT, and leverage/debt profile) between Solar Industries' FY26 Annual Report and Apollo Micro Systems' FY25 Annual Report.",
+      "expected_answer": "Solar FY26 rev Rs 9,838 Cr (+30% YoY), PAT Rs 1,737 Cr (+35% YoY), D/E 0.23, ICR 20.10. Apollo FY25 rev Rs 562.07 Cr (+51.24% YoY), EBITDA Rs 132 Cr (+54%).",
+      "answer": "### Executive Summary\n\nA side-by-side financial comparison between **Solar Industries India Limited (SOLARINDS)** (FY2026 Annual Report) and **Apollo Micro Systems Limited (APOLLO)** (FY2025 Annual Report) highlights divergent scales, profitability profiles, and leverage structures. Solar Industries operates at a significantly larger multi-billion-dollar scale with robust double-digit revenue growth and conservative leverage, whereas Apollo Micro Systems exhibits high-growth, mid-tier scaling in the defence technology sector with a higher debt profile and capital intensity.\n\n---\n\n### Side-by-side Financial Comparison (Consolidated Audited Highlights)\n\n| Financial Metric / Parameter | Solar Industries (**SOLARINDS** - FY2026) | Apollo Micro Systems (**APOLLO** - FY2025) |\n| :--- | :--- | :--- |\n| **Revenue from Operations** | **₹9,837.74 Cr** [SRC-12] | **₹562.07 Cr** (₹56,206.92 Lakhs) [SRC-2, SRC-7] |\n| **Revenue Growth (%)** | **30.46%** YoY [SRC-12] | **51.24%** YoY [SRC-2] |\n| **EBITDA / Operating Profit** | **₹2,749.79 Cr** [SRC-12] | **₹133.27 Cr** (₹13,326.72 Lakhs) [SRC-2] |\n| **Profit After Tax (PAT)** | **₹1,736.64 Cr** [SRC-8] | **₹56.36 Cr** (₹5,635.77 Lakhs consolidated) [SRC-7] |\n| **PAT Growth / Performance** | Increased from ₹1,287.93 Cr in FY25 [SRC-8] | **80.75%** YoY growth (Standalone PAT ₹57.24 Cr) [SRC-2, SRC-7] |\n| **Return on Equity (ROE)** / **RONW** | **27.67%** (RONW) [SRC-1] | **10.15%** (ROE) / **9.41%** (RONW) [SRC-2] |\n| **Total Borrowings / Debt** | **₹1,524.0 Cr** [SQL-SOLARINDS Balance Sheet] | **₹335.35 Cr** (₹33,535 Lakhs) [SRC-2] |\n| **Net Debt / (Net Cash)** | **₹987.44 Cr** net debt (Consolidated) [SRC-6] | **₹333.77 Cr** approx. (Total borrowings minus ₹21.58 Lakhs cash & cash equivalents) [SRC-2] |\n| **Leverage Ratio (Debt-to-Equity / Net Gearing)** | **0.23** (D/E ratio) / **13.59%** (Net Gearing) [SRC-1, SRC-6] | **1.07** (Net debt-to-equity ratio) [SRC-2] |\n| **Interest Coverage Ratio** | **20.10** [SRC-1] | **3.45** [SRC-2] |\n\n---\n\n### Company-Specific Financial & Strategic Takeaways\n\n#### 1. Solar Industries India Limited (**SOLARINDS**) — FY2026\n* **Financial Performance:** Consolidated revenue from operations reached **₹9,837.74 Cr**, up **30.46%** YoY from ₹7,540.26 Cr [SRC-12]. Consolidated EBITDA stood at **₹2,749.79 Cr** [SRC-12], and Consolidated PAT came in at **₹1,736.64 Cr** [SRC-8]. Standalone EPS stood at **₹135.00** while Consolidated basic/diluted EPS was **₹185.39** [SRC-8, SRC-12].\n* **Leverage & Debt Profile:** The company maintains a conservative balance sheet. Total borrowings stood at **₹1,524.0 Cr** [SQL-SOLARINDS Balance Sheet], with a conservative **Debt-to-Equity ratio of 0.23** [SRC-1] and a **Net Gearing ratio of 13.59%** [SRC-6]. Interest coverage is exceptionally strong at **20.10** [SRC-1].\n* **Management Commentary & Outlook:** Management highlights a record defense order book of **₹21,300 Cr** [SRC-1, SRC-4] with multi-year revenue visibility driven by execution in Pinaka rockets and ammunition systems [SRC-1]. International explosives are gaining traction across 90+ countries [SRC-4], supporting healthy margins [SRC-1].\n\n#### 2. Apollo Micro Systems Limited (**APOLLO**) — FY2025\n* **Financial Performance:** FY2025 revenue from operations grew **51.24%** YoY to **₹562.07 Cr** (₹56,206.92 Lakhs) [SRC-2, SRC-7]. EBITDA surged **54.07%** YoY to **₹133.27 Cr** (₹13,326.72 Lakhs) [SRC-2]. Consolidated PAT grew strongly by **66.01%** to **₹56.36 Cr** (₹5,635.77 Lakhs; Standalone PAT at **₹57.24 Cr**) [SRC-2, SRC-7, SRC-16]. Basic EPS was **₹1.86** (post 1:10 share split) [SRC-7, SRC-11].\n* **Leverage & Debt Profile:** Total borrowings as of March 31, 2025, increased to **₹335.35 Cr** (₹33,535 Lakhs) compared to ₹206.04 Lakhs in FY24 [SRC-2]. The **Net debt-to-equity ratio** rose to **1.07** [SRC-2] (up from 0.84), reflecting higher capital intensity and working capital needs. The interest coverage ratio improved to **3.45** [SRC-2].\n* **Management Commentary & Outlook:** AMS is transitioning from prototype and development-centric work to full-scale platform production [SRC-16]. Strategic initiatives include the full cash acquisition of IDL Explosives Ltd (₹107 Cr) [SRC-13] to secure large land parcels for low-cost defense production expansion, alongside joint development pacts with GRSE and Redon Systems for underwater weapons, air defence systems, and loitering munitions [SRC-13].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 8.44,
+      "ttft_sec": 10.407,
+      "llm_ttft_sec": 1.967,
+      "total_sec": 14.611,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.6667,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.6667,
+        "page_precision": 0.2222,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 4,
+        "micro_gt_total": 6,
+        "matched_ret_pairs": 4,
+        "total_ret_pairs": 18,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Solar rev",
+            "expected": 9838,
+            "matched": true,
+            "found": 9837.74
+          },
+          {
+            "label": "Solar PAT",
+            "expected": 1737,
+            "matched": true,
+            "found": 1736.64
+          },
+          {
+            "label": "Solar D/E",
+            "expected": 0.23,
+            "matched": true,
+            "found": 0.23
+          },
+          {
+            "label": "Apollo rev %",
+            "expected": 51.24,
+            "matched": true,
+            "found": 51.24
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 32,
+        "total_src_citations": 32,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 12,
+        "numeric_claims_total": 13,
+        "numeric_groundedness_rate": 0.9230769230769231
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 56
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 33
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 25
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 9
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 240
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 320
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 54
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 254
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 16
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 69
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 8
+        },
+        {
+          "id": "SRC-12",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 57
+        },
+        {
+          "id": "SRC-13",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 32
+        },
+        {
+          "id": "SRC-14",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 10
+        },
+        {
+          "id": "SRC-15",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 238
+        },
+        {
+          "id": "SRC-16",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 55
+        },
+        {
+          "id": "SRC-17",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 26
+        },
+        {
+          "id": "SRC-18",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 70
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MA09",
+      "suite": "multi_doc_ar",
+      "symbols": [
+        "SOLARINDS",
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Compare Solar Industries' FY26 employee benefit expenses, finance costs, and depreciation from its FY26 Annual Report against Apollo Micro Systems' permanent employee count and FY25 revenue scale from Apollo's FY25 Annual Report (Part 1 & Part 2).",
+      "expected_answer": "Solar FY26 finance cost Rs 133.97 Cr, depreciation Rs 250.87 Cr, employee expense Rs 844.98 Cr. Apollo 405 permanent employees, FY25 rev Rs 562.07 Cr.",
+      "answer": "### Executive Comparison: Solar Industries (FY26) vs. Apollo Micro Systems (FY25)\n\nBased on the audited financial statements and annual reports of **Solar Industries India Limited (SOLARINDS)** and **Apollo Micro Systems Limited (APOLLO)**, below is the comparative analysis of Solar Industries' FY26 financial expenses against Apollo Micro Systems' permanent employee metrics and FY25 revenue scale.\n\n---\n\n### Key Financial & Operational Comparison Table\n\n| Metric Category | Solar Industries India (SOLARINDS) — FY2026 | Apollo Micro Systems (APOLLO) — FY2025 |\n| :--- | :--- | :--- |\n| **Reporting Period** | Audited FY ended March 31, 2026 [SRC-5] | Audited FY ended March 31, 2025 [SRC-2] |\n| **Revenue Scale** | **₹9,837.74 Cr** (Consolidated Revenue from Operations) [SRC-5]<br>**₹5,578.86 Cr** (Standalone Revenue from Operations) [SRC-9] | **₹56,206.92 Lakhs** (Standalone & Consolidated Revenue from Operations, equivalent to **₹562.07 Cr**) [SRC-2] |\n| **Permanent Employee Count** | **15,727 employees** (Total workforce as of March 31, 2026) [SRC-4] | **405 permanent employees** (As of close of FY25; 332 Male, 73 Female) [SRC-3] |\n| **Employee Benefit Expenses** | **₹844.98 Cr** (Consolidated) [SRC-5]<br>**₹293.55 Cr** (Standalone) [SRC-9] | **₹2,198.58 Lakhs** (Consolidated, or **₹21.99 Cr**) [SRC-2]<br>**₹2,183.45 Lakhs** (Standalone, or **₹21.83 Cr**) [SRC-2] |\n| **Finance Costs / Charges** | **₹133.97 Cr** (Consolidated) [SRC-5]<br> **₹26.02 Cr** (Standalone) [SRC-9] | **₹3,421.58 Lakhs** (Consolidated, or **₹34.22 Cr**) [SRC-2]<br>**₹3,414.35 Lakhs** (Standalone, or **₹34.14 Cr**) [SRC-2] |\n| **Depreciation & Amortization** | **₹250.87 Cr** (Consolidated) [SRC-5]<br>**₹99.71 Cr** (Standalone) [SRC-9] | **₹1,533.29 Lakhs** (Consolidated, or **₹15.33 Cr**) [SRC-2]<br>**₹1,531.94 Lakhs** (Standalone, or **₹15.32 Cr**) [SRC-2] |\n\n---\n\n### Detailed Breakdown by Company\n\n#### 1. Solar Industries India Limited (SOLARINDS) — FY26 Financials\n* **Scale & Topline:** Recorded a consolidated revenue from operations of **₹9,837.74 Cr** (up 30.46% YoY) and standalone revenue of **₹5,578.86 Cr** [SRC-16]. \n* **Employee Benefit Expenses:** Consolidated employee benefit expenses stood at **₹844.98 Cr** (comprising **₹644.88 Cr** under Sub-head A for salaries, wages, director remuneration, provident/other funds, and staff welfare, plus **₹200.10 Cr** in labour charges) [SRC-14]. Standalone employee benefit expenses were **₹293.55 Cr** [SRC-9]. Total workforce reached **15,727 employees** as of March 31, 2026 [SRC-4].\n* **Finance Costs:** Consolidated finance costs were **₹133.97 Cr** (including bank interest of **₹122.84 Cr**, interest to others of **₹6.25 Cr**, and lease liability interest of **₹4.88 Cr**) [SRC-1]. Standalone finance costs were **₹26.02 Cr** [SRC-7].\n* **Depreciation & Amortization:** Consolidated depreciation and amortization expense was **₹250.87 Cr** (comprising **₹208.68 Cr** for property, plant, and equipment, **₹21.18 Cr** for right-of-use assets, and **₹21.36 Cr** for intangible assets, net of product development capitalization) [SRC-1]. Standalone depreciation was **₹99.71 Cr** [SRC-7].\n\n#### 2. Apollo Micro Systems Limited (APOLLO) — FY25 Scale & Workforce\n* **Revenue Scale:** Reported a consolidated and standalone revenue from operations of **₹56,206.92 Lakhs** (**₹562.07 Cr**) for FY25, representing a 51.24% YoY growth from **₹37,163.42 Lakhs** in FY24 [SRC-2, SRC-13].\n* **Permanent Employee Count:** Total permanent employees stood at **405** as of March 31, 2025, consisting of **332 male** and **73 female** employees [SRC-3]. (Additionally, the company reported 2 differently-abled permanent employees and an 11.00% employee turnover rate for the year) [SRC-12].\n* **Comparative Cost Scale (FY25):** \n  * Employee Benefit Expenses: **₹2,198.58 Lakhs** (Consolidated) / **₹2,183.45 Lakhs** (Standalone) [SRC-2].\n  * Financial Charges: **₹3,421.58 Lakhs** (Consolidated) / **₹3,414.35 Lakhs** (Standalone) [SRC-2].\n  * Depreciation: **₹1,533.29 Lakhs** (Consolidated) / **₹1,531.94 Lakhs** (Standalone) [SRC-2].\n\n---\n\n### Guidance & Forward Outlook\n* **Solar Industries (FY26 Outlook):** The company expects to sustain its growth momentum, backed by a record defence order book, improving execution on programs like Pinaka rockets and ammunition systems, expanding international explosives business, and an improved business mix prioritizing defence and exports [SRC-4].\n* **Apollo Micro Systems (FY25 Outlook):** Management highlights that India's defence push (Aatmanirbhar Bharat, DAP 2020, and export targets of ₹35,000 crore by 2030) provides a robust platform [SRC-15]. AMS is strategically positioning itself to transition from a niche subsystem supplier to a prime contractor and system-of-systems integrator in precision munitions, embedded guidance, and smart explosives [SRC-15].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 3.25,
+      "ttft_sec": 4.413,
+      "llm_ttft_sec": 1.163,
+      "total_sec": 10.152,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 0.6667,
+        "page_recall_micro": 0.5556,
+        "page_precision": 0.2778,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 3,
+        "micro_gt_hits": 5,
+        "micro_gt_total": 9,
+        "matched_ret_pairs": 5,
+        "total_ret_pairs": 18,
+        "misses": [
+          {
+            "doc_name": "2025_Financial_Year_2025_from_bse_part1",
+            "expected": [
+              6,
+              7
+            ],
+            "got": [
+              33,
+              54,
+              55
+            ]
+          }
+        ]
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Solar fin",
+            "expected": 133.97,
+            "matched": true,
+            "found": 133.97
+          },
+          {
+            "label": "Solar dep",
+            "expected": 250.87,
+            "matched": true,
+            "found": 250.87
+          },
+          {
+            "label": "Solar emp cost",
+            "expected": 844.98,
+            "matched": true,
+            "found": 844.98
+          },
+          {
+            "label": "Apollo emp",
+            "expected": 405,
+            "matched": true,
+            "found": 405.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 35,
+        "total_src_citations": 35,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 43,
+        "numeric_claims_total": 43,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 305
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 54
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 4
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 56
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 254
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 5
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 218
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 66
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 178
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 60
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 52
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 50
+        },
+        {
+          "id": "SRC-13",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 33
+        },
+        {
+          "id": "SRC-14",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 304
+        },
+        {
+          "id": "SRC-15",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 55
+        },
+        {
+          "id": "SRC-16",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 57
+        },
+        {
+          "id": "SRC-17",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 220
+        },
+        {
+          "id": "SRC-18",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 179
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MA10",
+      "suite": "multi_doc_ar",
+      "symbols": [
+        "SOLARINDS",
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Contrast Solar Industries' FY26 export/global diversification (90+ countries, 40+ facilities) with Apollo Micro Systems' FY25 domestic-focused defence alliances (DRDO, BEL, BDL, GRSE) and acquisition strategy across their Annual Reports.",
+      "expected_answer": "Solar: 90+ countries, 40+ manufacturing facilities, FY26 rev Rs 9,838 Cr, defence Rs 2,634 Cr. Apollo: domestic defence focus (DRDO/BEL/BDL/GRSE), IDL Explosives acquisition via Apollo Defence Industries, founded 1985.",
+      "answer": "### Executive Summary\n\nA comparison of **Solar Industries India Limited (SOLARINDS)** and **Apollo Micro Systems Limited (APOLLO)** highlights two distinct operational models: **Solar Industries** operates with an extensive global footprint, reaching **90+ countries** via **40+ global manufacturing facilities** and generating **47.65%** of its standalone turnover from exports in FY26 [SRC-1, SRC-5]. Conversely, **Apollo Micro Systems** maintains a strictly domestic-focused operational footprint in FY25, reporting **Nil** export turnover across **21 national states** and **1 national plant** [SRC-2]. While Apollo focuses heavily on domestic defence alliances with DRDO, BEL, BDL, and GRSE alongside an aggressive vertical integration strategy (such as the acquisition of IDL Explosives), Solar balances commercial explosives with high-value defence systems like the Pinaka rocket program and international precision munitions supply [SRC-5, SRC-6, SRC-8, SRC-22].\n\n---\n\n### Comparative Analysis: Solar Industries vs. Apollo Micro Systems\n\n| Metric / Parameter | Solar Industries India (SOLARINDS) | Apollo Micro Systems Limited (APOLLO) |\n| :--- | :--- | :--- |\n| **Annual Report Period** | FY 2025-26 [SRC-18] | FY 2024-25 [SRC-16] |\n| **Revenue from Operations** | **₹9,838 Cr** [SRC-1] | **₹562.07 Cr** (Standalone/Entity growth reported at 51.24%) [SRC-8] |\n| **Profit After Tax (PAT)** | **₹1,737 Cr** [SRC-1] | Not disclosed in excerpts (EBITDA reported at **₹132 Cr**, up 54%) [SRC-8] |\n| **Global Footprint & Export Contribution** | Present in **90+ countries** with **40+ global manufacturing facilities**; **47.65%** standalone export turnover contribution in FY26 [SRC-1, SRC-5]. | **Nil** exports (**0** international countries/plants); serves **21** national states with **1** national plant [SRC-2]. |\n| **Key Defence Alliances & Partners** | Engages globally and nationally; exported first batch of Guided Pinaka Rockets to Armenia and Pinaka Enhanced Mk-I to the Indian Army [SRC-15, SRC-22]. | Formalized/active partnerships with **DRDO** (technology collaboration), **BEL** (R&D collaboration), **BDL** (naval platform co-development), and **GRSE** (joint solution development) [SRC-6]. |\n| **Acquisition & Vertical Integration Strategy** | Acquired **223 acres** in MIHAN SEZ, Nagpur (planned investment **₹2,780 Cr**) for UAVs, robotics, and next-gen defence technologies [SRC-22]. | Acquired **IDL Explosives Ltd.** through Apollo Defence Industries Pvt. Ltd. for vertical integration into warheads, fuzes, and rocket motors [SRC-6, SRC-8]. |\n| **Order Book / Program Participation** | Defence order book over **₹18,000 Cr** [SRC-13]; total order book at **₹21,300 Cr** [SRC-1]. | Participation in **60+** Defence Capital Procurement Programmes; supports over **150** active indigenous programs [SRC-6, SRC-8]. |\n\n---\n\n### Key Takeaways from Annual Reports\n\n#### Solar Industries India Limited (FY26)\n* **Global Diversification:** Solar operates an expansive international footprint spanning **90+ countries** and **40+ manufacturing facilities** globally, insulating the company from domestic cyclicality [SRC-1, SRC-4]. On a standalone basis, exports accounted for **47.65%** of total turnover in FY26 [SRC-5].\n* **Defence & Strategic Scaling:** Defence has emerged as a primary growth engine, underscored by a defence order book exceeding **₹18,000 Cr** [SRC-4, SRC-13]. Milestones include Solar Defence and Aerospace Limited becoming the first private entity to dispatch the Pinaka Enhanced Mk-I rocket system to the Indian Army, alongside international supply of Guided Pinaka Rockets to Armenia [SRC-15, SRC-22].\n* **Infrastructure & CAPEX:** The company invested **₹1,556 Cr** in CAPEX during FY26 and acquired **223 acres** in MIHAN SEZ, Nagpur, committing **₹2,780 Cr** toward UAVs, robotics, and next-generation technologies [SRC-1, SRC-22].\n\n#### Apollo Micro Systems Limited (FY25)\n* **Domestic-Focused Defence Alliances:** Apollo operates entirely domestically across **21 states** with **Nil** export contribution (**0%**) [SRC-2]. Its growth is anchored by strategic alliances with premier public sector entities, including **DRDO** (technology collaboration), **BEL** (R&D partnership), **BDL** (naval systems co-development), and **GRSE** (joint solution development) [SRC-6].\n* **Acquisition Strategy & Vertical Integration:** Apollo completed the strategic acquisition of **IDL Explosives Limited** via Apollo Defence Industries Pvt. Ltd. to internalize critical capabilities (warheads, fuzes, rocket motors), improve cost structures, and expand its offerings into full-system munitions [SRC-6, SRC-8].\n* **Infrastructure Expansion:** To support its participation in **60+ Defence Capital Procurement Programmes**, Apollo is scaling up physical infrastructure, including the upcoming Unit-2 at Adibatla and the flagship 350,000 sq. ft. Unit-3 facility backed by a proposed CAPEX of **₹250 Cr** [SRC-6, SRC-8].\n\n---\n\n### Guidance & Forward Outlook\n* **Solar Industries:** Highlights a strong growth outlook enabled by healthy demand across mining, infrastructure, and a multi-year global defense upswing (5–7 year demand visibility in artillery, rockets, and high-energy materials) [SRC-1, SRC-7, SRC-13]. \n* **Apollo Micro Systems:** Cites broader industry projections anticipating Indian defense production to expand from **₹1.46 lakh crore** in FY24-25 to **₹3 lakh crore** by 2029 (a ~20% CAGR), supported by targeted fleet modernization budgets and government indigenization lists [SRC-3, SRC-11].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.93,
+      "ttft_sec": 4.727,
+      "llm_ttft_sec": 1.797,
+      "total_sec": 8.88,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.6667,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.4286,
+        "page_precision": 0.1304,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 3,
+        "micro_gt_total": 7,
+        "matched_ret_pairs": 3,
+        "total_ret_pairs": 23,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 2,
+        "details": [
+          {
+            "label": "Solar countries",
+            "expected": 90,
+            "matched": true,
+            "found": 90.0
+          },
+          {
+            "label": "Solar fac",
+            "expected": 40,
+            "matched": true,
+            "found": 40.0
+          },
+          {
+            "label": "Apollo founded",
+            "expected": 1985,
+            "matched": false,
+            "found": null
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 15,
+        "total_src_citations": 15,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 13,
+        "numeric_claims_total": 14,
+        "numeric_groundedness_rate": 0.9285714285714286
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 9
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 49
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 26
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 15
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 127
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 11
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 54
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 6
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 10
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 50
+        },
+        {
+          "id": "SRC-11",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 28
+        },
+        {
+          "id": "SRC-12",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 128
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 55
+        },
+        {
+          "id": "SRC-14",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 10
+        },
+        {
+          "id": "SRC-15",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 11
+        },
+        {
+          "id": "SRC-16",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 48
+        },
+        {
+          "id": "SRC-17",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 27
+        },
+        {
+          "id": "SRC-18",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 126
+        },
+        {
+          "id": "SRC-19",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 53
+        },
+        {
+          "id": "SRC-20",
+          "section": "2025_Financial_Year_2025_from_bse_part1",
+          "page": 9
+        },
+        {
+          "id": "SRC-21",
+          "section": "2025_Financial_Year_2025_from_bse_part2",
+          "page": 39
+        },
+        {
+          "id": "SRC-22",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 6
+        },
+        {
+          "id": "SRC-23",
+          "section": "SOLARINDS_2026_Annual_Report_2026",
+          "page": 22
+        }
+      ],
+      "manual_grade": null
+    }
+  ]
+}

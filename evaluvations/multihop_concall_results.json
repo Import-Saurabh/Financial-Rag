@@ -1,0 +1,1834 @@
+{
+  "metadata": {
+    "suite_id": "multihop_concall",
+    "title": "Multi-Hop / Multi-Doc Concall",
+    "date": "2027-01-01 11:20 UTC",
+    "synth_provider": "gemini",
+    "synth_model": "gemini-3.5-flash-lite",
+    "stage2_model": "gemini-3.1-flash-lite",
+    "judge": "manual_direct_review + deterministic_groundedness",
+    "dataset": "suite_multihop_concall.jsonl"
+  },
+  "summary": {
+    "n": 10,
+    "bm25_doc_recall": 1.0,
+    "bm25_doc_precision": 0.8633,
+    "bm25_page_hit": 1.0,
+    "bm25_page_recall_entry": 0.8833,
+    "bm25_page_recall_micro": 0.7674,
+    "bm25_page_precision": 0.2391,
+    "doc_recall": 1.0,
+    "doc_precision": 0.8633,
+    "page_hit": 1.0,
+    "page_recall_entry": 0.9667,
+    "page_recall_micro": 0.8837,
+    "page_precision": 0.2262,
+    "micro_gt_hits": 38,
+    "micro_gt_total": 43,
+    "matched_ret_pairs": 38,
+    "total_ret_pairs": 168,
+    "numeric_matched": 33,
+    "numeric_total": 36,
+    "numeric_exact_match": 0.9167,
+    "valid_src_citations": 331,
+    "total_src_citations": 331,
+    "citation_valid_rate": 1.0,
+    "numeric_claims_supported": 414,
+    "numeric_claims_total": 421,
+    "numeric_groundedness_rate": 0.9834,
+    "retrieval_p50_sec": 2.82,
+    "retrieval_p95_sec": 7.585,
+    "ttft_p50_sec": 4.006,
+    "ttft_p95_sec": 8.858,
+    "llm_ttft_p50_sec": 1.308,
+    "llm_ttft_p95_sec": 1.387,
+    "total_p50_sec": 8.59,
+    "total_p95_sec": 12.831,
+    "mean_total_sec": 8.977
+  },
+  "bm25_baseline": [
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.2143,
+      "doc_entry_hits": 2,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 3,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 3,
+      "total_ret_pairs": 14,
+      "misses": [],
+      "latency_sec": 0.056
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.6667,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.8,
+      "page_precision": 0.3333,
+      "doc_entry_hits": 2,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 4,
+      "micro_gt_total": 5,
+      "matched_ret_pairs": 4,
+      "total_ret_pairs": 12,
+      "misses": [],
+      "latency_sec": 0.064
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.2143,
+      "doc_entry_hits": 2,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 3,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 3,
+      "total_ret_pairs": 14,
+      "misses": [],
+      "latency_sec": 0.04
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.6667,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.75,
+      "page_precision": 0.2143,
+      "doc_entry_hits": 2,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 3,
+      "micro_gt_total": 4,
+      "matched_ret_pairs": 3,
+      "total_ret_pairs": 14,
+      "misses": [],
+      "latency_sec": 0.047
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 1.0,
+      "page_precision": 0.2143,
+      "doc_entry_hits": 2,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 3,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 3,
+      "total_ret_pairs": 14,
+      "misses": [],
+      "latency_sec": 0.062
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 0.5,
+      "page_recall_micro": 0.3333,
+      "page_precision": 0.0714,
+      "doc_entry_hits": 1,
+      "doc_entry_total": 2,
+      "micro_gt_hits": 1,
+      "micro_gt_total": 3,
+      "matched_ret_pairs": 1,
+      "total_ret_pairs": 14,
+      "misses": [
+        {
+          "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+          "expected": [
+            6,
+            12
+          ],
+          "got": [
+            2,
+            5,
+            7,
+            11,
+            15,
+            21,
+            22
+          ]
+        }
+      ],
+      "latency_sec": 0.046
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 1.0,
+      "page_hit": 1.0,
+      "page_recall_entry": 0.6667,
+      "page_recall_micro": 0.75,
+      "page_precision": 0.2143,
+      "doc_entry_hits": 2,
+      "doc_entry_total": 3,
+      "micro_gt_hits": 3,
+      "micro_gt_total": 4,
+      "matched_ret_pairs": 3,
+      "total_ret_pairs": 14,
+      "misses": [
+        {
+          "doc_name": "2025_Aug_2025_Transcript",
+          "expected": [
+            5
+          ],
+          "got": [
+            11,
+            12,
+            17,
+            18,
+            21
+          ]
+        }
+      ],
+      "latency_sec": 0.057
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.75,
+      "page_hit": 1.0,
+      "page_recall_entry": 0.6667,
+      "page_recall_micro": 0.5,
+      "page_precision": 0.1429,
+      "doc_entry_hits": 2,
+      "doc_entry_total": 3,
+      "micro_gt_hits": 2,
+      "micro_gt_total": 4,
+      "matched_ret_pairs": 2,
+      "total_ret_pairs": 14,
+      "misses": [
+        {
+          "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "expected": [
+            6,
+            7
+          ],
+          "got": [
+            2,
+            8,
+            18
+          ]
+        }
+      ],
+      "latency_sec": 0.043
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.75,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.8571,
+      "page_precision": 0.4286,
+      "doc_entry_hits": 3,
+      "doc_entry_total": 3,
+      "micro_gt_hits": 6,
+      "micro_gt_total": 7,
+      "matched_ret_pairs": 6,
+      "total_ret_pairs": 14,
+      "misses": [],
+      "latency_sec": 0.051
+    },
+    {
+      "doc_recall": 1.0,
+      "doc_precision": 0.8,
+      "page_hit": 1.0,
+      "page_recall_entry": 1.0,
+      "page_recall_micro": 0.7143,
+      "page_precision": 0.3571,
+      "doc_entry_hits": 4,
+      "doc_entry_total": 4,
+      "micro_gt_hits": 5,
+      "micro_gt_total": 7,
+      "matched_ret_pairs": 5,
+      "total_ret_pairs": 14,
+      "misses": [],
+      "latency_sec": 0.08
+    }
+  ],
+  "per_question": [
+    {
+      "id": "MC01",
+      "suite": "multihop_concall",
+      "symbols": [
+        "SOLARINDS",
+        "NETWEB"
+      ],
+      "hops": 2,
+      "query": "Compare Solar Industries' Q2 FY27 concall total order book against Netweb Technologies' Sep 2026 confirmed order book (converted to Rs Cr) and rank them.",
+      "expected_answer": "Solar Industries Q2 FY27 order book ~Rs 20,178 Cr (defence Rs 17,568 Cr) vs Netweb Rs 26,290 Mn (Rs 2,629 Cr). Solar > Netweb by Rs 17,549 Cr.",
+      "answer": "### Order Book Comparison: Solar Industries India vs. Netweb Technologies\n\n#### **Key Order Book Metrics & Ranking**\n*   **Solar Industries India (SOLARINDS):** Total order book as of Q2 FY27 is approximately **₹20,178 Cr** (with the defense portion at around **₹17,568 Cr** to **₹18,000 Cr**) [SRC-2][SRC-7].\n*   **Netweb Technologies India (NETWEB):** Confirmed order book as of September 30, 2026, is **₹26,290 Mn** (**₹2,629 Cr**) [SRC-1].\n\nComparing their numeric values in the same unit (**₹20,178 Cr > 2,629 Cr**), the ranking by total order book size is:\n1. **Solar Industries India** – **₹20,178 Cr** [SRC-2]\n2. **Netweb Technologies India** – **₹2,629 Cr** (₹26,290 Mn) [SRC-1]\n\n---\n\n#### **Side-by-Side Comparison Table**\n\n| Metric / Parameter | Solar Industries India (SOLARINDS) | Netweb Technologies India (NETWEB) |\n| :--- | :--- | :--- |\n| **Reporting Period** | Q2 FY27 (Concall dated Nov 4, 2026) [SRC-2] | As of September 30, 2026 (Q2 FY27 Concall) [SRC-1][SRC-4] |\n| **Total Order Book** | **₹20,178 Cr** [SRC-2] | **₹2,629 Cr** (₹26,290 Mn) [SRC-1] |\n| **Segment / Additional Pipeline Breakdown** | Defense order book is around **₹17,568 Cr** to **₹18,000 Cr** (largely international) [SRC-2][SRC-7]; Pinaka family orders expected around **₹9,000 Cr** (including ~₹3,000 Cr Guided Pinaka) [SRC-11]. | L1 Position: **₹652.5 Cr** (₹6,525 Mn); Active Pipeline: **₹11,151.8 Cr** (₹111,518 Mn) [SRC-1]. |\n| **Key Financial Performance (H1 FY27 / Q2 FY27)** | H1 FY27 Revenue: **₹7,187 Cr**; H1 FY27 PAT: **₹1,316 Cr** [SRC-12]. Q2 FY27 Revenue: **₹3,519 Cr**; Q2 FY27 PAT: **₹650 Cr** [SRC-12]. | H1 FY27 PAT: **₹222.0 Cr** (₹2,220 Mn) [SRC-4]. Q2 FY27 Revenue from Operations: **₹1,323.3 Cr** (₹13,233 Mn); Q2 FY27 PAT: **₹136.7 Cr** (₹1,367 Mn) [SRC-4]. |\n| **Concall & Presentation Takeaways** | • Strong global inquiries across 90+ countries [SRC-2].<br>• Defense segment scaling up via 155mm shells, ammunition, and rocket/missile programs [SRC-7][SRC-11].<br>• Expecting to surpass annual revenue guidance of ₹14,000 Cr [SRC-14]. | • AI Systems drove growth, contributing **₹773.1 Cr** (₹7,731 Mn) or 58.4% of Q2 FY27 revenue [SRC-4].<br>• Repeat customer revenue at **94.4%** in H1 FY27 [SRC-6].<br>• Raised **₹1,200 Cr** (₹12,000 Mn) via QIP to fund working capital and general corporate purposes [SRC-4][SRC-9]. |\n\n---\n\n### **Guidance & Forward Outlook**\n*   **Solar Industries India:** Management is optimistic about surpassing the initial annual guidance for FY27 (which included total revenue guidance of ₹14,000 Cr and defense revenue of ₹4,500 Cr) [SRC-12][SRC-14]. Full-year EBITDA margins are expected to average around **29%** [SRC-14]. Domestic volume growth is targeted at **10% to 15%** [SRC-10].\n*   **Netweb Technologies:** Benefiting from an unprecedented surge in demand for AI compute, high-performance computing (HPC), and private cloud infrastructure [SRC-4]. The company's active pipeline of **₹11,151.8 Cr** (₹111,518 Mn) and recent capital raise of **₹1,200 Cr** (₹12,000 Mn) provide strong revenue visibility and support balance sheet strength for medium to long-term sustainable growth [SRC-1][SRC-4].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.54,
+      "ttft_sec": 3.938,
+      "llm_ttft_sec": 1.398,
+      "total_sec": 6.931,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.2143,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 3,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 3,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 2,
+        "matched": 2,
+        "details": [
+          {
+            "label": "Solar OB",
+            "expected": 20178,
+            "matched": true,
+            "found": 20178.0
+          },
+          {
+            "label": "Netweb Cr",
+            "expected": 2629,
+            "matched": true,
+            "found": 2629.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 33,
+        "total_src_citations": 33,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 44,
+        "numeric_claims_total": 44,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 15
+        },
+        {
+          "id": "SRC-2",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 10
+        },
+        {
+          "id": "SRC-3",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 16
+        },
+        {
+          "id": "SRC-4",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 5
+        },
+        {
+          "id": "SRC-5",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 12
+        },
+        {
+          "id": "SRC-6",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 13
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 12
+        },
+        {
+          "id": "SRC-8",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 20
+        },
+        {
+          "id": "SRC-9",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 21
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 11
+        },
+        {
+          "id": "SRC-11",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 6
+        },
+        {
+          "id": "SRC-12",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 4
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 3
+        },
+        {
+          "id": "SRC-14",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 9
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MC02",
+      "suite": "multihop_concall",
+      "symbols": [
+        "M&M",
+        "SOLARINDS"
+      ],
+      "hops": 2,
+      "query": "Compare M&M's Q2 FY27 consolidated revenue and PAT against Solar Industries' Q2 FY27 revenue, EBITDA, and PAT from their respective Q2 FY27 concall/PPT filings.",
+      "expected_answer": "M&M Q2 FY27 rev Rs 57,553 Cr and PAT Rs 4,588 Cr. Solar Industries Q2 FY27 rev Rs 3,519 Cr, EBITDA Rs 1,021 Cr, PAT Rs 650 Cr.",
+      "answer": "### Executive Comparison: M&M vs. Solar Industries India (Q2 FY27)\n\n#### Financial Metrics Comparison\n\n| Company Name | Ticker | Consolidated Revenue (Q2 FY27) | EBITDA (Q2 FY27) | PAT (Q2 FY27) |\n| :--- | :--- | :--- | :--- | :--- |\n| **Mahindra & Mahindra** | M&M | **₹57,553 Cr** [SRC-1] | *Not Disclosed in Excerpts* | **₹4,588 Cr** [SRC-1] |\n| **Solar Industries India** | SOLARINDS | **₹3,519 Cr** [SRC-2] | **₹1,021 Cr** [SRC-2] | **₹650 Cr** [SRC-2] |\n\n*Note: Unit conversion applied based on source data (`₹1 Crore = ₹10 Million`).*\n\n---\n\n#### Detailed Performance & Concall Takeaways\n\n##### 1. Mahindra & Mahindra (M&M)\n* **Financial Performance:** M&M reported a consolidated revenue of **₹57,553 Cr** for Q2 FY27, representing a **25%** year-on-year growth compared to **₹46,106 Cr** in Q2 FY26 [SRC-1]. Consolidated Profit After Tax (PAT) stood at **₹4,588 Cr**, up **25%** year-on-year from **₹3,673 Cr** [SRC-1]. Year-to-date (YTD) consolidated revenue reached **₹1,15,741 Cr** (**26%** growth) and YTD PAT reached **₹10,042 Cr** (**29%** growth) [SRC-1].\n* **Segment & Business Drivers:** Growth was broad-based across multiple businesses rather than solely driven by Auto and Farm [SRC-3]. Auto sector PAT grew **55%** to **₹2,388 Cr** (bolstered by strong SUV volume demand and PLI) [SRC-3][SRC-8]. Farm sector PAT was down **9%** to **₹1,053 Cr** due to industry headwinds, inflation, monsoon deficits, and soft international demand [SRC-3][SRC-8][SRC-12]. Tech Mahindra (TechM) PAT grew **33%** to **₹445 Cr**, Mahindra Finance (MMFSL) PAT surged **61%** to **₹477 Cr**, and Growth Gems scaled **3X** to **₹168 Cr** [SRC-3][SRC-8].\n* **Management Commentary & Resilience:** Management highlighted \"resilience\" as the core theme for the quarter in navigating commodity inflation, geopolitical issues, and monsoon deficits through proactive pricing actions, hedging, product refreshes, and supply chain diversification [SRC-3][SRC-12]. M&M maintained its long-term financial commitments of **15% to 20% EPS growth** and an **18% RoE** target (reported RoE at **21%**) [SRC-12].\n\n##### 2. Solar Industries India (SOLARINDS)\n* **Financial Performance:** Solar Industries delivered consolidated revenue of **₹3,519 Cr** for Q2 FY27, marking a **69%** year-on-year increase over **₹2,082 Cr** in Q2 FY26 [SRC-4]. Consolidated EBITDA for the quarter stood at **₹1,021 Cr** (with an operating profit margin of **29.02%**) compared to **₹582 Cr** in the prior year period [SRC-2][SRC-4]. Consolidated PAT for Q2 FY27 was **₹650 Cr**, up from **₹361 Cr** in Q2 FY26 [SRC-2].\n* **Segment Drivers:** Performance was propelled by strong demand across the domestic explosive business (supported by mining and infrastructure demand and lower-than-average monsoons), sustained international momentum, and defense execution [SRC-2][SRC-4][SRC-10]. Defense revenue increased significantly to **₹1,002 Cr** (representing **29%** of the customer basket for the quarter) [SRC-10].\n* **Guidance & Forward Outlook:** Management expressed strong confidence in surpassing their stated annual guidance for FY27 (which included total revenue guidance of **₹14,000 Cr** and defense revenue of **₹4,500 Cr**) [SRC-5][SRC-6]. First-half performance together with robust order books in domestic, international, and defense segments reinforced expectations that full-year EBITDA margins will average around **29%**, outperforming initial annual guidance of **28%** [SRC-5].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 10.51,
+      "ttft_sec": 11.843,
+      "llm_ttft_sec": 1.333,
+      "total_sec": 14.404,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.6667,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.3846,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 5,
+        "micro_gt_total": 5,
+        "matched_ret_pairs": 5,
+        "total_ret_pairs": 13,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "M&M rev",
+            "expected": 57553,
+            "matched": true,
+            "found": 57553.0
+          },
+          {
+            "label": "M&M PAT",
+            "expected": 4588,
+            "matched": true,
+            "found": 4588.0
+          },
+          {
+            "label": "Solar rev",
+            "expected": 3519,
+            "matched": true,
+            "found": 3519.0
+          },
+          {
+            "label": "Solar PAT",
+            "expected": 650,
+            "matched": true,
+            "found": 650.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 30,
+        "total_src_citations": 30,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 28,
+        "numeric_claims_total": 29,
+        "numeric_groundedness_rate": 0.9655172413793104
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 4
+        },
+        {
+          "id": "SRC-2",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 4
+        },
+        {
+          "id": "SRC-3",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 3
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 3
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 9
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 8
+        },
+        {
+          "id": "SRC-7",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 61
+        },
+        {
+          "id": "SRC-8",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 62
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 2
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 5
+        },
+        {
+          "id": "SRC-11",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 2
+        },
+        {
+          "id": "SRC-12",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 4
+        },
+        {
+          "id": "SRC-13",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 5
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MC03",
+      "suite": "multihop_concall",
+      "symbols": [
+        "NETWEB",
+        "PARAS"
+      ],
+      "hops": 2,
+      "query": "Compare Netweb Technologies' Q2 FY27 revenue & AI Systems share against Paras Defence's FY 25-26 consolidated revenue & PAT and FY27-FY28 growth guidance from their presentations.",
+      "expected_answer": "Netweb Q2 FY27 rev Rs 13,233 Mn (Rs 1,323.3 Cr), AI Systems Rs 7,731 Mn (58.4%). Paras FY 25-26 rev Rs 476.57 Cr, PAT Rs 89.46 Cr, FY27-28 guidance 30%-40%.",
+      "answer": "### Executive Summary\n**Netweb Technologies India (NETWEB)** delivered record-breaking performance in Q2 FY27, driven by massive demand for artificial intelligence infrastructure [SRC-1]. Conversely, **Paras Defence And Space Technologies (PARAS)** reported its consolidated financial performance for FY 25–26 (FY26) alongside growth guidance for FY27 and FY28 [SRC-2]. \n\n---\n\n### Comparative Financial & Operational Overview\n\n| Metric / Parameter | Netweb Technologies India (NETWEB) | Paras Defence And Space Technologies (PARAS) |\n| :--- | :--- | :--- |\n| **Period Reported** | Q2 FY27 (Quarter ended Sept 30, 2026) [SRC-1] | FY 25-26 / FY26 (Consolidated Annualized) [SRC-2] |\n| **Revenue from Operations** | **₹1,323.3 Cr** (`₹13,233 Mn`, up **335.7% YoY**) [SRC-1, SRC-3] | **₹476.57 Cr** (up from ₹364.66 Cr in FY24-25) [SRC-2] |\n| **Profit After Tax (PAT)** | **₹136.7 Cr** (`₹1,367 Mn`, up **334.8% YoY**, Margin: **10.2%**) [SRC-1, SRC-3] | **₹89.46 Cr** (up from ₹61.49 Cr in FY24-25, Margin/Growth: **19%**) [SRC-2] |\n| **EBITDA / Operating EBITDA** | **₹197.3 Cr** (`₹1,973 Mn`, Margin: **14.9%**) [SRC-1, SRC-3] | **₹120.46 Cr** (Margin: **26%**, up from ₹97.21 Cr / 28% in FY24-25) [SRC-2] |\n| **AI Systems / Key Growth Drivers** | AI Systems contributed **₹773.1 Cr** (`₹7,731 Mn`, **58.4%** of quarterly revenue, growing **1,068.1% YoY**) [SRC-1] | Consolidated segments split across Optics & Optronic Systems (**42%**), Defence Engineering (**46%**), and Subsidiaries (**12%**) [SRC-6] |\n| **Order Book / Pipeline** | Order book stood at **₹2,629 Cr** (`₹26,290 Mn`) with an L1 position of **₹652.5 Cr** (`₹6,525 Mn`) and active pipeline of **₹11,151.8 Cr** (`₹1,11,518 Mn`) [SRC-1] | Closing Order Book stood at **₹986 Cr** (`Rs in crs`) as of Mar-26 (Bifurcated: Optics & Optronic Systems **55%**, Defence Engineering **35%**, Anti-Drone **10%**) [SRC-8] |\n\n---\n\n### Company-Specific Key Takeaways\n\n#### 1. Netweb Technologies India (NETWEB)\n* **AI & Infrastructure Growth:** AI Systems remained the primary growth engine for Netweb in Q2 FY27, surging **1,068.1% YoY** to reach **₹773.1 Cr** (`₹7,731 Mn`), making up **58.4%** of total operating revenue [SRC-1]. HPC and Private Cloud contributed **₹248.2 Cr** (`₹2,482 Mn`) and **₹244.8 Cr** (`₹2,448 Mn`) respectively [SRC-1].\n* **Capital Raise & Balance Sheet:** Netweb successfully raised **₹1,200 Cr** (`₹12,000 Mn`) via its first capital raise since its July 2023 listing, further reinforcing its balance sheet [SRC-1]. \n* **Return Metrics (Annualized Q2 FY27):** **ROCE** stood at **38.6%** and **ROE** at **31.4%**, with a Net Debt to Operating EBITDA ratio of **(0.02)** [SRC-7].\n\n#### 2. Paras Defence And Space Technologies (PARAS)\n* **Historical Financial Trajectory:** PARAS's consolidated revenue from operations grew steadily from ₹182.6 Cr in FY21-22 to **₹476.57 Cr** in FY25-26 [SRC-2]. Consolidated PAT expanded to **₹89.46 Cr** in FY26 compared to ₹61.49 Cr in FY25 [SRC-2].\n* **Segment Breakdown:** Revenue is led by Defence Engineering (**46%**) and Optics & Optronic Systems (**42%**), with Subsidiaries contributing **12%** [SRC-6]. The closing order book expanded to **₹986 Cr** by March 2026 [SRC-8].\n\n---\n\n### Guidance & Forward Outlook\n\n* **Paras Defence (FY27 & FY28 Guidance):** Management aims to grow consolidated revenues by **30% to 40%** and maintain or slightly improve profitability metrics compared to previous years [SRC-2]. \n* **Netweb Technologies (Outlook):** Management highlights that demand for AI compute and indigenous high-end computing infrastructure remains unprecedented [SRC-1]. Backed by a strong order book (**₹2,629 Cr**) and an active pipeline of **₹11,151.8 Cr** (`₹111,518 Mn`), Netweb expects structural tailwinds from the National Supercomputing Mission (NSM) 2.0 and Sovereign AI infrastructure expansion to drive sustained multi-quarter growth [SRC-1].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.49,
+      "ttft_sec": 3.837,
+      "llm_ttft_sec": 1.347,
+      "total_sec": 7.083,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.2143,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 3,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 3,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Netweb rev Mn",
+            "expected": 13233,
+            "matched": true,
+            "found": 13233.0
+          },
+          {
+            "label": "AI %",
+            "expected": 58.4,
+            "matched": true,
+            "found": 58.4
+          },
+          {
+            "label": "Paras rev",
+            "expected": 476.57,
+            "matched": true,
+            "found": 476.57
+          },
+          {
+            "label": "Paras PAT",
+            "expected": 89.46,
+            "matched": true,
+            "found": 89.46
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 22,
+        "total_src_citations": 22,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 52,
+        "numeric_claims_total": 52,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 5
+        },
+        {
+          "id": "SRC-2",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 50
+        },
+        {
+          "id": "SRC-3",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 7
+        },
+        {
+          "id": "SRC-4",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 10
+        },
+        {
+          "id": "SRC-5",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 9
+        },
+        {
+          "id": "SRC-6",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 52
+        },
+        {
+          "id": "SRC-7",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 6
+        },
+        {
+          "id": "SRC-8",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 53
+        },
+        {
+          "id": "SRC-9",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 11
+        },
+        {
+          "id": "SRC-10",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 19
+        },
+        {
+          "id": "SRC-11",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 22
+        },
+        {
+          "id": "SRC-12",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 24
+        },
+        {
+          "id": "SRC-13",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 33
+        },
+        {
+          "id": "SRC-14",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 25
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MC04",
+      "suite": "multihop_concall",
+      "symbols": [
+        "M&M",
+        "PARAS"
+      ],
+      "hops": 2,
+      "query": "Compare M&M's FY27 Auto & Farm pricing actions and commodity inflation (steel, copper, rubber) against Paras Defence's multi-year EMP and submarine periscope opportunity funnels.",
+      "expected_answer": "M&M steel +17%, copper +42%, rubber +40%, Auto +5%, Farm +4%. Paras EMP Rs 350+ Cr (2-3 yrs), submarine periscopes Rs 200+ Cr/yr (36+ units).",
+      "answer": "### Executive Summary\n\nThis institutional equity comparison evaluates **Mahindra & Mahindra Ltd. (M&M)** against **Paras Defence and Space Technologies Ltd. (PARAS)**, analyzing M&M's FY27 pricing actions and commodity inflation headwinds (steel, copper, rubber) against Paras Defence’s multi-year ElectroMagnetic Protection (EMP) and submarine periscope opportunity funnels.\n\n---\n\n### Side-by-Side Company Comparison\n\n| Metric / Parameter | Mahindra & Mahindra (M&M) | Paras Defence & Space Technologies (PARAS) |\n| :--- | :--- | :--- |\n| **Market Capitalization** | **₹4,30,448.0 Cr** [SQL-1] | *Not Disclosed in data* |\n| **Financial Health & Leverage** | **Debt/Equity: 1.57** (as of 2026-09-30) [SQL-1]; Total Borrowings: **₹154,094.0 Cr** [SQL-1], Total Equity: **₹97,917.0 Cr** [SQL-1] | *Not Disclosed in data* |\n| **Profitability & Growth** | **ROE Last: 20%** [SQL-1]; 3-Yr Profit CAGR: **23.0%** [SQL-1]; TTM Profit Growth: **40.0%** [SQL-1] | *Not Disclosed in data* |\n| **Primary Sector Headwinds / Drivers** | Commodity inflation (Steel +17%, Copper +42%, Rubber +40%), supply chain constraints, monsoon deficits, and international demand shifts [SRC-3, SRC-9, SRC-11]. | High-end defence engineering, specialized optics, submarine periscope manufacturing, and turnkey electromagnetic protection solutions [SRC-2, SRC-7]. |\n| **Pricing Actions & Mitigation** | Implemented price increases of **+5%** in Auto (Jan–Jul 2026) and **+4%** in Farm (Apr–Aug 2026); executed cost actions, supplier base diversification, and hedging [SRC-1, SRC-3]. | *Not Applicable* (Defence contracting / turnkey project execution model) [SRC-2, SRC-7]. |\n| **Key Opportunity / Order Funnels** | Auto capacity expansion up **+27%** by FY27 exit; SUV mid-to-high teens outlook; Farm machinery growth (+30% range) [SRC-3, SRC-6, SRC-9]. | **Submarine Periscope:** Current funnel of **36+ nos**, target yearly revenue of **₹200+ Cr** [SRC-2]. **EMP Protection:** Turnkey funnel of **₹350+ Cr** over 2–3 years [SRC-7]. **Sight-25HD Platform:** Funnel of **over 5,000 units** in next 3–7 years [SRC-5]; estimated opportunity of **6,000+ units** over 3–5 years [SRC-14]. |\n\n---\n\n### Mahindra & Mahindra (M&M): FY27 Pricing Actions & Commodity Inflation\n\n* **Commodity Inflation Headwinds:** M&M experienced outsized inflation across core input baskets during FY27. Specifically, **steel is up 17% YoY**, **copper is up 42% YoY**, and **rubber is up 40% YoY**, alongside pressures in base metals, precious metals, currency fluctuations, and oil prices [SRC-1, SRC-3, SRC-9].\n* **Proactive Pricing Actions:** To mitigate margin compression, M&M implemented strategic price hikes, raising prices in the **Auto segment by +5%** (Jan–Jul 2026) and in the **Farm segment by +4%** (Apr–Aug 2026) [SRC-1, SRC-3]. \n* **Operational Resilience & Margins:** Despite steep inflation, Q2 FY27 Auto (SUV & LCV) PBIT margin stood resilient at **9.8%** (compared to 11.0% in Q2 F26 and 10.2% in Q2 F25) [SRC-3, SRC-8, SRC-11]. Consolidated PAT for Q2 F27 reached **₹2,388 Cr** (up from **₹1,536 Cr** in Q2 F26) for Auto, while Farm Consolidated PAT stood at **₹1,053 Cr** (compared to **₹1,163 Cr** in Q2 F26) [SRC-11]. M&M plans to expand total manufacturing capacity by **+27% by FY27 exit** [SRC-3, SRC-11].\n\n---\n\n### Paras Defence: Multi-Year EMP and Submarine Periscope Opportunity Funnels\n\n* **Submarine Periscope Opportunity:** Paras Defence is noted as the sole company in the entire Asia-Pacific region to develop and manufacture submarine periscopes [SRC-2]. The company delivers 1 periscope every 3 months, targeting domestic and world market opportunities that represent a yearly revenue potential of **₹200+ Cr**, backed by a current active funnel of **36+ units** on new and existing platforms [SRC-2].\n* **Electromagnetic Protection Solutions (EMP):** Paras is India's only company offering turnkey ElectroMagnetic (EMP) Protection Solutions, delivering certified and field-proven semi/full anechoic chambers and antenna test range solutions [SRC-7]. This segment holds a substantial business potential with a funnel of **₹350+ Cr** over the next 2 to 3 years [SRC-7].\n* **Optical Systems & Sight-25HD Funnel:** In partnership with Controp Precision Technologies (Israel), Paras produces field-proven EO/IR optical systems [SRC-5]. The Sight-25HD system features an extensive funnel of **over 5,000 units** scheduled over the next 3 to 7 years [SRC-5], with broader platform opportunities across armored vehicles (BMP-II, FRCV, FICV, LAMV, and RCWS on MBT Arjun) targeting an estimated opportunity size of **6,000+ units** over the next 3 to 5 years [SRC-14].\n\n---\n\n### Guidance & Forward Outlook\n\n* **M&M Outlook:** M&M maintains its long-term financial commitments of **15% to 20% EPS growth** and an **18% RoE target** (achieving **21% RoE** currently) [SRC-3]. For the remainder of FY27, management anticipates marginal sequential upticks in steel and rubber for Q3, while precious metals have begun easing [SRC-3]. Tractor industry demand is projected to be flattish for the full year with core tractor pressure in Q3, subsequent improvement in Q4, and full normalcy returning in **F28** [SRC-1, SRC-3]. SUV growth is guided at mid-to-high teens, and LCV growth is upgraded to double digits [SRC-9].\n* **Paras Defence Outlook:** Guided by multi-year order funnels across submarine periscopes (**₹200+ Cr** yearly potential) [SRC-2], EMP solutions (**₹350+ Cr** over 2–3 years) [SRC-7], and optical targeting systems (**6,000+ units** across platforms) [SRC-14], Paras is positioned for high-value defence indigenization and export expansion. *(Note: Specific quantitative forward revenue guidance figures for Paras were not disclosed beyond the active funnel sizes).*",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.86,
+      "ttft_sec": 3.892,
+      "llm_ttft_sec": 1.032,
+      "total_sec": 8.164,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.6667,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.75,
+        "page_precision": 0.2143,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 3,
+        "micro_gt_total": 4,
+        "matched_ret_pairs": 3,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "Steel %",
+            "expected": 17,
+            "matched": true,
+            "found": 17.0
+          },
+          {
+            "label": "Copper %",
+            "expected": 42,
+            "matched": true,
+            "found": 42.0
+          },
+          {
+            "label": "EMP Cr",
+            "expected": 350,
+            "matched": true,
+            "found": 350.0
+          },
+          {
+            "label": "Periscope Cr",
+            "expected": 200,
+            "matched": true,
+            "found": 200.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 18,
+        "total_src_citations": 18,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 17,
+        "numeric_claims_total": 17,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 8
+        },
+        {
+          "id": "SRC-2",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 6
+        },
+        {
+          "id": "SRC-3",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 4
+        },
+        {
+          "id": "SRC-4",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 2
+        },
+        {
+          "id": "SRC-5",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 12
+        },
+        {
+          "id": "SRC-6",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 5
+        },
+        {
+          "id": "SRC-7",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 8
+        },
+        {
+          "id": "SRC-8",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 48
+        },
+        {
+          "id": "SRC-9",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 9
+        },
+        {
+          "id": "SRC-10",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 8
+        },
+        {
+          "id": "SRC-11",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 7
+        },
+        {
+          "id": "SRC-12",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 41
+        },
+        {
+          "id": "SRC-13",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 18
+        },
+        {
+          "id": "SRC-14",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 13
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MC05",
+      "suite": "multihop_concall",
+      "symbols": [
+        "SOLARINDS",
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Compare Solar Industries' Q2 FY27 concall order book and Guided Pinaka deal against Apollo Micro Systems' Q1 FY26 order book and maiden export order value.",
+      "expected_answer": "Solar Q2 OB Rs 20,178 Cr (defence Rs 17,568 Cr), Guided Pinaka ~Rs 3,000 Cr. Apollo OB ~Rs 735 Cr, maiden export $13.37 Mn (~Rs 113.81 Cr).",
+      "answer": "### Executive Summary\n\n**Solar Industries India Limited (SOLARINDS)** and **Apollo Micro Systems Limited (APOLLO)** operate in high-growth defense, aerospace, and explosives sectors, but exhibit vastly different operational scales and order book compositions based on their respective Q2 FY27 and Q1 FY26 conference call commentaries. \n\n---\n\n### Side-by-Side Financial & Concall Comparison Table\n\n| Metric / Parameter | Solar Industries India (SOLARINDS) | Apollo Micro Systems (APOLLO) |\n| :--- | :--- | :--- |\n| **Relevant Period** | Q2 FY27 [SRC-1] / H1 FY27 [SRC-11] | Q1 FY26 [SRC-7] |\n| **Total Order Book** | **₹20,178 Crores** (Defense component: **₹17,568 Crores**) [SRC-4] | **₹735 Crores** [SRC-3] |\n| **Key Product / Deal Focus** | **Pinaka Family Order Book**: **₹9,000 Crores** total (Initial Pinaka order received ~1.5 years ago at **₹6,000 Crores**; **Guided Pinaka** in final negotiation stage at **₹3,000 Crores**) [SRC-1] | **Maiden Export Order**: **$13.37 million** (approx. **₹113.81 Crores**) for advanced avionics development [SRC-2] |\n| **Quarterly Revenue** | **₹3,519 Crores** (Q2 FY27 vs ₹2,082 Crores in Q2 FY26) [SRC-11] | **₹234 Crores** (Q1 FY26 vs ₹91 Crores in Q1 FY25) [SRC-7] |\n| **Quarterly EBITDA** | **₹1,021 Crores** (Q2 FY27 vs ₹582 Crores in Q2 FY26) [SRC-11] | **₹41 Crores** (Q1 FY26 vs ₹22.4 Crores implied / +83% YoY) [SRC-7] |\n| **Quarterly PAT** | **₹650 Crores** (Q2 FY27 vs ₹361 Crores in Q2 FY26) [SRC-11] | **₹18 Crores** (Q1 FY26 vs ₹8 Crores in Q1 FY25; +110% YoY) [SRC-7] |\n| **EBITDA / PAT Margins** | EBITDA margin: ~**29.01%** (Q2 FY27) [SRC-11]; PAT: **₹650 Cr** on **₹3,519 Cr** (~**18.47%**) | EBITDA margin: **31%** (Q1 FY26, up 600 bps YoY); PAT margin: **13%** (Q1 FY26, up 400 bps YoY) [SRC-2][SRC-7] |\n\n---\n\n### Company-Specific Takeaways\n\n#### 1. Solar Industries India Limited (SOLARINDS) — Q2 FY27 Concall Insights\n* **Order Book & Defense Pipeline:** Total order book stands at **₹20,178 Crores**, out of which the defense segment contributes **₹17,568 Crores** [SRC-4]. Most defense orders stem from international markets [SRC-4].\n* **Guided Pinaka & Pinaka Family:** The cumulative Pinaka family order book size is **₹9,000 Crores** [SRC-1]. This comprises an initial Pinaka order of **₹6,000 Crores** received roughly 1.5 years prior, and a **Guided Pinaka** order in final negotiations valued at **₹3,000 Crores** expected to conclude before the end of the financial year [SRC-1][SRC-4].\n* **Other Defense Capabilities:** The company is scaling up capabilities across 155 mm ammunition shells, counter-drone systems, warheads, propellants, and is executing internal trials for *Bhargavastra* within the calendar year [SRC-1].\n\n#### 2. Apollo Micro Systems Limited (APOLLO) — Q1 FY26 Concall Insights\n* **Order Book & Milestone Deals:** The active order book stands at **₹735 Crores** [SRC-3]. The company secured a maiden export order valued at **$13.37 million** (approx. **₹113.81 Crores**) for developing advanced avionics systems for dual-use civil and military aircraft platforms [SRC-2].\n* **Strategic Programs:** Apollo participates in major indigenous missile programs (e.g., QRSAM, MPATGM, BrahMos) supplying critical subsystems like onboard computers, navigation systems, and power distribution units [SRC-3][SRC-5][SRC-9]. Furthermore, Apollo and BDL have been identified as DCPP partners for the Mine Inservice Global Mine (MIGM) program, with potential individual order sizes estimated close to **₹2,000 Crores** each [SRC-6].\n\n---\n\n### Guidance & Forward Outlook\n\n* **Solar Industries (SOLARINDS):** Backed by strong H1 performance (**₹7,187 Crores** revenue and **₹1,316 Crores** PAT) and order book momentum, management explicitly expects to **surpass its stated annual guidance** provided at the start of FY27 [SRC-11]. Target volume growth for domestic explosives is projected at **10% to 15%** (against an industry growth rate of 6% to 7%) [SRC-10].\n* **Apollo Micro Systems (APOLLO):** Management projects revenue to grow at a robust **CAGR of 45% to 50%** over FY26 and FY27, driven purely by core business operations [SRC-2]. Operating margins are expected to see near-term support from operational leverage in H1 FY26, though ongoing phase-two capex will moderate later-half margin expansion [SRC-2]. Working capital cycle days are projected to reduce by **100 to 120 days** from FY27 onwards [SRC-2].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.47,
+      "ttft_sec": 3.653,
+      "llm_ttft_sec": 1.183,
+      "total_sec": 7.14,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.2143,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 3,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 3,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Solar OB",
+            "expected": 20178,
+            "matched": true,
+            "found": 20178.0
+          },
+          {
+            "label": "Apollo OB",
+            "expected": 735,
+            "matched": true,
+            "found": 735.0
+          },
+          {
+            "label": "Apollo USD",
+            "expected": 13.37,
+            "matched": true,
+            "found": 13.37
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 33,
+        "total_src_citations": 33,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 36,
+        "numeric_claims_total": 36,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 6
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 4
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 5
+        },
+        {
+          "id": "SRC-4",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 10
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 10
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 11
+        },
+        {
+          "id": "SRC-7",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 3
+        },
+        {
+          "id": "SRC-8",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 2
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 15
+        },
+        {
+          "id": "SRC-10",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 11
+        },
+        {
+          "id": "SRC-11",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 4
+        },
+        {
+          "id": "SRC-12",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 7
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 12
+        },
+        {
+          "id": "SRC-14",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 8
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MC06",
+      "suite": "multihop_concall",
+      "symbols": [
+        "NETWEB",
+        "APOLLO"
+      ],
+      "hops": 2,
+      "query": "Compare Netweb Technologies' Q2 FY27 ROE, ROCE, and order book against Apollo Micro Systems' Q1 FY26 PAT margin expansion and working-capital day reduction target.",
+      "expected_answer": "Netweb ROE 31.4%, ROCE 38.6%, OB Rs 26,290 Mn (Rs 2,629 Cr). Apollo Q1 FY26 PAT margin 13% (+400 bps YoY/QoQ from 9%), WC reduction 100-120 days from FY27.",
+      "answer": "### Executive Summary\n\n* **Netweb Technologies India (NETWEB):** For the period ending September 30, 2026 (Q2 FY27), Netweb reported a **ROE** of **31.4%** and a **ROCE** of **38.6%** (annualized basis) [SRC-1]. Its confirmed order book stood at **₹2,629 Cr** (`₹26,290 Mn`) alongside an L1 position of **₹652.5 Cr** (`₹6,525 Mn`) [SRC-7].\n* **Apollo Micro Systems (APOLLO):** In Q1 FY26, Apollo achieved a **PAT margin expansion** of 400 basis points YoY and QoQ, reaching **13%** (up from 9% in Q1 FY25) [SRC-2]. Management reaffirmed a working-capital day reduction target of **100 to 120 days** from FY27 onwards, driven by capex commissioning and full-fledged production scaling [SRC-2].\n\n---\n\n### Side-by-Side Financial & Metric Comparison\n\n| Metric / Parameter | Netweb Technologies (NETWEB) | Apollo Micro Systems (APOLLO) |\n| :--- | :--- | :--- |\n| **Primary Focus Period** | Q2 FY27 (As of Sep 30, 2026) [SRC-1] | Q1 FY26 (Quarter Ended Jun 30, 2025) [SRC-2, SRC-5] |\n| **Return on Equity (ROE)** | **31.4%** (Annualized as of Sep'26) [SRC-1] | **21.0%** (`roe_last` / FY27 as-of Sep 22, 2026) [Growth CAGRs Table] |\n| **Return on Capital Employed (ROCE)** | **38.6%** (Annualized as of Sep'26) [SRC-1] | **10.56%** (FY26 Audited) [Computed Financial Ratios Table] |\n| **Profit Margin Expansion** | Q2 FY27 PAT Margin: **10.2%** on Revenue of **₹1,323.3 Cr** (`₹13,233 Mn`) [SRC-14] | Q1 FY26 PAT Margin expanded by **400 bps** YoY/QoQ to **13%** (from 9% in Q1 FY25) [SRC-2] |\n| **Working Capital Target** | Q2 FY27 Cash Conversion Cycle Days: **94 days** [SRC-1] | Target reduction of **100 to 120 days** from FY27 onwards [SRC-2] |\n| **Order Book / Pipeline** | Order Book: **₹2,629 Cr** (`₹26,290 Mn`); L1: **₹652.5 Cr** (`₹6,525 Mn`) [SRC-7] | Order Book: **₹735 Cr** (`INR735 crores`) [SRC-4] |\n\n---\n\n### Company-Specific Performance & Commentary Takeaways\n\n#### 1. Netweb Technologies India (NETWEB)\n* **Return Metrics:** Netweb demonstrated strong return ratios as of September 30, 2026, delivering an annualized **ROE** of **31.4%** and an annualized **ROCE** of **38.6%** [SRC-1]. \n* **Order Book & Growth Visibility:** Confirmed purchase orders pending execution stood at **₹2,629 Cr** (`₹26,290 Mn`), complemented by an L1 position of **₹652.5 Cr** (`₹6,525 Mn`) and a total active pipeline of **₹11,151.8 Cr** (`₹111,518 Mn`) [SRC-7].\n* **Business Drivers:** Management highlighted that AI systems drove robust growth, contributing **₹773.1 Cr** (`₹7,731 Mn`) (58.4% of total operating revenue) in Q2 FY27 [SRC-14]. Total Q2 FY27 Revenue from Operations reached **₹1,323.3 Cr** (`₹13,233 Mn`) with a PAT of **₹136.7 Cr** (`₹1,367 Mn`) [SRC-14].\n\n#### 2. Apollo Micro Systems (APOLLO)\n* **PAT Margin Expansion:** In Q1 FY26, Apollo's PAT margin expanded by **400 basis points** both YoY and QoQ, arriving at **13%** compared to 9% in Q1 FY25 [SRC-2]. EBITDA also surged 83% YoY to **₹41 Cr** in Q1 FY26 (EBITDA margin improving 600 bps to **31%**) [SRC-5].\n* **Working Capital Reduction Target:** Management reaffirmed expectations to reduce working-capital cycle days by **100 to 120 days** starting from **FY27**, supported by full-fledged utilization of commissioned capex and increased system production phases [SRC-2].\n* **Order Book & Execution:** Apollo's order book stood at **₹735 Cr** (`INR735 crores`) [SRC-4], supported by a maiden export order valued at **$13.37 million** (`₹113.81 crores`) for advanced avionics systems [SRC-2].\n\n---\n\n### Guidance & Forward Outlook\n* **Netweb Technologies:** Management noted that structural drivers—such as surging demand for sovereign AI infrastructure, local data center expansion, and the National Supercomputing Mission (NSM) 2.0—support a sustained multi-year growth cycle [SRC-14].\n* **Apollo Micro Systems:** Management projects revenue to grow at a CAGR of **45% to 50%** across FY26 and FY27 driven by core business lines [SRC-2]. While operating margins benefited from operational leverage in early FY26, ongoing capital expenditure is expected to moderate margin expansion through the second half of FY26 and into FY27 before improving further in FY28 [SRC-2, SRC-12].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 4.01,
+      "ttft_sec": 5.21,
+      "llm_ttft_sec": 1.2,
+      "total_sec": 8.665,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.6667,
+        "page_precision": 0.1429,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 2,
+        "micro_gt_hits": 2,
+        "micro_gt_total": 3,
+        "matched_ret_pairs": 2,
+        "total_ret_pairs": 14,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 3,
+        "matched": 3,
+        "details": [
+          {
+            "label": "Netweb ROE",
+            "expected": 31.4,
+            "matched": true,
+            "found": 31.4
+          },
+          {
+            "label": "Netweb ROCE",
+            "expected": 38.6,
+            "matched": true,
+            "found": 38.6
+          },
+          {
+            "label": "Apollo PAT %",
+            "expected": 13,
+            "matched": true,
+            "found": 13.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 24,
+        "total_src_citations": 24,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 49,
+        "numeric_claims_total": 49,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 12
+        },
+        {
+          "id": "SRC-2",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 4
+        },
+        {
+          "id": "SRC-3",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 13
+        },
+        {
+          "id": "SRC-4",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 5
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 3
+        },
+        {
+          "id": "SRC-6",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 2
+        },
+        {
+          "id": "SRC-7",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 15
+        },
+        {
+          "id": "SRC-8",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 16
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 22
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 23
+        },
+        {
+          "id": "SRC-11",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 22
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 16
+        },
+        {
+          "id": "SRC-13",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 21
+        },
+        {
+          "id": "SRC-14",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 5
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MC07",
+      "suite": "multihop_concall",
+      "symbols": [
+        "SOLARINDS",
+        "NETWEB",
+        "APOLLO"
+      ],
+      "hops": 3,
+      "query": "Sum the latest confirmed order books (in Rs Cr) from the concalls/PPTs of Solar Industries, Netweb Technologies, and Apollo Micro Systems, and rank all three.",
+      "expected_answer": "Solar Rs 20,178 Cr + Netweb Rs 2,629 Cr + Apollo Rs 735 Cr = Rs 23,542 Cr.",
+      "answer": "### Executive Summary\n\nBased on the latest earnings conference calls and presentation filings for **Solar Industries India**, **Netweb Technologies India**, and **Apollo Micro Systems**, the latest confirmed order books and key takeaways are summarized below. Note that Apollo Micro Systems' latest retrieved concall transcript (Q1 FY26) does not disclose a specific numeric figure for its total confirmed order book.\n\n---\n\n### Order Book Comparison & Ranking\n\n| Company Name | Ticker | Latest Confirmed Order Book (Rs Cr) | Reported Breakdown / Notes | Source Citation |\n| :--- | :--- | :--- | :--- | :--- |\n| **Solar Industries India Limited** | `SOLARINDS` | **₹20,178.0 Cr** | Defense order book stands at around **₹17,568.0 Cr** (with international markets driving a major share). | `[SRC-2]` |\n| **Netweb Technologies India Limited** | `NETWEB` | **₹2,629.0 Cr** | Backed by a strong business pipeline of **₹111,518.0 Mn** (**₹11,151.8 Cr**) and L1 positions of **₹6,525.0 Mn** (**₹652.5 Cr**) as of September 30, 2026. | `[SRC-1]`, `[SRC-14]` |\n| **Apollo Micro Systems Limited** | `APOLLO` | **Not Disclosed** | The retrieved Q1 FY26 concall transcript discusses robust execution, upcoming torpedo and missile programs (e.g., MIGM, Project Kusha, and torpedo variants), but does not quantify the total confirmed order book in Rs Cr. | `[SRC-3]`, `[SRC-9]`, `[SRC-15]` |\n\n**Ranking by Confirmed Order Book Size:**\n1. **Solar Industries India** (`SOLARINDS`) — **₹20,178.0 Cr** `[SRC-2]`\n2. **Netweb Technologies India** (`NETWEB`) — **₹2,629.0 Cr** (`26,290 Mn`) `[SRC-1]`\n3. **Apollo Micro Systems** (`APOLLO`) — Order book size **Not Disclosed** in the retrieved transcripts `[SRC-3]`\n\n*(Numeric Comparison: **20,178.0 Cr** > **2,629.0 Cr** > Unquantified)* `[SRC-1]`, `[SRC-2]`\n\n---\n\n### Company-wise Financial Metrics & Concall Takeaways\n\n#### 1. Solar Industries India Limited (`SOLARINDS`)\n* **Financial Highlights (Q2 FY27 / H1 FY27):**\n  * Consolidated Revenue: **₹3,519.0 Cr** (Q2 FY27) and **₹7,187.0 Cr** (H1 FY27) `[SRC-17]`.\n  * EBITDA: **₹1,021.0 Cr** (Q2 FY27, margin of **29.02%**) and **₹2,045.0 Cr** (H1 FY27) `[SRC-17]`, `[SRC-18]`.\n  * Profit After Tax (PAT): **₹650.0 Cr** (Q2 FY27) and **₹1,316.0 Cr** (H1 FY27) `[SRC-17]`.\n* **Concall Takeaways & Business Drivers:**\n  * Total order book stands at **₹20,178.0 Cr**, out of which defense accounts for **₹17,568.0 Cr** largely driven by international markets `[SRC-2]`.\n  * Guided Pinaka order size is expected to be around **₹3,000.0 Cr**, bringing the combined Pinaka family order potential to roughly **₹9,000.0 Cr** `[SRC-16]`.\n  * Company management expects to surpass its stated annual guidance for FY27 based on robust H1 performance across domestic, international, and defense verticals `[SRC-17]`.\n\n#### 2. Netweb Technologies India Limited (`NETWEB`)\n* **Financial Highlights (Q2 FY27 / H1 FY27):**\n  * Revenue from Operations: **₹13,233 Mn** (**₹1,323.3 Cr**), up 335.7% YoY in Q2 FY27 `[SRC-14]`.\n  * Operating EBITDA: **₹1,973 Mn** (**₹197.3 Cr**) with a margin of **14.9%** in Q2 FY27 `[SRC-14]`.\n  * Profit After Tax (PAT): **₹1,367 Mn** (**₹136.7 Cr**) in Q2 FY27; H1 FY27 PAT reached **₹2,220 Mn** (**₹222.0 Cr**) `[SRC-14]`.\n* **Concall Takeaways & Business Drivers:**\n  * Order Book stands at **₹26,290 Mn** (**₹2,629.0 Cr**) alongside L1 positions of **₹6,525 Mn** (**₹652.5 Cr**) and a broader active pipeline of **₹111,518 Mn** (**₹11,151.8 Cr**) as of September 30, 2026 `[SRC-1], [SRC-14]`.\n  * AI Systems serve as the primary growth driver, contributing **₹7,731 Mn** (**₹773.1 Cr**) or **58.4%** of quarterly revenue `[SRC-14]`.\n  * Successfully raised **₹12,000 Mn** (**₹1,200.0 Cr**) via its first capital raise post-listing to bolster working capital and general corporate requirements `[SRC-11], [SRC-14]`.\n\n#### 3. Apollo Micro Systems Limited (`APOLLO`)\n* **Financial Highlights (Q1 FY26):**\n  * Revenue: Surged 46% YoY to **₹234.0 Cr** in Q1 FY26 (up from **₹91.0 Cr** in Q1 FY25) `[SRC-3]`.\n  * EBITDA: Rose 83% YoY to **₹41.0 Cr** with margin expansion of 600 bps to **31%** `[SRC-3]`.\n  * PAT: More than doubled by 110% YoY to **₹18.0 Cr** (compared to **₹8.0 Cr** in Q1 FY25) `[SRC-3]`.\n* **Concall Takeaways & Business Drivers:**\n  * Total confirmed order book value is **not explicitly quantified** in the Q1 FY26 transcript `[SRC-3]`.\n  * Active participation in major defense programs including the MIGM program (identified as a DCPP partner alongside BDL with expected orders around **₹2,000.0 Cr** each), Project Kusha variants, and torpedo programs (EHWT, ALWT, and Varunastra) `[SRC-9], [SRC-12], [SRC-15]`.\n  * Promoter pledge has been steadily reducing month-over-month, maintaining the roadmap toward zero pledge `[SRC-13]`.\n\n---\n\n### Guidance & Forward Outlook\n\n* **Solar Industries India (`SOLARINDS`):** Management expects performance to **surpass the stated annual guidance** given at the start of FY27, backed by sustained momentum across domestic explosives, international markets, and defense execution `[SRC-17]`. Target volume growth for domestic commercial explosives is pegged at **10% to 15%** (above the industry growth rate of 6% to 7%) `[SRC-7]`.\n* **Netweb Technologies India (`NETWEB`):** Structural tailwinds in high-end computing, sovereign AI infrastructure, and National Supercomputing Mission (NSM) 2.0 are projected to support a sustained medium-to-long-term growth cycle, reinforced by a robust business pipeline of **₹111,518 Mn** (**₹11,151.8 Cr**) `[SRC-1], [SRC-14]`.\n* **Apollo Micro Systems (`APOLLO`):** Management highlights robust execution driven by indigenization and Make in India initiatives, with multi-year development pipelines spanning missiles, torpedoes, and cargo delivery drones for defense applications `[SRC-3], [SRC-10], [SRC-15]`.",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.6,
+      "ttft_sec": 3.846,
+      "llm_ttft_sec": 1.246,
+      "total_sec": 8.842,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 1.0,
+        "page_hit": 1.0,
+        "page_recall_entry": 0.6667,
+        "page_recall_micro": 0.75,
+        "page_precision": 0.1667,
+        "doc_entry_hits": 2,
+        "doc_entry_total": 3,
+        "micro_gt_hits": 3,
+        "micro_gt_total": 4,
+        "matched_ret_pairs": 3,
+        "total_ret_pairs": 18,
+        "misses": [
+          {
+            "doc_name": "2025_Aug_2025_Transcript",
+            "expected": [
+              5
+            ],
+            "got": [
+              2,
+              3,
+              9,
+              11,
+              12,
+              17,
+              18
+            ]
+          }
+        ]
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 2,
+        "details": [
+          {
+            "label": "Solar OB",
+            "expected": 20178,
+            "matched": true,
+            "found": 20178.0
+          },
+          {
+            "label": "Netweb OB",
+            "expected": 2629,
+            "matched": true,
+            "found": 2629.0
+          },
+          {
+            "label": "Apollo OB",
+            "expected": 735,
+            "matched": false,
+            "found": null
+          },
+          {
+            "label": "Total sum",
+            "expected": 23542,
+            "matched": false,
+            "found": null
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 41,
+        "total_src_citations": 41,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 45,
+        "numeric_claims_total": 50,
+        "numeric_groundedness_rate": 0.9
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 15
+        },
+        {
+          "id": "SRC-2",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 10
+        },
+        {
+          "id": "SRC-3",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 3
+        },
+        {
+          "id": "SRC-4",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 16
+        },
+        {
+          "id": "SRC-5",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 2
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 12
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 11
+        },
+        {
+          "id": "SRC-8",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 22
+        },
+        {
+          "id": "SRC-9",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 17
+        },
+        {
+          "id": "SRC-10",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 18
+        },
+        {
+          "id": "SRC-11",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 21
+        },
+        {
+          "id": "SRC-12",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 11
+        },
+        {
+          "id": "SRC-13",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 12
+        },
+        {
+          "id": "SRC-14",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 5
+        },
+        {
+          "id": "SRC-15",
+          "section": "2025_Aug_2025_Transcript",
+          "page": 9
+        },
+        {
+          "id": "SRC-16",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 6
+        },
+        {
+          "id": "SRC-17",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 4
+        },
+        {
+          "id": "SRC-18",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 3
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MC08",
+      "suite": "multihop_concall",
+      "symbols": [
+        "M&M",
+        "SOLARINDS",
+        "NETWEB"
+      ],
+      "hops": 3,
+      "query": "Compare return on equity and operating/EBITDA margins across M&M (H1 FY27 PPT), Solar Industries (H1 FY27 concall), and Netweb Technologies (Q2 FY27 PPT).",
+      "expected_answer": "M&M H1 FY27 annualised RoE 21.0%, Auto Q2 PBIT 9.8%. Solar H1 FY27 EBITDA margin 28.45%. Netweb Q2 FY27 ROE 31.4%, ROCE 38.6%, Op EBITDA margin 14.9%.",
+      "answer": "### Executive Comparison: Return on Equity (ROE) and Operating/EBITDA Margins\n\n| Company Name | Ticker | Return on Equity (ROE) | Operating / EBITDA Margin | Key Performance & Segment Drivers (H1 FY27 / Q2 FY27) |\n| :--- | :--- | :--- | :--- | :--- |\n| **Mahindra & Mahindra** | **M&M** | **21.0%** (Annualised H1 FY27) [SRC-6] / **20.0%** (ROE Last) | **9.8%** (Q2 FY27 Auto SUV & LCV PBIT%) [SRC-1] / **8.8%** (Q2 FY27 Auto Conso PBIT%) [SRC-5] | Consolidated revenue and PAT grew by 25% YoY [SRC-6]. Auto Consolidated PBIT margin dropped by only 50 bps YoY to **8.8%** despite commodity price hikes [SRC-5]. Auto SUV & LCV PBIT margin stood at **9.8%** [SRC-1, SRC-5]. |\n| **Solar Industries India** | **SOLARINDS** | *Not Disclosed in Excerpts* | **28.45%** (H1 FY27 EBITDA margin) / **29.02%** (Q2 FY27 EBITDA margin: ₹1,021 Cr EBITDA on ₹3,519 Cr Revenue) [SRC-3, SRC-9] | Consolidated H1 revenue reached **₹7,187 crores** (70% YoY growth) and EBITDA reached **₹2,045 crores** [SRC-3]. Management expects full-year EBITDA margins to cross **29.0%** on average [SRC-9]. |\n| **Netweb Technologies India** | **NETWEB** | **31.4%** (Sep ’26 / H1 FY27 Annualised) [SRC-17, SRC-18] | **15.1%** (H1 FY27 Operating EBITDA Margin) / **14.9%** (Q2 FY27 Operating EBITDA Margin) [SRC-2, SRC-11] | Q2 FY27 Revenue from Operations grew 335.7% YoY to **₹13,233 Mn** (**₹1,323.3 Cr**) and PAT surged 334.8% YoY to **₹1,367 Mn** (**₹136.7 Cr**) [SRC-2]. AI Systems drove growth, contributing **58.4%** of revenue [SRC-16]. |\n\n---\n\n### Company-by-Company Financial & Operational Breakdown\n\n#### 1. Mahindra & Mahindra (M&M)\n* **Return on Equity (ROE):** **21.0%** (annualised for H1 FY27) [SRC-6, SRC-15] / **20.0%** (ROE Last) [SQL-N].\n* **Operating / PBIT Margins:** \n  * Q2 FY27 Auto (SUV & LCV) PBIT margin: **9.8%** (down from 11.0% in Q2 F26 and 8.9% in Q1 F27) [SRC-1, SRC-5].\n  * Q2 FY27 BEV (eSUV) PBIT margin: **9.1%** [SRC-5].\n  * Q2 FY27 Auto Consolidated PBIT margin: **8.8%** (down 50 bps YoY from 9.3%, but up 110 bps QoQ from 7.7%) [SRC-5].\n* **Key Commentary & Takeaways:** M&M delivered strong performance with revenue and PAT both up 25% YoY [SRC-6]. Auto margins remained resilient despite steep commodity inflation, backed by proactive actions and strong demand [SRC-1, SRC-6].\n\n#### 2. Solar Industries India (SOLARINDS)\n* **Return on Equity (ROE):** *Not provided in the H1 FY27 concall excerpts.*\n* **Operating / EBITDA Margins:** \n  * Q2 FY27 EBITDA Margin: **29.02%** (derived from quarterly EBITDA of **₹1,021 crores** on revenue of **₹3,519 crores**) [SRC-3].\n  * H1 FY27 Average EBITDA Margin: **28.45%** (H1 EBITDA of **₹2,045 crores** on H1 revenue of **₹7,187 crores**) [SRC-3, SRC-9].\n* **Key Commentary & Takeaways:** Consolidated revenue for H1 FY27 grew 70% YoY to **₹7,187 crores** [SRC-3]. Growth was supported by the domestic mining/infrastructure sector, international business, and defense [SRC-3, SRC-19].\n\n#### 3. Netweb Technologies India (NETWEB)\n* **Return on Equity (ROE):** **31.4%** as of September 30, 2026 (annualised) [SRC-17, SRC-18].\n* **Operating / EBITDA Margins:** \n  * Q2 FY27 Operating EBITDA Margin: **14.9%** (Operating EBITDA of **₹1,973 Mn** / **₹197.3 Cr** on Revenue of **₹13,233 Mn** / **₹1,323.3 Cr**) [SRC-2, SRC-11].\n  * H1 FY27 Operating EBITDA Margin: **15.1%** (Operating EBITDA of **₹3,230 Mn** / **₹323 Cr** on Revenue of **₹21,430 Mn** / **₹2,143 Cr**) [SRC-2, SRC-11].\n* **Key Commentary & Takeaways:** Netweb reported record performance driven by AI Systems, which contributed **₹7,731 Mn** (**58.4%**) of operating revenue [SRC-16]. The order book stood at **₹26,290 Mn** (**₹2,629 Cr**) with an additional L1 position of **₹6,525 Mn** (**₹652.5 Cr**) as of September 30, 2026 [SRC-16]. ROCE stood at **38.6%** [SRC-17, SRC-18].\n\n---\n\n### Guidance & Forward Outlook\n\n* **Solar Industries India:** Management expects to surpass its annual top-line guidance of **₹14,000 crores** [SRC-8, SRC-9]. Defense revenue guidance is set at **₹4,500 crores**, and full-year average EBITDA margins are projected to cross **29.0%** [SRC-9].\n* **Mahindra & Mahindra / Netweb Technologies:** Specific forward-looking quantitative margin or revenue guidance figures were not provided in the designated H1 FY27 / Q2 FY27 excerpts, though Netweb noted a robust active pipeline of **₹1,11,518 Mn** (**₹11,151.8 Cr**) [SRC-16] providing strong visibility.",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.85,
+      "ttft_sec": 4.223,
+      "llm_ttft_sec": 1.373,
+      "total_sec": 8.516,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.75,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.75,
+        "page_precision": 0.1579,
+        "doc_entry_hits": 3,
+        "doc_entry_total": 3,
+        "micro_gt_hits": 3,
+        "micro_gt_total": 4,
+        "matched_ret_pairs": 3,
+        "total_ret_pairs": 19,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "M&M ROE",
+            "expected": 21.0,
+            "matched": true,
+            "found": 21.0
+          },
+          {
+            "label": "Solar EBITDA %",
+            "expected": 28.45,
+            "matched": true,
+            "found": 28.45
+          },
+          {
+            "label": "Netweb ROE",
+            "expected": 31.4,
+            "matched": true,
+            "found": 31.4
+          },
+          {
+            "label": "Netweb Op EBITDA %",
+            "expected": 14.9,
+            "matched": true,
+            "found": 14.9
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 18,
+        "total_src_citations": 18,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 28,
+        "numeric_claims_total": 29,
+        "numeric_groundedness_rate": 0.9655172413793104
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 48
+        },
+        {
+          "id": "SRC-2",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 7
+        },
+        {
+          "id": "SRC-3",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 3
+        },
+        {
+          "id": "SRC-4",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 12
+        },
+        {
+          "id": "SRC-5",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 49
+        },
+        {
+          "id": "SRC-6",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 3
+        },
+        {
+          "id": "SRC-7",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 22
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 8
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 9
+        },
+        {
+          "id": "SRC-10",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 18
+        },
+        {
+          "id": "SRC-11",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 11
+        },
+        {
+          "id": "SRC-12",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 10
+        },
+        {
+          "id": "SRC-13",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 2
+        },
+        {
+          "id": "SRC-14",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 11
+        },
+        {
+          "id": "SRC-15",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 6
+        },
+        {
+          "id": "SRC-16",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 5
+        },
+        {
+          "id": "SRC-17",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 6
+        },
+        {
+          "id": "SRC-18",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 12
+        },
+        {
+          "id": "SRC-19",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 4
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MC09",
+      "suite": "multihop_concall",
+      "symbols": [
+        "M&M",
+        "SOLARINDS",
+        "PARAS"
+      ],
+      "hops": 3,
+      "query": "Compare quantitative guidance and timelines across M&M (SUV+EV exit capacity F27/F28/F31), Solar Industries (FY27 revenue/defence guidance & Bhargavastra trials), and Paras Defence (FY27-28 growth guidance & Border Defence units).",
+      "expected_answer": "M&M capacity 82k (F27), 92k (F28), 132k (F31). Solar FY27 rev >Rs 14,000 Cr, defence Rs 4,500 Cr, Bhargavastra trials CY26. Paras FY27-28 growth 30%-40%, Border Defence 4,000 units.",
+      "answer": "### Executive Comparison: M&M vs. Solar Industries vs. Paras Defence\n\n| Company Name | Ticker | Market Cap / Financial Scale | Key Growth & Capacity Guidance | Timelines & Milestones |\n| :--- | :--- | :--- | :--- | :--- |\n| **Mahindra & Mahindra (M&M)** | M&M | Total Assets: **₹352,268.0 Cr** <br> Debt/Equity: **1.57** <br> ROE (Last): **20.0%** [SQL-1] | • **SUV + EV Capacity Exit:** <br> - **F26 exit:** **64.5k** [SRC-1] <br> - **F27 exit:** **82k** [SRC-1] <br> - **F28 exit:** **92k** [SRC-1] <br> - **F31 exit:** **132k** [SRC-1] <br> • **Segment Outlook:** SUVs guided at **mid to high teens** [SRC-17]; LCV industry growth upgraded to **double digit** [SRC-17]; Tractors industry expected **flattish** for the full year [SRC-17]. | • **Global Pik Up Launch:** By **Q1 F28** [SRC-1]. <br> • **Nagpur Greenfield Plant:** Operational capacity of **~20k p.m. by H1 F30 exit** and additional **~20k p.m. by H1 F31 exit** [SRC-11]. <br> • **Product Launches:** 5 big launches scheduled by **end of June 2027** [SRC-16]. <br> • **Subsidiary Restructuring:** Mitsubishi Mahindra Ag Machinery closure expected by **Q4 of the fiscal year** [SRC-13]. |\n| **Solar Industries India** | SOLARINDS | Market Cap: **₹181,975.0 Cr** <br> Total Assets: **₹13,163.0 Cr** <br> Debt/Equity: **0.23** <br> ROE (Last): **33.0%** [SQL-1] | • **Top-Line & Defense Guidance:** Management expects to surpass annual top-line guidance of **₹14,000 crores** and defense revenue guidance of **₹4,500 crores** [SRC-8]. <br> • **Volume Growth:** Domestic commercial explosives volume growth targeted at **10% to 15%** (vs. industry growth of 6% to 7%) [SRC-2]. <br> • **Margins:** Full-year EBITDA margins targeted to cross an average of **29%** [SRC-8]. | • **Bhargavastra Trials:** Internal and field trials targeted for completion within **calendar year [2026]** [SRC-5]. <br> • **Missile Orders:** Contract finalization and order flows from new missile programs expected over the **next 2 years or after 2 years** [SRC-2]. <br> • **Pinaka Family Orders:** Combined Pinaka variants order value expected to be around **₹9,000 crores** (including ₹6,000 crores received ~1.5 years back and ~₹3,000 crores in Guided Pinaka final negotiations) [SRC-5]. |\n| **Paras Defence And Space Technologies** | PARAS | *Balance Sheet / MCap data not provided in MCP API block* | • **Revenue & Profit Guidance:** Aiming to grow revenues by **30% – 40%** and maintain or slightly better profitability for **FY27 & FY28** [SRC-12]. <br> • **Border Defence System:** Huge domestic business potential of **4,000 units over the next 5 to 7 years** plus global market potential [SRC-3]. | • **Advanced Trials:** Border Defence System advanced trials are in progress with performance found satisfactory [SRC-3]. <br> • **Submarine Periscope:** Delivering **1 periscope every 3 months** with a current funnel of **36+ units** [SRC-21]. |\n\n---\n\n### Company-Specific Detailed Breakdown\n\n#### 1. Mahindra & Mahindra (M&M)\n* **Capacity Expansion Roadmap (SUV + EV):** M&M has laid out clear exit capacity targets for its combined SUV and EV lines: **64.5k** (F26 exit), **82k** (F27 exit), **92k** (F28 exit), and scaling up to **132k** by the **F31 exit** [SRC-1]. The Nagpur greenfield plant will add **~20k p.m. by H1 F30 exit** and an additional **~20k p.m. by H1 F31 exit** [SRC-11].\n* **Demand & Market Position:** SUV demand remains heavily constrained by capacity, with H1 F27 SUV revenue market share at **24.4%** and eSUV revenue market share leading at **32.3%** [SRC-1]. \n* **Financial Position:** M&M reports a solid balance sheet with total assets of **₹352,268.0 Cr**, total equity of **₹97,917.0 Cr**, and a Debt/Equity ratio of **1.57** as of September 30, 2026 [SQL-1]. Sales and profit CAGRs (3-year) stand at **18.0%** and **23.0%** respectively [SQL-1].\n\n#### 2. Solar Industries India (SOLARINDS)\n* **Guidance & Outlook:** Solar Industries anticipates beating its initial annual top-line guidance of **₹14,000 crores** and defense target of **₹4,500 crores** [SRC-8]. Domestic explosive volume growth is targeted at **10% to 15%** against an industry growth rate of **6% to 7%** [SRC-2]. Full-year EBITDA margins are expected to average above **29%** [SRC-8].\n* **Bhargavastra & Missile Timelines:** Internal and field trials for **Bhargavastra** are scheduled for completion within the current calendar year [SRC-5]. For broader missile programs, post trial completion, RFP and contract finalization are expected to yield commercial orders over the **next 2 years or after 2 years** [SRC-2]. The combined order size for the Pinaka family stands at **₹9,000 crores** (comprising a ₹6,000 crore order received ~1.5 years back and ~₹3,000 crores for Guided Pinaka under final negotiation) [SRC-5].\n* **Financial Position:** SOLARINDS maintains a strong balance sheet with total assets of **₹13,163.0 Cr**, total equity of **₹7,673.0 Cr**, and a conservative Debt/Equity ratio of **0.23** as of September 30, 2026 [SQL-1]. 3-year profit CAGR is **30.0%** with a last ROE of **33.0%** [SQL-1].\n\n#### 3. Paras Defence And Space Technologies (PARAS)\n* **Growth Guidance (FY27–FY28):** Paras Defence targets revenue growth of **30% to 40%** alongside maintaining or slightly improving historical profitability levels for **FY27 and FY28** [SRC-12]. Historical revenue grew from **₹182.6 Cr** in FY21-22 to **₹476.57 Cr** in FY25-26 [SRC-12].\n* **Border Defence Units & Systems:** The 100% in-house designed Border Defence System (featuring surveillance, weapon, and control units developed in collaboration with DRDO) addresses a massive domestic business potential of **4,000 units over the next 5 to 7 years**, alongside global market opportunities [SRC-3]. Advanced trials are currently in progress with satisfactory performance [SRC-3].\n* **Other Platforms:** Paras is the sole company in the Asia Pacific region manufacturing submarine periscopes, delivering **1 periscope every 3 months** with an active funnel of **36+ units** [SRC-21].\n\n---\n\n### Guidance & Forward Outlook\n* **M&M:** Expects mid-to-high teen growth for SUVs, double-digit growth for LCVs, and a flattish outlook for the tractor industry [SRC-17]. Five major product launches are locked in before **June 2027** [SRC-16].\n* **Solar Industries:** Confident in outperforming its ₹14,000 crore top-line and ₹4,500 crore defense targets despite ongoing geopolitical supply chain fluctuations and commodity price volatility [SRC-8].\n* **Paras Defence:** Guided to a robust **30%–40% revenue growth bracket** for **FY27-FY28**, underpinned by scaling execution across high-end optical systems, anti-drone technologies, and border defense units [SRC-12].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.79,
+      "ttft_sec": 4.073,
+      "llm_ttft_sec": 1.283,
+      "total_sec": 9.121,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.75,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 1.0,
+        "page_precision": 0.3333,
+        "doc_entry_hits": 3,
+        "doc_entry_total": 3,
+        "micro_gt_hits": 7,
+        "micro_gt_total": 7,
+        "matched_ret_pairs": 7,
+        "total_ret_pairs": 21,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 4,
+        "details": [
+          {
+            "label": "M&M F27",
+            "expected": 82,
+            "matched": true,
+            "found": 82.0
+          },
+          {
+            "label": "M&M F31",
+            "expected": 132,
+            "matched": true,
+            "found": 132.0
+          },
+          {
+            "label": "Solar FY27 rev",
+            "expected": 14000,
+            "matched": true,
+            "found": 14000.0
+          },
+          {
+            "label": "Paras BDS units",
+            "expected": 4000,
+            "matched": true,
+            "found": 4000.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 39,
+        "total_src_citations": 39,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 25,
+        "numeric_claims_total": 25,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 10
+        },
+        {
+          "id": "SRC-2",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 11
+        },
+        {
+          "id": "SRC-3",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 9
+        },
+        {
+          "id": "SRC-4",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 5
+        },
+        {
+          "id": "SRC-5",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 6
+        },
+        {
+          "id": "SRC-6",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 5
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 8
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 9
+        },
+        {
+          "id": "SRC-9",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 4
+        },
+        {
+          "id": "SRC-10",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 52
+        },
+        {
+          "id": "SRC-11",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 52
+        },
+        {
+          "id": "SRC-12",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 50
+        },
+        {
+          "id": "SRC-13",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 6
+        },
+        {
+          "id": "SRC-14",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 13
+        },
+        {
+          "id": "SRC-15",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 7
+        },
+        {
+          "id": "SRC-16",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 8
+        },
+        {
+          "id": "SRC-17",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 9
+        },
+        {
+          "id": "SRC-18",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 12
+        },
+        {
+          "id": "SRC-19",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 7
+        },
+        {
+          "id": "SRC-20",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 41
+        },
+        {
+          "id": "SRC-21",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 6
+        }
+      ],
+      "manual_grade": null
+    },
+    {
+      "id": "MC10",
+      "suite": "multihop_concall",
+      "symbols": [
+        "M&M",
+        "SOLARINDS",
+        "NETWEB",
+        "PARAS"
+      ],
+      "hops": 4,
+      "query": "Compare the FY27/latest segment revenue or PAT mix across M&M (Q2 F27 PAT contributors: Auto, Farm, TechM, MMFSL), Solar Industries (Q2 FY27 domestic/intl/defence mix), Netweb Technologies (Q2 AI/HPC/Cloud), and Paras Defence (FY 25-26 revenue & PAT) using concall/PPT filings.",
+      "expected_answer": "M&M Auto Rs 2,388 Cr, Farm Rs 1,053 Cr, TechM Rs 445 Cr, MMFSL Rs 477 Cr. Solar Q2 dom 27%, intl 43%, def 29% (Rs 1,002 Cr). Netweb AI 58.4% (Rs 7,731 Mn), HPC Rs 2,482 Mn, Cloud Rs 2,448 Mn. Paras FY26 rev Rs 476.57 Cr, PAT Rs 89.46 Cr.",
+      "answer": "### Executive Summary: FY27/Latest Segment Revenue & PAT Mix Comparison\n\nBased on the latest concall and presentation filings, here is the segment performance, revenue mix, and PAT contributor breakdown for **Mahindra & Mahindra (M&M)**, **Solar Industries India (SOLARINDS)**, **Netweb Technologies India (NETWEB)**, and **Paras Defence And Space Technologies (PARAS)**.\n\n---\n\n### Side-by-Side Company Comparison Table\n\n| Company Name | Period / Quarter | Key Segment Revenue Mix / Breakdown | Key Profit / PAT Contributors & Mix | Guidance & Outlook Takeaways |\n| :--- | :--- | :--- | :--- | :--- |\n| **Mahindra & Mahindra (M&M)** [SRC-1][SRC-5][SRC-11] | Q2 FY27 (Consolidated PAT: **₹4,588 Cr**, **+25% YoY**) [SRC-5][SRC-11] | Revenue grew **25% YoY** to **₹57,553 Cr** [SRC-5]. Segment drivers: Auto volumes & PLI; Farm down **9%** due to monsoon deficit and commodity inflation [SRC-1][SRC-5]. | **Q2 F27 PAT Breakdown:**<br>• **Auto:** **₹2,388 Cr** (**55% YoY**, higher volumes & PLI) [SRC-1][SRC-11]<br>• **Farm:** **₹1,053 Cr** (**-9% YoY**) [SRC-1][SRC-11]<br>• **MMFSL:** **₹477 Cr** (**61% YoY**, AUM +15%, GS3 3.42%) [SRC-1][SRC-11]<br>• **TechM:** **₹445 Cr** (**33% YoY**, EBIT margin 14.8%) [SRC-1][SRC-11]<br>• **Growth Gems:** **₹168 Cr** (**3x YoY**; Logistics up 3x, Accelo +70%) [SRC-1][SRC-11]<br>• **Investments:** **₹56 Cr** (**-80% YoY**, lower monetization vs prior year) [SRC-1][SRC-11] | Full-year tractor industry outlook revised from +5% to flattish due to monsoon deficits; long-term commitments maintained at **15–20% EPS growth** and **18% RoE** [SRC-15][SRC-19]. |\n| **Solar Industries India (SOLARINDS)** [SRC-3][SRC-7] | Q2 FY27 / H1 FY27 (Consolidated PAT: **₹650 Cr** for Q2, **₹1,316 Cr** for H1) [SRC-3] | **Q2 FY27 Customer Basket Mix:**<br>• **International Explosives:** **43%** (from 46%) [SRC-7]<br>• **Domestic Explosives:** **27%** (from 29%) [SRC-3]<br>• **Defense Revenue:** **29%** (from 24%), standing at **₹1,002 Cr** [SRC-7]<br>**H1 FY27 Customer Basket Mix:**<br>• **International Explosives:** **40%** (from 42%) [SRC-7]<br>• **Domestic Explosives:** **32%** (from 35%) [SRC-7]<br>• **Defense Revenue:** **27%** (from 22%), standing at **₹1,935 Cr** [SRC-7] | Consolidated EBITDA for Q2 FY27 stood at **₹1,021 Cr** (margin **~29%**); H1 FY27 EBITDA at **₹2,045 Cr** [SRC-3]. | Expects to surpass annual top-line guidance of **₹14,000 Cr** and achieve full-year EBITDA margins between **28% and 29%** [SRC-8]. |\n| **Netweb Technologies (NETWEB)** [SRC-2][SRC-13] | Q2 FY27 / H1 FY27 (Revenue: **₹1,323.3 Cr** / ₹13,233 Mn; PAT: **₹136.7 Cr** / ₹1,367 Mn) [SRC-13] | **H1 FY27 Revenue Breakdown by Offerings:**<br>• **AI Systems:** **59.9%** (**₹1,283.6 Cr** / ₹12,836 Mn; **+244.4%** CAGR) [SRC-2]<br>• **Private Cloud & HCI:** **17.7%** (**₹380.2 Cr** / ₹3,802 Mn; **+39.8%** CAGR) [SRC-2]<br>• **Supercomputing / HPC Systems:** **17.4%** (**₹373.5 Cr** / ₹3,735 Mn; **+42.2%** CAGR) [SRC-2]<br>• **Software Services, Spares & Others:** **2.65%** (**₹56.8 Cr** / ₹568 Mn) [SRC-2]<br>• **Data Centre Servers:** **1.3%** (**₹28.5 Cr** / ₹285 Mn) [SRC-2]<br>• **HPS Solutions:** **1.0%** (**₹20.4 Cr** / ₹204 Mn) [SRC-2] | Operating EBITDA at **₹197.3 Cr** (₹1,973 Mn, margin **14.9%**); H1 FY27 PAT at **₹222.0 Cr** (₹2,220 Mn) [SRC-13][SRC-21]. | Robust active pipeline of **₹11,151.8 Cr** (₹1,11,518 Mn) and order book of **₹2,629.0 Cr** (₹26,290 Mn) plus L1 of **₹652.5 Cr** (₹6,525 Mn) [SRC-13]. |\n| **Paras Defence (PARAS)** [SRC-4][SRC-10][SRC-20] | FY 25–26 (Full Year) [SRC-4] | **FY26 Consolidated Revenue Split:**<br>• **Defence Engineering:** **46%** [SRC-10]<br>• **Optics & Optronic Systems:** **42%** [SRC-10]<br>• **Subsidiaries:** **12%** [SRC-10]<br>**FY26 Order Book Breakdown:**<br>• **Optics & Optronic Systems:** **55%** [SRC-20]<br>• **Defence Engineering:** **35%** [SRC-20]<br>• **Anti-Drone:** **10%** [SRC-20] | **FY 25-26 Financials:**<br>• **Revenue from Operations:** **₹476.57 Cr** (vs ₹364.66 Cr in FY24-25) [SRC-4]<br>• **EBITDA:** **₹120.46 Cr** (margin **26%**; vs ₹97.21 Cr in FY24-25) [SRC-4]<br>• **PAT:** **₹89.46 Cr** (margin **19%**; vs ₹61.49 Cr in FY24-25) [SRC-4]<br>• **Closing Order Book (Mar-26):** **₹986.0 Cr** [SRC-20] | Guided to grow revenues by **30% – 40%** for FY27 & FY28 while maintaining or slightly improving profitability [SRC-4]. |\n\n---\n\n### Key Takeaways by Company\n\n1. **Mahindra & Mahindra (M&M):** Consolidated Q2 F27 PAT surged **25% YoY** to **₹4,588 Cr**, driven primarily by strong performance in the **Auto segment** (**₹2,388 Cr**, **+55%**) and turnaround/growth in **MMFSL** (**₹477 Cr**, **+61%**) and **Growth Gems** (**₹168 Cr**, **3x**), which successfully offset minor softness in the **Farm segment** (**₹1,053 Cr**, **-9%**) [SRC-1][SRC-5][SRC-11].\n2. **Solar Industries India (SOLARINDS):** Q2 FY27 revenue mix reflects accelerated scale in **Defense** (**29%** of customer basket, generating **₹1,002 Cr**), alongside **International Explosives** at **43%** and **Domestic Explosives** at **27%** [SRC-3][SRC-7]. H1 FY27 defense revenue stood at **₹1,935 Cr** (**27%** mix) [SRC-7]. Management remains confident in surpassing the full-year **₹14,000 Cr** top-line guidance [SRC-8].\n3. **Netweb Technologies (NETWEB):** Q2 FY27 revenue from operations scaled exponentially by **335.7% YoY** to **₹1,323.3 Cr** (₹13,233 Mn) [SRC-13]. **AI Systems** dominate the revenue mix at **58.4%** for Q2 (and **59.9%** / **₹1,283.6 Cr** for H1 FY27), backed by **Private Cloud & HCI** (**17.7%**) and **Supercomputing/HPC Systems** (**17.4%**) [SRC-2][SRC-13].\n4. **Paras Defence (PARAS):** For **FY 25–26**, consolidated revenue from operations reached **₹476.57 Cr** (**+30.7% YoY** from ₹364.66 Cr in FY24-25), with EBITDA at **₹120.46 Cr** (**26%** margin) and PAT at **₹89.46 Cr** (**19%** margin) [SRC-4]. The revenue mix is anchored by **Defence Engineering** (**46%**) and **Optics & Optronic Systems** (**42%**), underpinned by a closing order book of **₹986.0 Cr** as of March 2026 [SRC-10][SRC-20].",
+      "model_used": "Gemini (gemini-3.5-flash-lite) (SSE)",
+      "error": "",
+      "retrieval_sec": 2.99,
+      "ttft_sec": 4.355,
+      "llm_ttft_sec": 1.365,
+      "total_sec": 10.909,
+      "retrieval": {
+        "doc_recall": 1.0,
+        "doc_precision": 0.8,
+        "page_hit": 1.0,
+        "page_recall_entry": 1.0,
+        "page_recall_micro": 0.8571,
+        "page_precision": 0.2222,
+        "doc_entry_hits": 4,
+        "doc_entry_total": 4,
+        "micro_gt_hits": 6,
+        "micro_gt_total": 7,
+        "matched_ret_pairs": 6,
+        "total_ret_pairs": 27,
+        "misses": []
+      },
+      "numeric_check": {
+        "total": 4,
+        "matched": 3,
+        "details": [
+          {
+            "label": "M&M Auto PAT",
+            "expected": 2388,
+            "matched": true,
+            "found": 2388.0
+          },
+          {
+            "label": "Solar def Cr",
+            "expected": 1002,
+            "matched": true,
+            "found": 1002.0
+          },
+          {
+            "label": "Netweb AI Mn",
+            "expected": 7731,
+            "matched": false,
+            "found": null
+          },
+          {
+            "label": "Paras FY26 rev",
+            "expected": 476.57,
+            "matched": true,
+            "found": 477.0
+          }
+        ]
+      },
+      "groundedness": {
+        "valid_src_citations": 73,
+        "total_src_citations": 73,
+        "citation_valid_rate": 1.0,
+        "numeric_claims_supported": 90,
+        "numeric_claims_total": 90,
+        "numeric_groundedness_rate": 1.0
+      },
+      "sources_meta": [
+        {
+          "id": "SRC-1",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 5
+        },
+        {
+          "id": "SRC-2",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 10
+        },
+        {
+          "id": "SRC-3",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 4
+        },
+        {
+          "id": "SRC-4",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 50
+        },
+        {
+          "id": "SRC-5",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 3
+        },
+        {
+          "id": "SRC-6",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 9
+        },
+        {
+          "id": "SRC-7",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 5
+        },
+        {
+          "id": "SRC-8",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 9
+        },
+        {
+          "id": "SRC-9",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 8
+        },
+        {
+          "id": "SRC-10",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 52
+        },
+        {
+          "id": "SRC-11",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 62
+        },
+        {
+          "id": "SRC-12",
+          "section": "M&M_M_M_Nov_2026_PPT_4ec67a",
+          "page": 61
+        },
+        {
+          "id": "SRC-13",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 5
+        },
+        {
+          "id": "SRC-14",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 38
+        },
+        {
+          "id": "SRC-15",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 4
+        },
+        {
+          "id": "SRC-16",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 11
+        },
+        {
+          "id": "SRC-17",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 6
+        },
+        {
+          "id": "SRC-18",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 5
+        },
+        {
+          "id": "SRC-19",
+          "section": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+          "page": 6
+        },
+        {
+          "id": "SRC-20",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 53
+        },
+        {
+          "id": "SRC-21",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 6
+        },
+        {
+          "id": "SRC-22",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 13
+        },
+        {
+          "id": "SRC-23",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 6
+        },
+        {
+          "id": "SRC-24",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 2
+        },
+        {
+          "id": "SRC-25",
+          "section": "NETWEB_Oct_2026_PPT_a39b01",
+          "page": 22
+        },
+        {
+          "id": "SRC-26",
+          "section": "PARAS_Feb_2026_PPT_41c6c2",
+          "page": 4
+        },
+        {
+          "id": "SRC-27",
+          "section": "SOLARINDS_2026_Nov_2026_Transcript",
+          "page": 7
+        }
+      ],
+      "manual_grade": null
+    }
+  ]
+}

@@ -154,7 +154,9 @@ def main() -> None:
     parser.add_argument("--model", type=str, default=None, help="Optional synthesis model override.")
     parser.add_argument("--judge-model", type=str, default=None, help="Optional judge/citation audit model override.")
     parser.add_argument("--stage2-provider", type=str, default="gemini", choices=("auto", "gemini", "groq"))
+    parser.add_argument("--stage2-model", type=str, default=None, help="Optional Stage-2 tree navigation model override (defaults to gemini-3.1-flash-lite on gemini).")
     parser.add_argument("--out-prefix", type=str, default="multico_ar_concall_25_v2", help="Output filename prefix.")
+    parser.add_argument("--skip-llm-judge", action="store_true", help="Disable external LLM judge/citation auditor for direct manual grading.")
     args = parser.parse_args()
 
     out_results = EVAL_DIR / f"{args.out_prefix}_results.json"
@@ -162,6 +164,11 @@ def main() -> None:
 
     provider = args.provider.lower()
     os.environ["PAGEINDEX_PROVIDER"] = args.stage2_provider
+    if args.stage2_model:
+        os.environ["PAGEINDEX_GEMINI_MODEL"] = args.stage2_model
+    elif args.stage2_provider == "gemini" and not os.getenv("PAGEINDEX_GEMINI_MODEL", "").strip():
+        # Separate Stage-2/backtrack onto 3.1-flash-lite so it does not compete with 3.5-flash-lite synthesis RPM.
+        os.environ["PAGEINDEX_GEMINI_MODEL"] = "gemini-3.1-flash-lite"
     if provider == "gemini":
         synth_model = args.model or os.getenv("GEMINI_MODEL", "").strip() or run_eval.DEFAULT_GEMINI_SYNTH_MODEL
         judge_model = args.judge_model or run_eval.DEFAULT_GEMINI_JUDGE_MODEL
@@ -171,6 +178,8 @@ def main() -> None:
     else:
         synth_model = args.model or os.getenv("NVIDIA_MODEL", "").strip() or "nvidia/nemotron-3-ultra-550b-a55b"
         judge_model = args.judge_model or synth_model
+    if args.skip_llm_judge:
+        judge_model = "manual_direct_review"
 
     questions = load_questions()
     source_pages = run_eval.load_source_pages_map()
@@ -204,6 +213,7 @@ def main() -> None:
             judge_model=judge_model,
             stage2_cache=stage2_cache,
             checkpoint_path=ckpt_path,
+            skip_llm_judge=args.skip_llm_judge,
         )
     )
 
