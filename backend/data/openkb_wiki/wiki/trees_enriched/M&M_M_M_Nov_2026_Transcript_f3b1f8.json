@@ -1,0 +1,60 @@
+{
+  "doc_name": "M&M_M_M_Nov_2026_Transcript_f3b1f8",
+  "file_hash": "28fce627dfaf9e657e656a5b53d36f825a11fc0997ab84f75e058ebdb01b25a9",
+  "prompt_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "items": {
+    "0000": {
+      "title": "Q2 FY27 Analyst Meet Overview",
+      "summary": "Transcript of the Mahindra & Mahindra Q2 FY27 Analyst/Institutional Investor Meet held on November 5, 2026, featuring key leadership including Dr. Anish Shah, Rajesh Jejurikar, and Amarjyoti Barua."
+    },
+    "0002": {
+      "title": "Management Team Introduction",
+      "summary": "Introduction of the M&M leadership team: Dr. Anish Shah (Group CEO & MD), Rajesh Jejurikar (ED and CEO, Auto and Farm), and Amarjyoti Barua (Group CFO)."
+    },
+    "0003": {
+      "title": "Safe Harbor and Meeting Opening",
+      "summary": "Divya Gulati opens the Q2 FY27 analyst meeting, reads the safe harbor statement regarding forward-looking risks, and introduces Dr. Anish Shah for the group overview."
+    },
+    "0004.p00": {
+      "title": "Financial Performance and EPS Targets",
+      "summary": "Dr. Anish Shah highlights strong operating performance despite no monetization this quarter, reiterating long-term targets of 15-20% EPS growth and 18% RoE."
+    },
+    "0004.p01": {
+      "title": "Growth Vectors and Capacity Expansion",
+      "summary": "M&M focuses on SUV presence, EV leadership, and global expansion. Capacity is planned to scale from 64.5k to 82k this year, 92k next year, and 132k by FY31."
+    },
+    "0005.p00": {
+      "title": "Auto Sector Demand and Outlook",
+      "summary": "Rajesh Jejurikar reports strong Q2 growth in SUVs and LCVs, noting that demand remains high across all brands and current sales are constrained by production capacity."
+    },
+    "0005.p01": {
+      "title": "EV Strategy and Segment Outlook",
+      "summary": "M&M reports 45,000 electric three-wheelers on the road. Outlook remains mid-to-high teens for SUVs and double-digit growth for LCVs, with tractor industry growth expected to be flattish."
+    },
+    "0006": {
+      "title": "CFO Summary of Quarterly Performance",
+      "summary": "Amarjyoti Barua attributes the 25% growth to proactive management of inflationary pressures and operational challenges, expressing confidence in future trend reversals."
+    },
+    "0007.p00": {
+      "title": "Q&A: GST Impact and Consumer Behavior",
+      "summary": "Discussion on the long-term impact of GST cuts on consumer behavior across different vehicle segments and powertrains, assessing demand shifts over the past year."
+    },
+    "0007.p01": {
+      "title": "Q&A: Capacity Scaling and EV Cell Sourcing",
+      "summary": "Management discusses scaling capacity from 17k to 82k units over five years and evaluates strategies for de-risking EV battery cell sourcing through local and international partners."
+    },
+    "0007.p02": {
+      "title": "Q&A: Product Positioning and Pricing",
+      "summary": "Management emphasizes that product positioning is driven by aspirational value rather than vehicle length, allowing for effective price leverage across the portfolio."
+    },
+    "0007.p03": {
+      "title": "Q&A: LCV Demand and EV Profitability",
+      "summary": "LCV demand is linked to infrastructure growth, while tractor demand remains tied to agricultural cycles. EV profitability is expected to reach ICE levels soon despite depreciation."
+    },
+    "0007.p04": {
+      "title": "Q&A: Operational Efficiency and Inorganic Growth",
+      "summary": "Discussion on supply chain execution, regulatory compliance with BS6/Euro 6 standards, and the company's disciplined approach to potential inorganic growth opportunities."
+    }
+  }
+}

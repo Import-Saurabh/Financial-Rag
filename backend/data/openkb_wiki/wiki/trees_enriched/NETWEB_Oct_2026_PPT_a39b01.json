@@ -1,0 +1,72 @@
+{
+  "doc_name": "NETWEB_Oct_2026_PPT_a39b01",
+  "file_hash": "37053915a421612c22b45c9419ed654115a37516999edacbae67bf9a848a7a8b",
+  "prompt_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "items": {
+    "0000.p00": {
+      "title": "Company Overview and Contact Details",
+      "summary": "Netweb Technologies India Limited is a leading Indian OEM specializing in High-end Computing Solutions (HCS), headquartered in Faridabad, Haryana."
+    },
+    "0000.p01": {
+      "title": "Presentation Disclaimer and Index",
+      "summary": "Provides a legal disclaimer regarding the presentation's general background information and outlines the document structure, including company highlights and financial summaries."
+    },
+    "0001": {
+      "title": "Management Commentary on Q2 FY27 Performance",
+      "summary": "CMD Sanjay Lodha reports record Q2 FY27 results with revenue up 335.7% YoY to ₹13,233 Mn and PAT up 334.8% to ₹1,367 Mn, driven primarily by AI Systems growth."
+    },
+    "0002": {
+      "title": "About Netweb Technologies and Capabilities",
+      "summary": "Netweb is an Indian OEM for High-end Computing Solutions (HCS) with 18 patents, manufacturing facilities in Delhi NCR, and strategic partnerships with Nvidia, AMD, and Intel."
+    },
+    "0003": {
+      "title": "Financial Earnings Highlights",
+      "summary": "Q2 FY27 revenue reached ₹13,233 Mn with a 14.9% EBITDA margin, while H1 FY27 revenue hit ₹21,430 Mn, reflecting strong YoY growth across all key financial metrics."
+    },
+    "0005": {
+      "title": "HCS Product Offerings and Revenue Segments",
+      "summary": "Netweb provides AI systems, HPC, private cloud, and data center servers. AI systems are the primary growth driver, contributing ₹12,836 Mn in H1 FY27."
+    },
+    "0006": {
+      "title": "HCS Revenue Break-up and P&L Summary",
+      "summary": "Detailed revenue breakdown by product segment shows AI systems dominance, alongside a P&L summary highlighting a 335.7% YoY revenue increase for Q2 FY27."
+    },
+    "0008": {
+      "title": "Balance Sheet and Financial Ratios",
+      "summary": "As of Sep 2026, Netweb reports a net worth of ₹21,041 Mn and total borrowings of ₹3,213 Mn, with a gross fixed asset turnover ratio of 55.5."
+    },
+    "0009": {
+      "title": "Customer Relationships and Market Presence",
+      "summary": "Netweb maintains a diverse customer base with 94.4% repeat revenue in H1 FY27 and 498 new customers onboarded since FY24, demonstrating strong retention."
+    },
+    "0011": {
+      "title": "Business Pipeline and Growth Drivers",
+      "summary": "The company reports a robust business pipeline of ₹111,518 Mn and an order book of ₹26,290 Mn, supported by early-mover status in AI infrastructure."
+    },
+    "0012": {
+      "title": "Key Investment Highlights",
+      "summary": "Investment thesis centers on end-to-end full stack HCS solutions, strong financial performance, and a diverse, long-standing marquee customer base."
+    },
+    "0013": {
+      "title": "Shareholding Pattern as of September 2026",
+      "summary": "Promoter group holds 64.16% of shares, with significant institutional participation from FIIs (26.42% non-promoter) and DIIs (18.64% non-promoter)."
+    },
+    "0014": {
+      "title": "Investor Relations Contact Information",
+      "summary": "Provides contact details for the CFO and Investor Relations advisor for further inquiries regarding Netweb Technologies."
+    },
+    "0016": {
+      "title": "Cash Conversion Cycle and QIP Proceeds",
+      "summary": "Cash conversion cycle increased to 94 days in Sep 2026; ₹7,744.24 Mn of QIP proceeds utilized out of ₹12,000 Mn total net proceeds."
+    },
+    "0017": {
+      "title": "Usage of QIP Proceeds",
+      "summary": "Breakdown of QIP fund utilization shows ₹7,667.45 Mn used for working capital and ₹76.79 Mn for issue expenses as of Sep 30, 2026."
+    },
+    "0018": {
+      "title": "Financial Definitions and Notes",
+      "summary": "Technical definitions for financial metrics including Operating EBITDA, PBT/PAT margins, Net Debt, and Net Fixed Assets used in the presentation."
+    }
+  }
+}

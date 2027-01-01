@@ -573,22 +573,28 @@ class TestPageIndexTreeReasoning(unittest.TestCase):
             )
             self.assertTrue(any(c.page_start == 8 for c in res.chunks), f"Expected page 8 in {[c.page_start for c in res.chunks]}")
 
-    def test_expand_query_tokens_keeps_originals_first_and_scopes_banking_syns(self) -> None:
-        from rag.pageindex_tree import _expand_query_tokens
+    def test_expand_query_tokens_keeps_originals_without_hardcoded_synonyms(self) -> None:
+        from rag.pageindex_tree import _expand_query_tokens, _extract_query_period_filters
 
         toks = _expand_query_tokens("O&M order book revenue margin fy25 presentation")
-        # Original tokens (plus O&M expansion) appear before generic synonym tail
-        self.assertIn("operation", toks[:10])
-        self.assertIn("maintenance", toks[:10])
-        self.assertIn("fy25", toks[:10])
-        self.assertIn("presentation", toks[:10])
-        # Banking-only synonyms must not leak into non-banking queries
+        self.assertIn("operation", toks)
+        self.assertIn("maintenance", toks)
+        self.assertIn("fy25", toks)
+        self.assertIn("presentation", toks)
+        # No hardcoded synonym expansion (e.g., "power" must not become electricity terms,
+        # and banking terms must not be injected via static dicts).
         self.assertNotIn("nii", toks)
         self.assertNotIn("nim", toks)
-        # Banking query still gets banking synonyms
-        bank_toks = _expand_query_tokens("HDFC bank revenue margin")
-        self.assertIn("nii", bank_toks)
-        self.assertIn("nim", bank_toks)
+        power_toks = _expand_query_tokens("pricing power and headwinds")
+        self.assertNotIn("generation", power_toks)
+        self.assertNotIn("solar", power_toks)
+        self.assertIn("power", power_toks)
+
+        # Bare calendar year spans two Indian FYs; explicit FY stays exact
+        yrs_cal, _, _ = _extract_query_period_filters("2026 concalls or Annual Reports")
+        self.assertEqual(yrs_cal, [2026, 2027])
+        yrs_fy, _, _ = _extract_query_period_filters("FY2026 Annual Report")
+        self.assertEqual(yrs_fy, [2026])
 
     def test_split_multipart_filings_not_dropped_by_recency_limit(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

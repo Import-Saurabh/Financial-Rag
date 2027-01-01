@@ -1,0 +1,68 @@
+{
+  "doc_name": "HFCL_2026_Oct_2026_Transcript",
+  "file_hash": "9767136c4e952b6d4596612d5175cfbce341d269183dc01de183180cfc0611e1",
+  "prompt_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "items": {
+    "0001": {
+      "title": "Q2 FY27 Conference Call Participants",
+      "summary": "HFCL Limited Q2 FY27 earnings call held on October 19, 2026, featuring MD Mahendra Nahata, CFO V.R. Jain, Company Secretary Manoj Baid, and Head of IR Amit Agarwal."
+    },
+    "0003": {
+      "title": "Q2 FY27 Financial Performance Results",
+      "summary": "Consolidated revenue reached ₹2,541.79 crore (up 143.62% YoY), with EBITDA of ₹658 crore and PAT of ₹639.86 crore. EBITDA margins expanded to 25.89%, reflecting strong operational efficiency and strategic investments."
+    },
+    "0004": {
+      "title": "Growth Outlook and Strategic Expansion",
+      "summary": "Management projects at least 80% revenue growth for FY27 and aims for ₹10,000 crore revenue by FY29. Capex of ₹1,800 crore is planned for optical fiber, cable, and preform manufacturing to support growth and defense sector expansion."
+    },
+    "0005": {
+      "title": "Q&A: Defense and Connectivity Revenue Outlook",
+      "summary": "Management targets defense revenue of ₹500-600 crore this year, scaling to ₹2,000 crore next year and ₹5,000 crore within three years, citing strong geopolitical demand and order momentum."
+    },
+    "0006": {
+      "title": "Telecom Revenue and Margin Sustainability",
+      "summary": "Management expresses confidence in maintaining and improving current margin levels, driven by backward integration and advanced connectivity solutions despite market fluctuations."
+    },
+    "0007": {
+      "title": "Defense Segment Billing and Milestone Updates",
+      "summary": "Defense segment losses from the previous quarter are expected to be recovered as milestone-based billing occurs in the current quarter, with total losses capped at ₹75 crore over the next two quarters."
+    },
+    "0008": {
+      "title": "FY28 Guidance and Long-term Revenue Targets",
+      "summary": "Management declines to provide specific FY28 guidance but reaffirms that the ₹10,000 crore revenue target for FY29 is conservative given the current business run rate."
+    },
+    "0009": {
+      "title": "O&M Order Book and Margin Profile",
+      "summary": "The company reports a ₹5,000 crore O&M order book, which is expected to carry higher margins compared to the regular business segments."
+    },
+    "0010.p00": {
+      "title": "Preform Facility Capacity Expansion",
+      "summary": "HFCL is doubling preform manufacturing capacity from 300 to 600 metric tons and has accelerated the commissioning timeline by 9-10 months to meet global demand."
+    },
+    "0010.p01": {
+      "title": "Revenue Growth and Pricing Trends",
+      "summary": "Management expects continued QoQ and YoY revenue growth driven by increased capacity and order backlogs, noting that fiber prices rose in Q2 but are now stabilizing."
+    },
+    "0011": {
+      "title": "Order Book Delivery Timeframes",
+      "summary": "The ₹29,000 crore order book is being executed over a 4 to 6-year timeframe, with management emphasizing the scale of fiber capacity expansion from 39 to 63 million fiber kilometers."
+    },
+    "0012": {
+      "title": "Fiber Capacity and Defense Revenue Targets",
+      "summary": "Management reiterates the expansion of fiber capacity to 63 million fiber kilometers and confirms the defense revenue trajectory of ₹2,000 crore to ₹5,000 crore over the next two years."
+    },
+    "0013": {
+      "title": "Connectivity Revenue and Growth Projections",
+      "summary": "Management confirms connectivity revenue targets of ₹800 crore for the current year and ₹2,000 crore for the next year, emphasizing strong demand from hyperscalers."
+    },
+    "0014": {
+      "title": "Connectivity Facility and Market Demand",
+      "summary": "Management discusses the necessity of new connectivity facilities to meet market demand, noting that current high prices indicate a supply-demand gap that favors capacity expansion."
+    },
+    "0015": {
+      "title": "Data Center Demand and Global Outlook",
+      "summary": "Despite potential impacts from capital costs, management expects robust demand for data center connectivity from Europe and Asia to offset any slowdowns, maintaining a positive outlook on profitability."
+    }
+  }
+}

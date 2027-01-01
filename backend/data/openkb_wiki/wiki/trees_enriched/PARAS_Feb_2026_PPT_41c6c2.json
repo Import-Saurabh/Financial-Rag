@@ -1,0 +1,232 @@
+{
+  "doc_name": "PARAS_Feb_2026_PPT_41c6c2",
+  "file_hash": "5032e362495df2a16b45642ad35d4e6dcbc3837805efd487c529a73bbac689a8",
+  "prompt_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "items": {
+    "0000": {
+      "title": "Company Overview",
+      "summary": "Paras Defence & Space Technologies Limited is a premier engineering company specializing in defence and space sectors."
+    },
+    "0001": {
+      "title": "Business Segments and Journey",
+      "summary": "The company focuses on precision manufacturing, optics, electronics, EMP protection, drone technology, quantum tech, and advanced semiconductor packaging."
+    },
+    "0002": {
+      "title": "Subsidiaries and Ownership Stakes",
+      "summary": "Paras operates through subsidiaries including Paras Aerospace (60%), MechTech Thermal (70%), Paras Semiconductors, and others focused on anti-drone, quantum, and thermal solutions."
+    },
+    "0003": {
+      "title": "Strategic Vision and Market Goals",
+      "summary": "Paras aims to lead in high-end optical systems, laser-based air defence, anti-drone technology, and electromagnetic protection solutions for domestic and global markets."
+    },
+    "0004": {
+      "title": "Leading Product Portfolio",
+      "summary": "Overview of the company's core product offerings in the defence and space engineering sectors."
+    },
+    "0005": {
+      "title": "Submarine Periscope Manufacturing",
+      "summary": "Paras is the only Asia-Pacific manufacturer of submarine periscopes, delivering one unit every three months with a current funnel of 36+ units and 200+ Cr annual revenue potential."
+    },
+    "0006": {
+      "title": "Hyper-Spectral Camera Development",
+      "summary": "Paras is the only Indian private company developing hyper-spectral cameras for DRDO and ISRO, designed for space missions and defence applications."
+    },
+    "0007": {
+      "title": "Electromagnetic Protection Solutions",
+      "summary": "The company provides turnkey EMP protection and anechoic chambers, targeting a business funnel of 350+ Cr over the next 2-3 years."
+    },
+    "0008": {
+      "title": "Border Defence System Development",
+      "summary": "A rugged, field-trialed border defence system developed with DRDO, with a domestic market potential of 4,000 units over 5-7 years."
+    },
+    "0009": {
+      "title": "JV with Controp Precision Technologies",
+      "summary": "A joint venture with Israel's Controp Precision Technologies to manufacture world-class EO/IR systems in India under the Make in India initiative."
+    },
+    "0010": {
+      "title": "Optical Payloads for Platforms",
+      "summary": "Strategic partnership with Controp, Israel, to develop optical payloads for various defence platforms."
+    },
+    "0011": {
+      "title": "EO/IR Optical Systems",
+      "summary": "High-performance stabilized EO/IR systems featuring laser ranging and tracking, with a market funnel of 5,000+ units for the Sight-25HD model."
+    },
+    "0012": {
+      "title": "Sight-25HD Platform Opportunities",
+      "summary": "The Sight-25HD system is targeted for armoured vehicles and air defence platforms, with an estimated opportunity of 6,000+ units over 3-5 years."
+    },
+    "0013": {
+      "title": "Drone and UAV Camera Systems",
+      "summary": "Paras manufactures lightweight, high-performance cameras for drones in collaboration with Microcon, Israel, targeting both domestic and export markets."
+    },
+    "0014": {
+      "title": "JV with Heven Drones",
+      "summary": "A joint venture with Israel's Heven Drones to manufacture hydrogen-powered drones in India."
+    },
+    "0015": {
+      "title": "Hydrogen Powered Drone Capabilities",
+      "summary": "India's first ready-to-fly hydrogen drones offering 12+ hours of flight time and 22kg payload capacity, designed for high-endurance applications."
+    },
+    "0016": {
+      "title": "Hydrogen Powered Drone Specifications",
+      "summary": "Details three hydrogen-powered drone models: Raider (22kg payload, 12hr endurance), H2D250 (4.5kg payload, 10hr endurance), and H2D55 (4.5kg payload, 2hr endurance)."
+    },
+    "0017": {
+      "title": "Inertial Navigation Systems Capabilities",
+      "summary": "Partnership with Cielo, Israel, to provide field-proven, high-accuracy inertial navigation systems for land, air, naval, and space platforms with significant export potential."
+    },
+    "0018": {
+      "title": "MRI Magnet and System Development",
+      "summary": "Paras is developing magnets, gradient coils, and associated systems for India's first indigenous MRI machine in collaboration with SAMEER, MeitY, and IUAC."
+    },
+    "0019": {
+      "title": "Saras MK-II Avionic Suite Development",
+      "summary": "Delivered two shipsets for the Saras MK-II glass cockpit; projects a business potential of 131 units over the next 5 to 7 years to support Make in India initiatives."
+    },
+    "0020": {
+      "title": "Subsidiary Product Innovation Overview",
+      "summary": "Introductory page highlighting revolutionary products developed by subsidiaries intended to impact the company's future landscape."
+    },
+    "0021": {
+      "title": "Anti-Drone Detection and Jamming Systems",
+      "summary": "Features the Dexter 20 integrated detection/jamming system and Terminator jamming gun, offering 1.5km+ range and modular, man-portable designs."
+    },
+    "0022": {
+      "title": "Drone Detection and Tactical Communication",
+      "summary": "Lists key product offerings including Hydra and Sky Sense drone detection systems, AeroBlast jamming, and AirLink-DMR tactical communication systems."
+    },
+    "0023": {
+      "title": "iDex Challenge Wins and Market Potential",
+      "summary": "Details four iDex wins across SAR radar, anti-jamming systems, and satellite ground stations, with total addressable markets reaching up to $60.7 billion."
+    },
+    "0024": {
+      "title": "RF, Microwave, and Antenna Developments",
+      "summary": "Focuses on custom developments in RF/microwave, phased arrays, software-defined radios, and counter-UAV technologies."
+    },
+    "0025": {
+      "title": "Strategic Business Opportunities Overview",
+      "summary": "Placeholder page for strategic business opportunities and market expansion."
+    },
+    "0026": {
+      "title": "Aerospace Optical Systems Solutions",
+      "summary": "Overview of optical system solutions designed for air defense applications and future aerospace technologies."
+    },
+    "0027": {
+      "title": "Aerospace Program Strategic Focus",
+      "summary": "Strategic overview page dedicated to the company's aerospace program initiatives."
+    },
+    "0028": {
+      "title": "Space Program Capabilities and Workshare",
+      "summary": "Paras is the only Indian private company with end-to-end capabilities for space-qualified optical systems, aiming for significant workshare in space programs."
+    },
+    "0029": {
+      "title": "Space Optical Payloads and Missions",
+      "summary": "Details capabilities in space-based optical payloads, including ground-to-space telescopes, interplanetary missions, and high-resolution hyperspectral cameras."
+    },
+    "0030": {
+      "title": "Airborne Optical Systems Development",
+      "summary": "Focuses on developing IRST systems, combat aircraft cameras, and drone payloads, aiming to be India's first manufacturer of high-end airborne optical systems."
+    },
+    "0031": {
+      "title": "Air Defense System Solutions",
+      "summary": "Lists core air defense offerings including EO/IR systems, EW systems, high-power laser systems, C4I command systems, and high-power EM systems."
+    },
+    "0032": {
+      "title": "High Power Laser Defense Systems",
+      "summary": "Paras Defence develops indigenous high-power laser systems for ground-to-air and space applications, targeting a market of approximately 25,000 Crores."
+    },
+    "0033": {
+      "title": "Laser Applications for Space and Drones",
+      "summary": "The company provides laser technology solutions for swarm drone defense, space debris management, and space-to-space communication."
+    },
+    "0034": {
+      "title": "Future Technology Initiatives",
+      "summary": "This section outlines the company's strategic focus on emerging future technologies."
+    },
+    "0035": {
+      "title": "Quantum Sensing and Communication Roadmap",
+      "summary": "Paras is building capabilities in quantum sensing and communication, targeting near-term sensing opportunities and long-term communication applications."
+    },
+    "0036": {
+      "title": "Military Avionics and Turnkey Solutions",
+      "summary": "The company provides indigenous military aviation solutions, including air-to-air refueling systems, ranging from components to turnkey support."
+    },
+    "0037": {
+      "title": "Advanced OSAT Semiconductor Packaging",
+      "summary": "Paras is establishing an OSAT facility for chiplet and system-level integration, supporting defense, HPC, and networking sectors with export-grade services."
+    },
+    "0038": {
+      "title": "Company Overview",
+      "summary": "General corporate overview regarding the company's future outlook."
+    },
+    "0039": {
+      "title": "Company at a Glance",
+      "summary": "Paras Defence operates with a team of 600+ employees, leveraging world-class manufacturing and a strong heritage in defense and space programs."
+    },
+    "0040": {
+      "title": "Design, Manufacturing, and Validation Capabilities",
+      "summary": "The company maintains extensive R&D and manufacturing capabilities across optronics, electronics, mechanical systems, and comprehensive test/validation facilities."
+    },
+    "0041": {
+      "title": "Management Team",
+      "summary": "Overview of the company's leadership and management structure."
+    },
+    "0042": {
+      "title": "Management Team",
+      "summary": "Overview of the company's leadership and management structure."
+    },
+    "0043": {
+      "title": "Operational Locations and Facilities",
+      "summary": "The company operates multiple facilities for optics manufacturing, heavy engineering, system integration, and customer support across various regions."
+    },
+    "0044": {
+      "title": "Prestigious Customer Base",
+      "summary": "Overview of the company's diverse portfolio of government, private, and international clients."
+    },
+    "0045": {
+      "title": "Government and Defense Customers",
+      "summary": "Key government clients include DRDO, ISRO, HAL, BrahMos Aerospace, and various Indian shipyards and ordnance factories."
+    },
+    "0046": {
+      "title": "Private Sector Customers",
+      "summary": "Major private sector partners include Tata Power, Larsen & Toubro, Godrej & Boyce, and TCS."
+    },
+    "0047": {
+      "title": "International Customers",
+      "summary": "International clients include Rafael Advanced Defense Systems, Israel Aerospace Industries, Elbit Systems, and other global defense entities."
+    },
+    "0048": {
+      "title": "Financial Performance Overview",
+      "summary": "This section serves as a confidential summary of the company's financial performance metrics."
+    },
+    "0049": {
+      "title": "Consolidated FY26 Financial Performance and Guidance",
+      "summary": "Revenue grew to Rs 476.57 cr, EBITDA to Rs 120.46 cr, and PAT to Rs 89.46 cr in FY26. Management guides for 30-40% revenue growth and stable or improved profitability for FY27 and FY28."
+    },
+    "0050": {
+      "title": "Q4-FY26 Standalone and Consolidated Financials",
+      "summary": "Q4-FY26 results show consolidated revenue of Rs 171.31 cr, EBITDA of Rs 42.6 cr, and PAT of Rs 38.88 cr, compared to standalone figures of Rs 125.58 cr, Rs 30.27 cr, and Rs 25.96 cr respectively."
+    },
+    "0051": {
+      "title": "Consolidated Revenue Segment Split",
+      "summary": "FY26 revenue is distributed across three segments: Optics & Optronic Systems (42%), Defence Engineering (46%), and Subsidiaries (12%)."
+    },
+    "0052": {
+      "title": "Consolidated Order Book and Bifurcation",
+      "summary": "The closing order book reached Rs 986 cr as of March 2026. The order mix is bifurcated into Optics & Optronic Systems (55%), Defence Engineering (35%), and Anti-Drone systems (10%)."
+    },
+    "0053": {
+      "title": "Social Vision Overview",
+      "summary": "Introduction to the company's social responsibility and vision framework."
+    },
+    "0054": {
+      "title": "Social Impact and Employment Initiatives",
+      "summary": "The company emphasizes social impact through high female workforce participation, fostering a conducive work environment, and providing industry-leading career opportunities for young talent."
+    },
+    "0055": {
+      "title": "Closing Remarks",
+      "summary": "Concluding slide for the financial presentation."
+    }
+  }
+}

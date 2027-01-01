@@ -1,0 +1,60 @@
+{
+  "doc_name": "RADICO_2026_Nov_2026_Transcript",
+  "file_hash": "975f6ed67c7e816e12d1e84765c4d9d101e49118e0c05bc9ee7951cae1656b5a",
+  "prompt_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "items": {
+    "0000": {
+      "title": "Radico Khaitan Corporate Information",
+      "summary": "Provides corporate office and registered office addresses, contact details, and stock exchange listing information for Radico Khaitan Limited."
+    },
+    "0002": {
+      "title": "Management Participants and Call Details",
+      "summary": "Lists key management personnel including MD Abhishek Khaitan and CFO Dilip Banthiya, and outlines the Q2 FY2027 earnings call logistics."
+    },
+    "0004.p00": {
+      "title": "Q2 FY2027 Performance and Premiumization Strategy",
+      "summary": "Prestige & Above portfolio grew 36% in volume. Vodka market share reached 6.3%, driven by the launch of Magic Moments Aam Panna."
+    },
+    "0004.p01": {
+      "title": "FY2027 Guidance and Leadership Updates",
+      "summary": "Upgraded Prestige & Above volume growth guidance to 30% for FY27. Dilip Banthiya appointed as CFO; Saket Somani elevated to Deputy CFO."
+    },
+    "0004.p02": {
+      "title": "Margin Impact and Raw Material Costs",
+      "summary": "Gross margin impacted by Rs 27 crore due to packaging material volatility and grain price inflation, though 20% EBITDA margin guidance remains."
+    },
+    "0004.p03": {
+      "title": "Global Travel Retail and Portfolio Performance",
+      "summary": "Radico expanded into four UK airports (Heathrow, Gatwick, Birmingham, Manchester) to bolster its luxury portfolio in global travel retail."
+    },
+    "0004.p04": {
+      "title": "Market Opportunities in Tamil Nadu and Vodka",
+      "summary": "Tamil Nadu presents a significant growth opportunity with digital payment adoption for spirits; company volumes in the state are up 20%."
+    },
+    "0004.p05": {
+      "title": "Growth Outlook for P&A and Vodka",
+      "summary": "Management expects vodka to grow faster than other categories, with whisky and brandy portfolios projected to grow upwards of 20%."
+    },
+    "0004.p06": {
+      "title": "Flavored Vodka Strategy and After Dark Relaunch",
+      "summary": "Flavored vodka accounts for 75% of the category. The After Dark brand grew 60% last year and is expanding following a new packaging launch."
+    },
+    "0004.p07": {
+      "title": "State Policy Tailwinds and Margin Management",
+      "summary": "Progressive state policies and premiumization are key tailwinds. Value engineering remains an ongoing exercise to mitigate packaging cost impacts."
+    },
+    "0004.p08": {
+      "title": "Industry DRI Investigation and Closing Remarks",
+      "summary": "Management is monitoring the DRI investigation regarding bulk Scotch imports. The company remains confident in its premiumization strategy and cash generation."
+    },
+    "0005": {
+      "title": "Transcript Closing and Disclaimer",
+      "summary": "Management concludes the call by emphasizing disciplined financial management and long-term value creation for stakeholders."
+    },
+    "0006": {
+      "title": "Investor Relations Contact Information",
+      "summary": "Provides the concluding remarks of the earnings call and notes that the transcript has been edited for readability."
+    }
+  }
+}

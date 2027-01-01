@@ -185,6 +185,42 @@ class TestPageIndexRetrieveStages(unittest.TestCase):
         self.assertIn("26,290 Mn = 2,629 Cr", note)
         self.assertIn("13,233 Mn = 1,323.3 Cr", note)
         self.assertEqual(_annotate_million_units("Revenue Rs 5,000 crore"), "")
+        # Foreign currencies must NEVER be converted with the INR Mn -> Cr rule
+        self.assertEqual(_annotate_million_units("Maiden export order worth $13.37 million"), "")
+        self.assertEqual(_annotate_million_units("Contract value USD 13.37 Mn and EUR 50 million"), "")
+        mixed = _annotate_million_units("Export order $13.37 million; Netweb order book ₹26,290 Mn")
+        self.assertNotIn("13.37", mixed)
+        self.assertIn("26,290 Mn = 2,629 Cr", mixed)
+
+    def test_persist_pageindex_artifacts_auto_splits_and_fails_open(self) -> None:
+        import json
+        import os
+        from rag.pageindex_pipeline import _persist_pageindex_artifacts
+
+        pages = [{"page": p, "content": f"Speaker commentary page {p} on margins and capex."} for p in range(1, 13)]
+        coarse = [{"node_id": "0001", "title": "Q&A session", "start_index": 1, "end_index": 12, "nodes": []}]
+        fake_pdf = self.kb_dir / "fake_upload.pdf"
+        fake_pdf.write_bytes(b"placeholder")
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "", "PAGEINDEX_AUTO_ENRICH": "1"}):
+            summary_md = _persist_pageindex_artifacts(
+                wiki_root=self.kb_dir,
+                doc_name="NEWCO_Q2_FY27_Transcript",
+                symbol="NEWCO",
+                doc_type="concall",
+                staged_path=fake_pdf,
+                pages=pages,
+                structure=coarse,
+                doc_description="Newco Q2 FY27 transcript",
+                doc_id="newco_q2_id",
+                mode="pageindex_local",
+            )
+        self.assertTrue(summary_md.exists())
+        docs = self.reasoner._route_documents("margins and capex", symbol_filter=["NEWCO"])
+        self.assertEqual(len(docs), 1)
+        leaves = [n for n in self.reasoner._get_flat_nodes(docs[0]) if n.get("is_leaf", True)]
+        self.assertGreaterEqual(len(leaves), 4)
+        self.assertLessEqual(max(n["end_index"] - n["start_index"] + 1 for n in leaves), 3)
+        self.assertTrue(json.loads((self.kb_dir / "wiki" / "sources" / "NEWCO_Q2_FY27_Transcript.json").read_text(encoding="utf-8")))
 
     def test_strip_image_markdown_and_qa_continuation(self) -> None:
         from rag.pageindex_tree import _strip_image_markdown
@@ -220,6 +256,85 @@ class TestPageIndexRetrieveStages(unittest.TestCase):
         pages = [c.page_start for c in res.chunks]
         self.assertIn(3, pages)
         self.assertNotIn(1, pages[:1])
+
+    def test_slide_overlap_trim_and_query_centered_snippet(self) -> None:
+        from rag.pageindex_tree import _flatten_tree_nodes, _query_centered_snippet
+
+        slide_tree = [
+            {"node_id": f"000{i}", "title": f"Slide {i + 1}", "start_index": i + 1, "end_index": i + 2}
+            for i in range(5)
+        ]
+        flat_slides = _flatten_tree_nodes(slide_tree, "DECK_PPT")
+        self.assertEqual([(n["start_index"], n["end_index"]) for n in flat_slides[:4]], [(1, 1), (2, 2), (3, 3), (4, 4)])
+
+        # Long page where key metrics appear after 300 chars of header/glyph noise
+        noisy_page = ("J 100 header text " * 25) + "15,727 employees and 40+ manufacturing facilities globally."
+        snip = _query_centered_snippet(noisy_page, ["employees", "manufacturing", "facilities"], max_chars=180)
+        self.assertIn("15,727 employees", snip)
+        self.assertIn("40+ manufacturing facilities", snip)
+
+    def test_split_oversized_nodes_and_quality_gate_and_visual_preservation(self) -> None:
+        from rag.pageindex_enrich import page_needs_visual_repair, split_oversized_nodes
+
+        coarse_tr = [
+            {"node_id": "0001", "title": "Q&A session", "start_index": 9, "end_index": 18, "nodes": []}
+        ]
+        pages = [{"page": p, "content": f"Speaker answer on page {p} about revenue and margins."} for p in range(1, 19)]
+        split_tr = split_oversized_nodes(coarse_tr, pages, doc_type="transcript")
+        self.assertEqual(len(split_tr), 1)
+        self.assertGreaterEqual(len(split_tr[0]["nodes"]), 5)
+        self.assertLessEqual(
+            max(c["end_index"] - c["start_index"] + 1 for c in split_tr[0]["nodes"]),
+            3,
+        )
+
+        # Broken rupee glyph ('J 6,277') and scrambled visual slide must be flagged
+        from rag.pageindex_enrich import repair_broken_rupee_glyphs
+
+        self.assertIn("broken_currency_glyph", page_needs_visual_repair("J 6,277 Cr. Net Worth\nJ 1,468 Cr. Debt"))
+        fixed_rupee = repair_broken_rupee_glyphs("(J in Crore)\nJ 6,277 Cr. Net Worth\nJ 1,468 Cr. Debt")
+        self.assertIn("(₹ in Crore)", fixed_rupee)
+        self.assertIn("₹ 6,277 Cr.", fixed_rupee)
+        self.assertEqual(repair_broken_rupee_glyphs("John paid J 5 yesterday."), "John paid J 5 yesterday.")
+        scrambled = "![image](x.png)\n64.5k\nF31\nF26\n82k\n92k\n132k\n24.4%\n32.3%"
+        self.assertIn("visual_chart_or_table", page_needs_visual_repair(scrambled, has_images=True))
+        self.assertEqual(page_needs_visual_repair("Management reported steady revenue growth across domestic markets this quarter."), [])
+
+        # _make_chunk must preserve [VERIFIED VISUAL TRANSCRIPTION] ahead of raw text truncation
+        upsert_pageindex_document(
+            wiki_root=self.kb_dir,
+            doc_id="visdoc1",
+            doc_name="VIS_PPT_Test",
+            doc_description="Visual transcription priority test",
+            structure=[{"node_id": "0001", "title": "Capacity Slide", "start_index": 1, "end_index": 1}],
+            pages=[{
+                "page": 1,
+                "content": ("scrambled noise " * 350) + "\n\n[VERIFIED VISUAL TRANSCRIPTION]\n- F26 exit: 64.5k\n- F27 exit: 82k\n- F31 exit: 132k",
+            }],
+            file_hash="vishash1",
+            symbol="VIS",
+            filing_type="concall",
+            fiscal_year=2027,
+            quarter="Q2",
+        )
+        res = self.reasoner.retrieve("SUV capacity F27 F31", symbol_filter=["VIS"], top_k=1, use_llm=False)
+        self.assertEqual(len(res.chunks), 1)
+        self.assertIn("[VERIFIED VISUAL TRANSCRIPTION]", res.chunks[0].text)
+        self.assertIn("F27 exit: 82k", res.chunks[0].text)
+
+    def test_full_outline_mode_for_compact_docs(self) -> None:
+        # Both HAL and BEL are <=80 leaves, so Stage-1 must expose ALL non-boilerplate leaves
+        docs = self.reasoner._route_documents("totally unrelated wording xyz", symbol_filter=["HAL", "BEL"])
+        all_nodes = [n for d in docs for n in self.reasoner._get_flat_nodes(d)]
+        cands, _fts, _syms, is_multi, _ov = self.reasoner._select_candidates(
+            "totally unrelated wording xyz",
+            docs,
+            all_nodes,
+            symbol_filter=["HAL", "BEL"],
+            q_toks_list=["unrelated", "wording"],
+        )
+        self.assertTrue(is_multi)
+        self.assertEqual(len(cands), 6)  # all 3 HAL + 3 BEL leaves even with 0 FTS hits!
 
 
 if __name__ == "__main__":

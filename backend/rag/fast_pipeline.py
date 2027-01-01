@@ -33,14 +33,14 @@ Guidelines:
    - Use bullet points and concise GitHub-Flavored Markdown tables for comparisons so multi-company responses remain complete without truncation.
    - Include a "Guidance & Forward Outlook" section ONLY when the provided `[SRC-N]` excerpts actually contain qualitative guidance; otherwise omit it or state briefly that no guidance was found in the retrieved excerpts.
 4. Units, Period Separation & Exact Arithmetic:
-   - Exact Indian unit conversion: **₹1 Crore = ₹10 Million** (`Rs Mn ÷ 10 = Rs Cr`). Whenever a `[UNIT CONVERSION]` line is provided below an excerpt, copy those exact `Cr` values verbatim — NEVER divide by 1,000 and NEVER relabel Mn as Cr.
+   - Exact Indian unit conversion: **₹1 Crore = ₹10 Million** (`Rs Mn ÷ 10 = Rs Cr`). Apply this ONLY to Indian Rupee (`₹`, `Rs`, `INR`) amounts — NEVER apply it to USD (`$`), EUR (`€`), GBP (`£`), or other foreign currencies. Whenever a `[UNIT CONVERSION]` line is provided below an excerpt, copy those exact `Cr` values verbatim — NEVER divide by 1,000 and NEVER relabel Mn as Cr.
    - Copy every decimal digit verbatim from `[SRC-N]` / `[SQL-N]` (e.g., `2,749.79`, not `2,717`). Never invent placeholder estimates.
-   - When an Annual Report table shows both **Standalone** and **Consolidated** columns, ALWAYS use **Consolidated** unless the user explicitly asks for Standalone.
-   - Never substitute a quarterly/half-year figure for an audited full-year FY figure (or vice versa), and never confuse Consolidated PAT with a segment PAT (e.g., Auto PAT).
+   - When an Annual Report table shows both **Standalone** and **Consolidated** columns (or separate Standalone vs Consolidated ratios like ROE/ROCE), ALWAYS use **Consolidated** unless the user explicitly asks for Standalone — NEVER mix a Standalone Retained Earnings, Borrowings, or Equity figure into a Consolidated table/row when a Consolidated value exists in `[SRC-N]` or `[SQL-N]`.
+   - Copy period labels exactly from the source: NEVER substitute a quarterly/half-year figure for an audited full-year FY figure (or vice versa), NEVER label a single-quarter figure as H1 or annualized, and never confuse Consolidated PAT with a segment PAT (e.g., Auto PAT).
    - Before ranking companies by size or ratio, explicitly compare their numeric values in the same unit (e.g., `20,178 Cr > 2,629 Cr > 735 Cr`).
    - Cover ONLY the companies requested in the query; never invent or introduce unrelated tickers/companies.
    - If a question asks for a sum/total across companies and any company's figure is NOT present in `[SRC-N]` / `[SQL-N]`, NEVER fabricate or substitute an estimate — explicitly report which company is missing and give only the subtotal of disclosed figures.
-5. Transparency: If a specific year, ratio, or qualitative detail is missing from the provided data, explicitly state it.
+5. Transparency: Check every `[SRC-N]` excerpt and table thoroughly before stating that a figure is missing. If a specific year, ratio, or qualitative detail is genuinely absent from the provided data, explicitly state it.
 """
 
 _pipeline_instance: Optional[FastRAGPipeline] = None
@@ -80,14 +80,26 @@ def _extract_charts_from_answer(final_answer: str, ticker: Optional[str]) -> Lis
 
 
 def _annotate_million_units(text: str) -> str:
-    """Append deterministic Rs Mn -> Rs Cr conversions when an excerpt reports in millions."""
+    """Append deterministic Rs Mn -> Rs Cr conversions for Indian Rupee millions only.
+
+    Explicitly ignores foreign-currency amounts (USD/$, EUR/€, GBP/£) so values
+    like ``$13.37 million`` are never converted as ``₹1.34 Cr``.
+    """
     if not text:
         return ""
-    explicit_mn = re.findall(r"(?:₹|Rs\.?|INR)?\s*([\d,]+(?:\.\d+)?)\s*(?:Mn|mn|million)\b", text)
+    # Capture optional currency token immediately preceding the number so we can skip USD/EUR/GBP
+    explicit_mn = re.findall(
+        r"((?:US\$|USD|\$|EUR|€|GBP|£|₹|Rs\.?|INR)\s*)?([\d,]+(?:\.\d+)?)\s*(?:Mn|mn|million)\b",
+        text,
+        flags=re.I,
+    )
     table_in_mn = bool(re.search(r"(?:₹|Rs\.?|INR)\s+in\s+millions?", text, re.I))
+    foreign_cur = ("$", "usd", "eur", "€", "gbp", "£")
     seen: set[str] = set()
     conversions: List[str] = []
-    for raw in explicit_mn:
+    for cur_prefix, raw in explicit_mn:
+        if cur_prefix and any(fc in cur_prefix.lower() for fc in foreign_cur):
+            continue
         if raw in seen:
             continue
         try:
@@ -135,7 +147,14 @@ class FastRAGPipeline:
         year: Optional[int] = None,
     ) -> Tuple[str, List[RetrievedChunk]]:
         try:
-            eff_top_k = min(28, max(14, len(ticker_list) * 7)) if len(ticker_list) >= 2 else 10
+            if len(ticker_list) >= 2:
+                eff_top_k = (
+                    min(28, max(18, len(ticker_list) * 9))
+                    if doc_type == "annual_report"
+                    else min(28, max(14, len(ticker_list) * 7))
+                )
+            else:
+                eff_top_k = 14 if doc_type == "annual_report" else 12
             retrieve_kwargs: Dict[str, Any] = {
                 "query": query,
                 "symbol_filter": ticker_list if ticker_list else None,
@@ -149,9 +168,15 @@ class FastRAGPipeline:
             if not chunks:
                 return "No relevant documents found matching your query.", []
 
-            max_chars = 56000 if len(ticker_list) >= 2 else 28000
+            max_chars = (
+                76000
+                if len(ticker_list) >= 2
+                else (52000 if doc_type == "annual_report" else 36000)
+            )
             output = f"Document Search Results for {ticker_list}:\n\n"
-            for i, chunk in enumerate(chunks, 1):
+            kept_chunks: List[RetrievedChunk] = []
+            for chunk in chunks:
+                idx = len(kept_chunks) + 1
                 c_sym = chunk.symbol or "Unknown"
                 c_doc_type = chunk.doc_type or "Unknown"
                 c_year = chunk.year or "Unknown"
@@ -160,14 +185,15 @@ class FastRAGPipeline:
                 clean_text = _strip_image_markdown(chunk.text)
                 unit_note = _annotate_million_units(clean_text)
                 chunk_text = (
-                    f"[SRC-{i}] ({c_sym} - {c_doc_type} - FY{c_year} - Page {page} - Heading: {c_heading}) ---\n"
+                    f"[SRC-{idx}] ({c_sym} - {c_doc_type} - FY{c_year} - Page {page} - Heading: {c_heading}) ---\n"
                     f"{clean_text}\n{unit_note}\n"
                 )
                 if len(output) + len(chunk_text) > max_chars:
-                    break
+                    continue
                 output += chunk_text
+                kept_chunks.append(chunk)
 
-            return output, chunks
+            return output, kept_chunks
         except Exception as exc:
             log.error(f"[fast_pipeline] Doc retrieval error: {exc}")
             return f"Error retrieving documents: {exc}", []

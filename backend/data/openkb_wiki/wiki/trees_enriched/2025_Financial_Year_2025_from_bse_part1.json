@@ -1,0 +1,136 @@
+{
+  "doc_name": "2025_Financial_Year_2025_from_bse_part1",
+  "file_hash": "75dc8d7d109a909bf2dd4ddd7684f5fedcc012e304a54c1ecb5f4282c1e7ea31",
+  "prompt_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "items": {
+    "0000": {
+      "title": "Annual Report Preface and Strategic Vision",
+      "summary": "The report outlines Apollo Micro Systems' commitment to growth through strategic alliances and acquisitions, aiming to bolster India's defence and aerospace capabilities."
+    },
+    "0002": {
+      "title": "Company History and Operational Milestones",
+      "summary": "Founded in 1985, AMS provides mission-critical electronic solutions for defence and aerospace. Key milestones include achieving INR 1 bn turnover and listing on NSE/BSE."
+    },
+    "0003": {
+      "title": "Chairman’s Message on Strategic Growth",
+      "summary": "The Chairman highlights the acquisition of IDL Explosives Limited as a key move to integrate electronics, explosive filling, and assembly within the defence value chain."
+    },
+    "0004": {
+      "title": "Managing Director’s Strategic Outlook",
+      "summary": "The MD emphasizes the necessity of 'Atmanirbharta' (self-reliance) in defence, focusing on indigenous innovation and resilient partnerships to meet national security goals."
+    },
+    "0005": {
+      "title": "Financial Performance and Operational Metrics",
+      "summary": "FY25 revenue growth was driven by a strong order book and product transitions. Key metrics include EBITDA growth and consistent operational performance across fiscal years."
+    },
+    "0006": {
+      "title": "Defence and Aerospace Product Offerings",
+      "summary": "AMS provides solutions across missile, naval, and ground defence, alongside avionics, space systems, and munitions, focusing on precision technology and system reliability."
+    },
+    "0007": {
+      "title": "Strategic Acquisitions and Vertical Integration",
+      "summary": "The acquisition of IDL Explosives Ltd. via Apollo Defence Industries aims to achieve vertical integration, reduce manufacturing costs, and utilize significant land banks."
+    },
+    "0008": {
+      "title": "Operating Environment and Policy Tailwinds",
+      "summary": "The company benefits from government initiatives like Positive Indigenisation Lists, positioning itself as a Tier-1 supplier in high-barrier, mission-critical defence domains."
+    },
+    "0009": {
+      "title": "Competitive Advantages and Market Positioning",
+      "summary": "AMS leverages integrated growth, technological strength, and strategic diversification to maintain its position as a trusted supplier in the evolving defence landscape."
+    },
+    "0010": {
+      "title": "Value Delivery and Capital Allocation Strategy",
+      "summary": "The company utilizes internal and external funding for R&D and facility expansion, supported by a multidisciplinary workforce and a focus on long-term value creation."
+    },
+    "0011": {
+      "title": "R&D Governance and Innovation Initiatives",
+      "summary": "R&D focuses on embedded hardware and software for aerospace and naval systems. AMS is a recognized partner for Bharat Electronics and Bharat Dynamics."
+    },
+    "0012": {
+      "title": "Manufacturing Infrastructure and Supply Chain",
+      "summary": "AMS operates facilities in Mallapur and Adibatla. Procurement strategies focus on mitigating risks in semiconductor and electronics supply chains."
+    },
+    "0013": {
+      "title": "Workforce Engagement and ESG Commitment",
+      "summary": "The company prioritizes employee retention, safety, and wellbeing while integrating ESG practices to minimize carbon footprints and promote resource efficiency."
+    },
+    "0014": {
+      "title": "Environmental Initiatives and Risk Mitigation",
+      "summary": "Environmental efforts include efficient logistics, waste recycling, and urban forest development to manage hazardous waste and energy usage risks."
+    },
+    "0015": {
+      "title": "Social Responsibility and Community Impact",
+      "summary": "Corporate citizenship initiatives in FY25 were designed to create tangible value for local communities through targeted, measurable social programs."
+    },
+    "0016": {
+      "title": "Governance Framework and Board Oversight",
+      "summary": "Governance is managed by the Board and committees including Audit, Risk Management, and CSR, ensuring transparency, ethical conduct, and regulatory compliance."
+    },
+    "0017": {
+      "title": "Board Governance and Leadership Structure",
+      "summary": "Outlines the company's governance framework led by the Board of Directors. Profiles Whole-time Director Krishna Sai Kumar Addepalli and lists key leadership team members including the CFO and various Presidents."
+    },
+    "0018": {
+      "title": "Leadership Team and Global Economic Overview",
+      "summary": "Lists key management personnel including the CFO and heads of special projects. Provides a global economic summary noting 3.3% growth in 2024 amid geopolitical tensions and trade disruptions."
+    },
+    "0020.p00": {
+      "title": "Global and Indian Economic Performance",
+      "summary": "Reports 3.3% global growth and 6.5% Indian GDP growth for FY2024-25. Highlights the resilience of India's economy and the strategic importance of the electronics and defense manufacturing sectors."
+    },
+    "0020.p01": {
+      "title": "Defense Industry Initiatives and Collaboration",
+      "summary": "Discusses the Partnership for Indo-Pacific Industrial Resilience (PIPIR) and supply chain diversification. Mentions government-led Positive Indigenisation Lists to boost domestic defense production."
+    },
+    "0020.p02": {
+      "title": "Defense Exports and Space Sector Growth",
+      "summary": "Targets ₹50,000 crore in defense exports by FY2029. Notes a 138.93% increase in India's space budget to ₹13,416 crores, reflecting a strategic push into space-based technology and satellite communications."
+    },
+    "0020.p03": {
+      "title": "Company Performance and Strategic Outlook",
+      "summary": "AMS reported FY25 EBITDA of ₹12,921 lakhs (up 54% YoY) with a 23.27% margin. Strategy focuses on R&D and transitioning to a global Original Equipment Manufacturer (OEM) for defense and strategic electronics."
+    },
+    "0021.p00": {
+      "title": "28th Annual General Meeting Notice",
+      "summary": "Formal notice for the 28th AGM scheduled for September 16, 2025, via video conferencing. Includes the appointment of G H Reddy & Associates as cost auditors for FY2026."
+    },
+    "0021.p01": {
+      "title": "AGM Procedures and Dividend Record Date",
+      "summary": "Details virtual meeting protocols and sets September 9, 2025, as the record date for dividend entitlement for the financial year ended March 31, 2025."
+    },
+    "0021.p02": {
+      "title": "E-Voting and Virtual Meeting Guidelines",
+      "summary": "Provides instructions for shareholder participation in the virtual AGM and remote e-voting. Notes tax implications on dividend income per the Finance Act 2020."
+    },
+    "0021.p03": {
+      "title": "Shareholder E-Voting Login Instructions",
+      "summary": "Outlines technical login procedures for NSDL and CDSL demat account holders to access e-voting and virtual meeting platforms for the AGM."
+    },
+    "0021.p04": {
+      "title": "Director Re-appointment and Meeting Access",
+      "summary": "Provides details for the re-appointment of Director Kavya Gorla and clarifies that shareholders who vote remotely are eligible to attend but not vote at the AGM."
+    },
+    "0021.p05": {
+      "title": "Related Party Transactions and Special Resolutions",
+      "summary": "Lists proposed related party transactions with entities like Apollo Defence Industries and Apollo Strategic Technologies, recommending shareholder approval via special resolutions."
+    },
+    "0022.p00": {
+      "title": "Financial Results and Credit Ratings",
+      "summary": "Reports FY25 EBITDA of ₹13,326.72 lakhs and PBT of ₹8,380.43 lakhs. Discloses a total line of credit of ₹393.50 crores with ACUITE BBB (Stable) long-term and A3+ short-term ratings."
+    },
+    "0022.p01": {
+      "title": "Share Capital and CSR Policy",
+      "summary": "Details equity share allotments from warrant conversions and confirms the Board's adoption of the CSR policy as recommended by the CSR Committee."
+    },
+    "0022.p02": {
+      "title": "Regulatory Compliance and R&D Progress",
+      "summary": "Addresses regulatory filings and the acquisition of Apollo Strategic Technologies as a step-down subsidiary. Highlights R&D progress in torpedo homing systems and electromechanical actuators."
+    },
+    "0022.p03": {
+      "title": "Independent Director Performance and Proficiency",
+      "summary": "Independent Directors reviewed Board performance on March 25, 2025, expressing satisfaction. Confirms compliance with IICA data bank registration requirements for independent directors."
+    }
+  }
+}

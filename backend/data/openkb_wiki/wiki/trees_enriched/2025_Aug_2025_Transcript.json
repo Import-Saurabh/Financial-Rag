@@ -1,0 +1,64 @@
+{
+  "doc_name": "2025_Aug_2025_Transcript",
+  "file_hash": "5d37ec43edf8feac1bb37da1e7fe2e41628dc5c1d360e04b3a74753715c23f66",
+  "prompt_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "items": {
+    "0000": {
+      "title": "Earnings Call Regulatory Filing",
+      "summary": "Formal filing of the Q1 FY26 earnings conference call transcript held on August 04, 2025, pursuant to SEBI Listing Obligations and Disclosure Requirements."
+    },
+    "0002": {
+      "title": "Management Team Participants",
+      "summary": "The call featured Baddam Karunakar Reddy (Managing Director), Sai Kumar (Whole-time Director, Operations), and Sudarshan (CFO)."
+    },
+    "0003": {
+      "title": "Conference Call Logistics",
+      "summary": "The Q1 FY26 earnings call was hosted by ICICI Securities Ltd, conducted in listen-only mode with a scheduled Q&A session."
+    },
+    "0004": {
+      "title": "Financial Performance and Export Milestone",
+      "summary": "PAT margin improved 400 bps YoY to 13% in Q1 FY26. The company secured its maiden export order valued at $13.37 million."
+    },
+    "0005.p00": {
+      "title": "QRSAM and MIGM Order Outlook",
+      "summary": "Management discussed supply contributions for QRSAM and MIGM programs, noting expectations for orders from BDL and BEL."
+    },
+    "0005.p01": {
+      "title": "Defense Order Execution Strategy",
+      "summary": "The company prepares for orders via budgetary offers before formal receipt. Management declined to comment on GOCL due to its listed status."
+    },
+    "0005.p02": {
+      "title": "Project Kusha Development Timeline",
+      "summary": "Project Kusha development is expected to span two years before moving to the production phase, involving four distinct missile variants."
+    },
+    "0005.p03": {
+      "title": "MPATGM and Missile Program Participation",
+      "summary": "Apollo is supplying critical subsystems for the MPATGM program and maintains a presence in nearly every major Indian missile program."
+    },
+    "0005.p04": {
+      "title": "Export Product Development Strategy",
+      "summary": "The company is developing mature products for export, including mines, aerial/submarine bombs, and kamikaze boats, despite challenging entry barriers."
+    },
+    "0005.p05": {
+      "title": "Mine Inventory and Sensitive Disclosures",
+      "summary": "Management clarified that mine orders are not linked to shipbuilding and declined to disclose sensitive inventory distribution details."
+    },
+    "0005.p06": {
+      "title": "Defense Order Pipeline Expectations",
+      "summary": "The company expects orders from BEL and BDL before December, following recent consultations with the defense secretary and DRDO."
+    },
+    "0005.p07": {
+      "title": "Defense Drone Manufacturing Capabilities",
+      "summary": "Management confirmed the company is focused on defense-grade drones rather than commercial drone segments."
+    },
+    "0005.p08": {
+      "title": "Technology Development and RF Projects",
+      "summary": "The company is initiating development of sensitive RF technologies in the current financial year while managing working capital cycles for order execution."
+    },
+    "0006": {
+      "title": "Closing Remarks and Future Outlook",
+      "summary": "Management concluded the call by reiterating their commitment to developing new RF technologies and keeping investors updated on progress."
+    }
+  }
+}

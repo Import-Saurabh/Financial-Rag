@@ -1,0 +1,156 @@
+{
+  "doc_name": "2025_Financial_Year_2025_from_bse_part2",
+  "file_hash": "86547d640abf12a8a4ba3ac98268c818354abfbd004b4a038afe733801fb7730",
+  "prompt_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "items": {
+    "0000.p00": {
+      "title": "Statutory Auditor Appointment and Governance",
+      "summary": "Details the appointment of Statutory Auditors until 2027 with FY 2024-25 remuneration of ₹13 Lakhs. Confirms compliance with SEBI regulations and reports zero cases under the Sexual Harassment Act."
+    },
+    "0000.p01": {
+      "title": "Dividend Payouts and CSR Policy",
+      "summary": "Lists unclaimed dividend transfer dates to IEPF for FY 2018-2021 and outlines the company's CSR policy framework under Schedule VII of the Companies Act, 2013."
+    },
+    "0001": {
+      "title": "CSR Expenditure and Secretarial Audit",
+      "summary": "Reports CSR obligation of ₹63.06 Lakhs for the year. Introduces the Secretarial Audit Report for FY 2025 pursuant to Section 204(1) of the Companies Act."
+    },
+    "0002": {
+      "title": "Secretarial Audit and Subsidiary Disclosures",
+      "summary": "Covers the Secretarial Audit Report for Apollo Micro Systems and provides the framework for disclosing subsidiary financial statements under Form AOC-1."
+    },
+    "0003": {
+      "title": "Subsidiary and Step-Down Subsidiary Details",
+      "summary": "Lists Ananya SIP RF Technologies as a subsidiary and Apollo Strategic Technologies as a step-down subsidiary, including their respective incorporation and accounting start dates."
+    },
+    "0004": {
+      "title": "Related Party Transactions and Remuneration",
+      "summary": "Confirms no non-arm's length transactions occurred. Discloses remuneration of ₹11.08 Lakhs paid to the Company Secretary and ongoing transactions with Ananya SIP RF Technologies."
+    },
+    "0005": {
+      "title": "Dividend Distribution Policy Framework",
+      "summary": "Outlines internal and external factors influencing dividend decisions, including infrastructure needs, economic environment, and competitor payout trends."
+    },
+    "0006": {
+      "title": "ESOS 2018 Scheme Disclosures",
+      "summary": "Reports no new disclosures or share exercises under the ESOS-2018 scheme for FY 2025. Provides administrative details for the Apollo Employees Foundation trust."
+    },
+    "0007": {
+      "title": "Director and Key Managerial Personnel Remuneration",
+      "summary": "Details remuneration ratios for Directors and KMPs, noting Managing Director Karunakar Reddy Baddam's ratio at 77.83 and CFO Sudarshan Chiluveru's 38.36% increase."
+    },
+    "0009.p00": {
+      "title": "Corporate Governance and Board Composition",
+      "summary": "Details the company's corporate governance philosophy and board composition, including director appointments and committee memberships across other public companies."
+    },
+    "0009.p01": {
+      "title": "Board Meeting Attendance and Expertise",
+      "summary": "Provides attendance records for board meetings held between May 2024 and March 2025 and maps director expertise across leadership, finance, and technology."
+    },
+    "0010.p00": {
+      "title": "Board Committees and Audit Oversight",
+      "summary": "Defines the roles of the Audit Committee in reviewing financial statements and fund utilization, and lists the composition of the Nomination & Remuneration Committee."
+    },
+    "0010.p01": {
+      "title": "Stakeholder, Risk, and Executive Committees",
+      "summary": "Details the scope of the Stakeholders' Relationship Committee, Risk Management Committee, and Executive Committee, including meeting oversight by the Company Secretary."
+    },
+    "0011": {
+      "title": "Securities Allotment Committee and Remuneration",
+      "summary": "Notes the constitution of the Securities Allotment Committee and provides a breakdown of director remuneration for FY 2025."
+    },
+    "0012": {
+      "title": "Director Remuneration and Sitting Fees",
+      "summary": "Provides a detailed table of remuneration and sitting fees for Independent and Non-Executive Directors for the financial year ended March 31, 2025."
+    },
+    "0013": {
+      "title": "Director Compensation and Code of Conduct",
+      "summary": "Confirms total director remuneration of ₹234.33 Lakhs, notes no severance fees or stock options granted, and affirms compliance with SEBI Code of Conduct."
+    },
+    "0014": {
+      "title": "General Body Meetings and Resolutions",
+      "summary": "Details the dates and venues for AGMs and EGMs held between 2022 and 2024, including special resolutions passed regarding security creation, loans, guarantees, and investments under the Companies Act, 2013."
+    },
+    "0015": {
+      "title": "EGM Resolutions and Share Capital Changes",
+      "summary": "Lists special resolutions from 2024 and 2025, including authorization for loans, security creation, increase in authorized share capital, and preferential issuance of equity shares and convertible warrants."
+    },
+    "0016": {
+      "title": "Registered Office and Operational Risks",
+      "summary": "Provides the registered office address in Telangana, confirms ISIN details post-stock split, and notes exposure to foreign currency risk from component imports and motherboard exports without hedging."
+    },
+    "0018": {
+      "title": "Corporate Governance Compliance Certificate",
+      "summary": "Contains the formal certificate of compliance with SEBI Listing Regulations for the year ended March 31, 2025, and the CFO certification regarding financial statement accuracy and internal controls."
+    },
+    "0019": {
+      "title": "CFO Certification on Financial Integrity",
+      "summary": "The CFO certifies that financial statements for FY 2025 are accurate, free of fraud, and compliant with accounting standards, while affirming responsibility for maintaining effective internal financial controls."
+    },
+    "0020": {
+      "title": "Corporate Identity and Contact Information",
+      "summary": "Provides key corporate data including CIN, registered office address, website, stock exchange listings (BSE/NSE), paid-up capital of Rs. 30.65 crore, and contact details for BRSR reporting queries."
+    },
+    "0021.p00": {
+      "title": "Risk Management and Related Party Policies",
+      "summary": "Outlines policies on foreign currency and commodity price risks, confirms no related party transactions with 10%+ shareholders, and notes the existence of a voluntary Risk Management Committee."
+    },
+    "0021.p01": {
+      "title": "Governance Compliance and Policy Disclosures",
+      "summary": "Confirms compliance with SEBI regulations regarding board committees, details equity shares in suspense accounts, and references workplace sexual harassment policies and subsidiary agreements."
+    },
+    "0022": {
+      "title": "Corporate Governance Compliance Certificate",
+      "summary": "Formal audit certificate confirming the company's adherence to SEBI Listing Obligations and Disclosure Requirements for the financial year ending March 31, 2025."
+    },
+    "0023": {
+      "title": "CFO Certification of Financial Statements",
+      "summary": "CFO attestation confirming the fairness of financial statements, absence of fraudulent transactions, and the effectiveness of internal control systems for the fiscal year 2025."
+    },
+    "0024.p00": {
+      "title": "Business Activities and Employee Demographics",
+      "summary": "Identifies the company's primary business as the manufacture of electronic components and communication equipment, accounting for 100% of turnover."
+    },
+    "0024.p01": {
+      "title": "CSR Applicability and Material Business Risks",
+      "summary": "Confirms CSR applicability based on a turnover of Rs. 562.07 crore and net worth of Rs. 608.62 crore, while identifying data privacy and cyber security as material business risks."
+    },
+    "0024.p02": {
+      "title": "ESG Management and NGRBC Principles",
+      "summary": "Outlines the company's commitment to National Guidelines on Responsible Business Conduct (NGRBC) and ongoing efforts to align governance practices with ESG targets."
+    },
+    "0024.p03": {
+      "title": "Regulatory Compliance and Conflict of Interest",
+      "summary": "Reports nil complaints regarding conflict of interest for directors or KMPs for FY 2024-25 and FY 2023-24, and outlines the framework for disclosing regulatory fines or penalties."
+    },
+    "0024.p04": {
+      "title": "Employee Well-being and Retirement Benefits",
+      "summary": "Details employee welfare measures including health and accident insurance, maternity/paternity benefits, and the status of retirement benefit contributions for the current and previous fiscal years."
+    },
+    "0024.p05": {
+      "title": "Health, Safety, and Stakeholder Engagement",
+      "summary": "Confirms implementation of an occupational health and safety management system across company facilities and reports zero pending complaints regarding working conditions or health and safety."
+    },
+    "0024.p06": {
+      "title": "Human Rights, Remuneration, and POSH Compliance",
+      "summary": "Details median remuneration across board and employee categories for FY24-25 vs FY23-24. Includes reporting on human rights training and POSH Act complaint status."
+    },
+    "0024.p07": {
+      "title": "Energy, Water Consumption, and Emission Metrics",
+      "summary": "Reports non-renewable electricity consumption of 787,512.89 units, water usage of 2686.73 kilolitres, and confirms zero VOC or hazardous air pollutant emissions."
+    },
+    "0024.p08": {
+      "title": "Waste Management and Policy Advocacy",
+      "summary": "Confirms negligible plastic and e-waste generation, no operations in ecologically sensitive areas, and maintains two affiliations with trade and industry associations."
+    },
+    "0024.p09": {
+      "title": "Rehabilitation, Consumer Grievances, and Regulatory Compliance",
+      "summary": "States no ongoing Rehabilitation and Resettlement projects and confirms no incidents regarding advertising, data privacy, or product recalls requiring corrective action."
+    },
+    "0025": {
+      "title": "Standalone Financial Statements and Auditor Report",
+      "summary": "Presents the Independent Auditor's Report for Apollo Micro Systems Limited for the fiscal year ending March 31, 2025, covering balance sheets and cash flow statements."
+    }
+  }
+}

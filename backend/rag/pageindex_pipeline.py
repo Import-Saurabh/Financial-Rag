@@ -361,11 +361,113 @@ def _persist_pageindex_artifacts(
     doc_description: str,
     doc_id: str,
     mode: str,
+    auto_enrich: Optional[bool] = None,
 ) -> Path:
-    """Normalize ``pageindex.db`` entry and write ``wiki/sources`` & ``wiki/summaries``."""
+    """Normalize ``pageindex.db`` entry and write ``wiki/sources`` & ``wiki/summaries``.
+
+    When ``PAGEINDEX_AUTO_ENRICH`` is enabled (default ``1``), automatically runs
+    the full V7 enrichment stack once per uploaded document (fail-open so uploads
+    never break if Gemini is unavailable or rate-limited):
+      1. Quality-gated Vision repair on broken currency glyphs / chart slides.
+      2. Fine leaf splitting (<=3 pp concalls/PPTs, <=4 pp ARs) + slide overlap trim.
+      3. One-time batched Gemini Flash-Lite leaf titles & dense factual summaries.
+      4. Offline ``all-MiniLM-L6-v2`` dense embeddings for large AR trees (>80 leaves).
+    """
     sym = (symbol or "GENERAL").upper()
     summaries_dir = wiki_root / "wiki" / "summaries"
     summaries_dir.mkdir(parents=True, exist_ok=True)
+
+    from rag.pageindex_tree import _flatten_tree_nodes, upsert_pageindex_document
+
+    file_bytes = staged_path.read_bytes() if staged_path.exists() else json.dumps(pages).encode("utf-8")
+    file_hash = hashlib.sha256(file_bytes).hexdigest()
+
+    should_enrich = (
+        auto_enrich
+        if auto_enrich is not None
+        else os.getenv("PAGEINDEX_AUTO_ENRICH", "1").strip().lower() not in ("0", "false", "no")
+    )
+    if should_enrich and pages:
+        try:
+            from rag.pageindex_enrich import (
+                NodeEmbeddingIndex,
+                detect_source_subtype,
+                repair_flagged_pages_vision,
+                split_oversized_nodes,
+                summarize_leaves_with_gemini,
+            )
+
+            enrich_model = os.getenv("PAGEINDEX_ENRICH_MODEL", "gemini-3.1-flash-lite").strip() or "gemini-3.1-flash-lite"
+            max_vis = int(os.getenv("PAGEINDEX_MAX_VISION_PAGES", "20"))
+            subtype = detect_source_subtype(doc_name, doc_type, pages)
+            api_key = os.getenv("GEMINI_API_KEY", "").strip()
+
+            if api_key and staged_path.exists() and staged_path.suffix.lower() == ".pdf" and max_vis > 0:
+                try:
+                    repaired = repair_flagged_pages_vision(
+                        doc_name,
+                        pages,
+                        pdf_path=staged_path,
+                        api_key=api_key,
+                        model=enrich_model,
+                        file_hash=file_hash,
+                        cache_dir=wiki_root / "wiki" / "page_repairs",
+                        max_pages=max_vis,
+                    )
+                    if repaired:
+                        log.info(f"[pageindex_pipeline] Auto vision-repaired {repaired} page(s) for {doc_name}")
+                except Exception as vis_exc:
+                    log.warning(f"[pageindex_pipeline] Auto vision repair skipped for {doc_name}: {vis_exc}")
+
+            # Deterministic fallback for any page with broken Rupee 'J' glyphs not covered by Vision
+            from rag.pageindex_enrich import repair_broken_rupee_glyphs
+
+            glyph_fixed = 0
+            for p_obj in pages:
+                raw_c = str(p_obj.get("content", "") or "")
+                if "[VERIFIED VISUAL TRANSCRIPTION]" in raw_c:
+                    continue
+                fixed_c = repair_broken_rupee_glyphs(raw_c)
+                if fixed_c != raw_c:
+                    p_obj["content"] = fixed_c
+                    glyph_fixed += 1
+            if glyph_fixed:
+                log.info(f"[pageindex_pipeline] Repaired broken currency glyphs on {glyph_fixed} page(s) for {doc_name}")
+
+            if structure:
+                structure = split_oversized_nodes(structure, pages, doc_type=subtype)
+            if api_key and structure:
+                try:
+                    summarized = summarize_leaves_with_gemini(
+                        doc_name,
+                        structure,
+                        pages,
+                        api_key=api_key,
+                        model=enrich_model,
+                        file_hash=file_hash,
+                        cache_dir=wiki_root / "wiki" / "trees_enriched",
+                    )
+                    if summarized:
+                        log.info(f"[pageindex_pipeline] Auto summarized {summarized} leaf node(s) for {doc_name}")
+                except Exception as sum_exc:
+                    log.warning(f"[pageindex_pipeline] Auto leaf summarization skipped for {doc_name}: {sum_exc}")
+
+            # Refresh content hash if pages were enriched by Vision repair
+            file_hash = hashlib.sha256(
+                json.dumps({"base": file_hash, "n_struct": len(structure)}, sort_keys=True).encode("utf-8")
+                + json.dumps(pages, ensure_ascii=False).encode("utf-8")
+            ).hexdigest()
+
+            if structure:
+                try:
+                    flat_all = _flatten_tree_nodes(structure, doc_name)
+                    leaves = [n for n in flat_all if n.get("is_leaf", True)]
+                    if len(leaves) > 80:
+                        NodeEmbeddingIndex(wiki_root / ".openkb").ensure_doc(doc_name, file_hash, leaves)
+                except Exception as emb_exc:
+                    log.warning(f"[pageindex_pipeline] Auto dense embedding skipped for {doc_name}: {emb_exc}")
+        except Exception as enr_exc:
+            log.warning(f"[pageindex_pipeline] Auto enrichment skipped for {doc_name}: {enr_exc}")
 
     tagged_desc = doc_description.strip()
     if f"[SYMBOL: {sym}]" not in tagged_desc:
@@ -374,11 +476,6 @@ def _persist_pageindex_artifacts(
             if tagged_desc
             else f"[SYMBOL: {sym}] {doc_name} ({doc_type.replace('_', ' ')}, {len(pages)} pages)"
         )
-
-    from rag.pageindex_tree import upsert_pageindex_document
-
-    file_bytes = staged_path.read_bytes() if staged_path.exists() else json.dumps(pages).encode("utf-8")
-    file_hash = hashlib.sha256(file_bytes).hexdigest()
 
     upsert_pageindex_document(
         wiki_root=wiki_root,

@@ -1,0 +1,240 @@
+{
+  "doc_name": "M&M_M_M_Nov_2026_PPT_4ec67a",
+  "file_hash": "88b033f21efcac86187d6f8263a88c6897e599f95bf8cef712958ef9b36254be",
+  "prompt_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "items": {
+    "0001": {
+      "title": "Analyst & Press Meet Forward-Looking Statement",
+      "summary": "Dr. Anish Shah presents the company's growth prospects, noting that forward-looking statements involve inherent risks and uncertainties that may cause actual results to differ."
+    },
+    "0002": {
+      "title": "Key Performance Messages and Growth Targets",
+      "summary": "The company reports strong Q2 performance with 25% revenue and PAT growth, an annualized RoE of 21%, and strategic goals to scale businesses 5x to 25x this decade."
+    },
+    "0003": {
+      "title": "Consolidated Financial Results Q2 F27",
+      "summary": "Consolidated revenue reached Rs 57,553 cr (up 25%) and PAT reached Rs 4,588 cr (up 25%) in Q2 F27, with YTD revenue at Rs 1,15,741 cr and YTD PAT at Rs 10,042 cr."
+    },
+    "0004": {
+      "title": "Business Segment Performance and Growth Drivers",
+      "summary": "Performance varied by segment: Auto PAT grew 55%, TechM 33%, and MMFSL 61%, while Farm PAT declined 9% due to volume and commodity inflation. Growth Gems saw 3x growth."
+    },
+    "0005": {
+      "title": "EPS and RoE Delivery Commitments",
+      "summary": "The company demonstrates consistent delivery with EPS growing to 89.5 Rs in H1 F27 and annualized RoE reaching 21.0%, exceeding the 15-20% target range."
+    },
+    "0006": {
+      "title": "Auto and Farm Resilience Strategies",
+      "summary": "Auto and Farm segments face commodity inflation and supply chain constraints; strategies include capacity expansion (27% by F27), product refreshes, and accelerated exports."
+    },
+    "0007": {
+      "title": "Margin Pressure Mitigation and Outlook",
+      "summary": "Management expects strong Auto and Farm margins despite inflationary headwinds, utilizing price increases (5% Auto, 4% Farm) and operating leverage to offset costs."
+    },
+    "0008": {
+      "title": "TechM, Growth Gems, and Finance Resilience",
+      "summary": "TechM grew PAT 33% via deal wins, while Mahindra Finance grew 61% with improved ROA of 2.3%. Growth Gems achieved 3x PAT growth through digital-first channels."
+    },
+    "0009": {
+      "title": "Auto Segment Growth Vectors and Capacity",
+      "summary": "Auto aims for 8x+ revenue growth by F30, leveraging SUV and EV leadership (32.3% eSUV market share) and global expansion, with capacity reaching 132k by F31."
+    },
+    "0010": {
+      "title": "Farm Segment Growth and Technology Ecosystem",
+      "summary": "Farm segment targets 3x growth by F30, focusing on domestic leadership (43.4% market share), international expansion, and scaling the Krish-e technology ecosystem."
+    },
+    "0011": {
+      "title": "Financial Services Growth and Digital Strategy",
+      "summary": "Financial Services targets 4-5x AUM growth by F30, utilizing AI-driven loan processing (75% via Samur.AI) and a diversified portfolio including a mortgage platform."
+    },
+    "0012": {
+      "title": "Trucks and Buses Market Strategy",
+      "summary": "The segment targets top 3 status in ILCV trucks and buses, focusing on new product launches like BLAZO i-TRK and synergy savings from the SML-MTB merger."
+    },
+    "0013": {
+      "title": "Last Mile Mobility Electrification Goals",
+      "summary": "Last Mile Mobility targets 25x growth by F30, aiming for 50% electrification and #1 e-CV status, with current E-3W market share at 37.6%."
+    },
+    "0014": {
+      "title": "Lifespaces Pre-sales and GDV Pipeline",
+      "summary": "Lifespaces targets 14x growth in pre-sales by F30, supported by a 50k cr. cumulative GDV pipeline and strong H1 F27 pre-sales of 2k cr."
+    },
+    "0015": {
+      "title": "Aerospace Growth and Order Book",
+      "summary": "Aerospace targets 50x growth in deal wins by F30, supported by an 11,500 cr. order book and new partnerships with Embraer and other global customers."
+    },
+    "0016": {
+      "title": "Summary of Long-term Business Aspirations",
+      "summary": "Consolidated view of F20-F30 growth aspirations across all business units, ranging from 3x for Farm to 50x for Aerospace deal wins."
+    },
+    "0017": {
+      "title": "Strategic Growth and Execution Potential",
+      "summary": "Outlines the company's strategic framework, emphasizing a strong right to win, market-leading returns, and the capability to execute on new opportunities."
+    },
+    "0018": {
+      "title": "Quarterly Performance and Growth Outlook",
+      "summary": "Reports strong Q2 performance with 25% revenue and PAT growth, 21% annualized RoE, and a strategic goal to scale businesses 5x-25x this decade."
+    },
+    "0019": {
+      "title": "Q2 F27 Automotive and Farm Conference",
+      "summary": "Introduction to the Q2 F27 Analyst and Investor Conference for the Automotive and Farm sectors, led by CEO Rajesh Jejurikar."
+    },
+    "0020": {
+      "title": "Farm Equipment Sector Performance Highlights",
+      "summary": "Farm sector highlights for Q2/H1 F27 showing 274k volumes (up 6% YoY) and a 43.4% market share, reflecting a 150 bps YoY increase."
+    },
+    "0021": {
+      "title": "Farm Equipment Volume and Market Share",
+      "summary": "Details farm equipment performance including Gromax, noting 274k volumes and a 43.4% market share, with H1 volumes reaching 116k."
+    },
+    "0022": {
+      "title": "Domestic Farm Market Share and Machinery Revenue",
+      "summary": "Shows domestic tractor market share growth to 43.4% in H1 F27 and farm machinery revenue reaching Rs 345 cr in Q2 F27."
+    },
+    "0023": {
+      "title": "Farm Machinery Revenue Growth",
+      "summary": "Reports farm machinery revenue growth of 30% and 5% across periods, including contributions from MITRA."
+    },
+    "0024": {
+      "title": "Farm Consolidated Financials and Margins",
+      "summary": "Provides a breakdown of Q2 F27 revenue and PBIT across core tractors, international subsidiaries, and other farm segments, noting a 20 bps QoQ margin improvement."
+    },
+    "0025": {
+      "title": "Core Tractor PBIT Margin Analysis",
+      "summary": "Reports a 17.6% PBIT margin for the core tractor business in Q2 F27, maintaining robustness despite commodity price volatility."
+    },
+    "0026": {
+      "title": "Core Tractor Margin and Industry Growth Trends",
+      "summary": "Tracks historical industry growth and core tractor PBIT margins from F19 to Q2 F27, highlighting resilience during market volatility."
+    },
+    "0027": {
+      "title": "Farm Consolidated Financial Performance",
+      "summary": "Summarizes Q2 F27 farm consolidated financials, showing revenue of Rs 10,225 cr and PAT of Rs 1,053 cr, reflecting year-over-year declines."
+    },
+    "0028": {
+      "title": "Subsidiary Restructuring and Loss Reduction",
+      "summary": "Details the exit and restructuring of international subsidiaries (Sampo, Erkunt, MAM) to optimize capital allocation and reduce losses in F27."
+    },
+    "0029": {
+      "title": "Global Farm Subsidiary Market Performance",
+      "summary": "Analyzes market share trends in MAgNA, Brazil, and Turkey, noting industry declines of 15-36% in H1 F27 due to liquidity and environmental factors."
+    },
+    "0030": {
+      "title": "F27 Industry Outlook and Monsoon Impact",
+      "summary": "Downgrades F27 industry outlook to flattish due to monsoon deficits, reservoir storage depletion, and increased yield risks in key states like Maharashtra and Karnataka."
+    },
+    "0031": {
+      "title": "Automotive Business Volume and Market Share",
+      "summary": "Reports Q2 automotive performance with 183k SUV volumes (26% YoY growth) and 83k LCV volumes, maintaining #1 position in the SUV segment."
+    },
+    "0032": {
+      "title": "Q2 Automotive Segment Metrics",
+      "summary": "Provides Q2 automotive data including 26% YoY volume growth for SUVs and 19% for LCVs, with significant market share gains in both revenue and volume."
+    },
+    "0033": {
+      "title": "Auto Segment Sales and Market Share",
+      "summary": "Mahindra reports 20% YoY volume growth in SUVs and LCVs <3.5T. The company maintains #1 SUV revenue market share and #2 volume market share, with Bolero Max Pickup 2T reclassified under LCV 2-3.5T."
+    },
+    "0034": {
+      "title": "SUV Market Leadership and Revenue Share",
+      "summary": "Mahindra holds #1 position in SUV revenue market share and #2 in volume market share. Q2 F27 volume reached 183.4k units with a 24.3% revenue market share."
+    },
+    "0035": {
+      "title": "E-SUV Penetration and Market Growth",
+      "summary": "E-SUV penetration reached 12.7% in Q2 F27, outpacing the industry average of 11.0%. Mahindra holds a 23.2% volume market share in the E-SUV segment."
+    },
+    "0036": {
+      "title": "EV-UV Revenue Market Share and Charging Infrastructure",
+      "summary": "Mahindra ranks #2 in EV-UV revenue market share at 30.1% for Q2 F27. The company operates 59 ultrafast charging stations and plans to reach 250 stations by end of 2027."
+    },
+    "0037": {
+      "title": "Ultrafast EV Charging Network Expansion",
+      "summary": "Mahindra operates 59 ultrafast charging stations covering 12,000 km of national highways. The network has dispensed 4 million kWh, with a target of 250 stations by end of 2027."
+    },
+    "0038": {
+      "title": "EV Segment Performance Highlights",
+      "summary": "Mahindra achieved 23,345 EV billing units in Q2 F27, capturing 23.2% volume share. The XEV 9S is India's highest-selling EV, and the BE 6 Sporteq launch drove a 93% increase in bookings."
+    },
+    "0040": {
+      "title": "LCV <3.5T Market Leadership",
+      "summary": "Mahindra maintains a 52.3% market share in the LCV <3.5T segment as of Q2 F27. Quarterly volumes reached 83,000 units, with Jeeto sales included in the figures."
+    },
+    "0041": {
+      "title": "MTB and SML Volume Growth",
+      "summary": "Combined MTB and SML volumes grew 37% YoY to 8,416 units in Q2 F27. The growth is driven by strong market reception and new product launches."
+    },
+    "0043": {
+      "title": "Truck and Bus Market Share Growth",
+      "summary": "Mahindra's Truck and Bus division reports a 5.8% market share in Q2 F27. HCV capacity is fully utilized, prompting plans for future capacity expansion."
+    },
+    "0044": {
+      "title": "Last Mile Mobility Performance",
+      "summary": "Last Mile Mobility achieved unicorn status with a valuation of INR 10,822 crore. E-3W market share is 36.2%, with 41% YoY growth and 41.4% electrification in the L5 category."
+    },
+    "0046": {
+      "title": "Auto Segment PBIT Margins",
+      "summary": "The Auto (SUV & LCV) segment recorded a 9.8% PBIT margin in Q2 F27, despite facing significant commodity inflation pressures."
+    },
+    "0047": {
+      "title": "Consolidated Auto Financial Performance",
+      "summary": "Consolidated auto margins improved by 110 bps QoQ. Q2 F27 revenue reached INR 37,756 crore with a PBIT of INR 3,319 crore, reflecting strong performance across SUV, BEV, and other segments."
+    },
+    "0049": {
+      "title": "Q2 F27 Automotive Consolidated Financials",
+      "summary": "Consolidated automotive revenue reached Rs 37,756 cr with a 39% PBIT margin. PAT grew to Rs 2,388 cr in Q2 F27, up from Rs 1,536 cr in Q2 F26."
+    },
+    "0050": {
+      "title": "Automotive Capacity Expansion and Roadmap",
+      "summary": "M&M achieved H1 F27 capacity targets and plans to reach 92k monthly capacity by F28 exit. A new greenfield plant in Nagpur is planned to support launches through F31."
+    },
+    "0051": {
+      "title": "Automotive Capacity Targets and Exit Plans",
+      "summary": "Total operational capacity is set to reach 82k per month by F27 H2 exit. This includes 70k for SUV ICE and 12k for BEV, supporting new product launches in F28."
+    },
+    "0052": {
+      "title": "Portfolio Expansion and Refresh Strategy",
+      "summary": "The company is focusing on portfolio expansion and product refreshes to drive growth across its automotive segments."
+    },
+    "0055": {
+      "title": "Product Refresh Growth Strategy",
+      "summary": "Strategic focus on product refreshes to sustain and accelerate growth momentum across the automotive portfolio."
+    },
+    "0056": {
+      "title": "Product Portfolio Launch Pipeline",
+      "summary": "M&M plans five major launches by June 2027, including a new NU_IQ platform SUV, a new BEV lifestyler, and LCV refreshes and new models."
+    },
+    "0057": {
+      "title": "FY27 Industry and Segment Outlook",
+      "summary": "M&M projects mid-to-high teen growth for SUVs and double-digit growth for LCVs in FY27. The tractor industry is expected to remain flattish."
+    },
+    "0058": {
+      "title": "FY27 Outlook for Tractors and SUVs",
+      "summary": "Tractor industry growth is expected to be flat in FY27, while M&M targets mid-to-high teen growth for its SUV segment supported by capacity ramps."
+    },
+    "0059": {
+      "title": "Consolidated M&M Financial Results Q2 F27",
+      "summary": "Consolidated revenue rose 25% to Rs 57,553 cr and PAT grew 25% to Rs 4,588 cr in Q2 F27. YTD revenue reached Rs 1,15,741 cr with a 29% PAT increase."
+    },
+    "0060": {
+      "title": "Consolidated M&M PAT Performance",
+      "summary": "Q2 F27 consolidated PAT reached Rs 4,588 cr. Auto segment PAT grew 55% to Rs 2,388 cr, while Farm segment PAT declined 9% to Rs 1,053 cr."
+    },
+    "0061": {
+      "title": "Standalone M&M Financial Results Q2 F27",
+      "summary": "Standalone revenue grew 26% to Rs 44,282 cr and PAT grew 13% to Rs 5,102 cr in Q2 F27. YTD revenue stands at Rs 86,241 cr."
+    },
+    "0062": {
+      "title": "Standalone M&M Financial Performance",
+      "summary": "Standalone M&M reported Q2 F27 revenue of Rs 44,282 cr and PAT of Rs 5,102 cr, reflecting strong YTD growth of 25% and 10% respectively."
+    },
+    "0063": {
+      "title": "H1 F27 Cash Flow Analysis",
+      "summary": "The company generated Rs 7,446 cr in net cash during H1 F27. Closing cash balance reached Rs 44,685 cr after accounting for capex, investments, and dividends."
+    },
+    "0064": {
+      "title": "H1 F27 Cash Flow Summary",
+      "summary": "H1 F27 cash flow statement shows Rs 13,089 cr in inflows and Rs 5,196 cr in capex, resulting in a closing balance of Rs 44,685 cr for the combined entity."
+    }
+  }
+}

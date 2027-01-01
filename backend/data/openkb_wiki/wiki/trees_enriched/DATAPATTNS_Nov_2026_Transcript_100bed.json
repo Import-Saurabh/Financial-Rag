@@ -1,0 +1,64 @@
+{
+  "doc_name": "DATAPATTNS_Nov_2026_Transcript_100bed",
+  "file_hash": "b624574a3b911dce9beb45712ffc67cd04e12ff597d04f3ab94deae5c2be8e86",
+  "prompt_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "items": {
+    "0000": {
+      "title": "Earnings Call Regulatory Disclosure",
+      "summary": "Formal filing of the Q2 FY27 earnings conference call transcript for Data Patterns (India) Limited, dated November 9, 2026, pursuant to SEBI regulations."
+    },
+    "0002": {
+      "title": "Management and Call Participants",
+      "summary": "Identifies key management personnel including Chairman S. Rangarajan and CFO Venkata Subramanian, with moderation by Go India Advisors."
+    },
+    "0003": {
+      "title": "Conference Call Introduction",
+      "summary": "Opening remarks and logistical instructions for the Q2 FY27 earnings call, including a welcome message from the moderator and management introductions."
+    },
+    "0004": {
+      "title": "Order Inflows and Financial Performance",
+      "summary": "Reported H1 FY27 order inflows of INR 1,046 crores, with INR 929 crores secured in Q2. Q2 FY27 revenue reached INR 133.3 crores, a 14.8% sequential increase over Q1 FY27."
+    },
+    "0005": {
+      "title": "Operational Execution and Strategy",
+      "summary": "Management emphasizes disciplined execution and investment in engineering capabilities to support long-term profitability, noting Q2 revenue was lower YoY due to a high base in Q2 FY26."
+    },
+    "0006.p00": {
+      "title": "Revenue Guidance and Execution Cycles",
+      "summary": "Management clarifies that they do not provide quarterly revenue guidance, noting the business is typically Q4-heavy and dependent on contract execution timelines."
+    },
+    "0006.p01": {
+      "title": "Communication and Counter-Drone Systems",
+      "summary": "Discussion on software-defined radios for defense applications and the development of passive RF detection and active jamming systems for counter-drone operations."
+    },
+    "0006.p02": {
+      "title": "Product Differentiation and Market Strategy",
+      "summary": "Focus on developing indigenous, value-added integrated systems to reduce reliance on foreign technology and improve bottom-line margins."
+    },
+    "0006.p03": {
+      "title": "Order Book and Delivery Schedules",
+      "summary": "Explanation of order types, ranging from project-based deliveries to long-term multi-year contracts like those with HAL, ensuring a balanced revenue stream."
+    },
+    "0006.p04": {
+      "title": "Tejas Mk2 and Global Product Strategy",
+      "summary": "Company is targeting sensor requirements for the Tejas Mk2 and developing space-heritage products intended for both Indian and global markets."
+    },
+    "0006.p05": {
+      "title": "Strategic Shift to Complete Systems",
+      "summary": "Transitioning from component-level work with DRDO to delivering complete systems to address local defense gaps and capitalize on global geopolitical demand."
+    },
+    "0006.p06": {
+      "title": "Infrastructure Investment and Order Execution",
+      "summary": "Plans for substantial infrastructure investment beyond INR 150 crores to support a new product roadmap, with execution of current orders spread across multiple years."
+    },
+    "0006.p07": {
+      "title": "Scaling and Future Growth Ambitions",
+      "summary": "Management aims to scale beyond a INR 1,000 crore revenue base by targeting larger total addressable markets and accelerating production and export capabilities."
+    },
+    "0007": {
+      "title": "Closing Remarks and Future Outlook",
+      "summary": "Final outlook emphasizing the intent to scale the company through large-scale programs and systems, positioning the current order book as a foundation for future growth."
+    }
+  }
+}

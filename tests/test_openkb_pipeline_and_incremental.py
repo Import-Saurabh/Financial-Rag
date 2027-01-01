@@ -116,6 +116,7 @@ class TestDirectPageIndexPipeline(unittest.TestCase):
             md_bytes = b"# Solar Industries Q2 FY27 Transcript\n\nDefence revenue expanded sharply.\n"
 
             with (
+                patch.dict("os.environ", {"PAGEINDEX_AUTO_ENRICH": "0"}, clear=False),
                 patch("rag.pageindex_pipeline.resolve_pageindex_python", return_value=sys.executable),
                 patch("rag.pageindex_pipeline.subprocess.Popen", side_effect=_fake_popen),
             ):

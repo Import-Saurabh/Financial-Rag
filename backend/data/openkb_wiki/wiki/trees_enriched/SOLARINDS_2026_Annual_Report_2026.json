@@ -1,0 +1,504 @@
+{
+  "doc_name": "SOLARINDS_2026_Annual_Report_2026",
+  "file_hash": "11b2806f3bdfc8b1187aa4e276511daebfd4d0fda3af665a9197840eb3bff81f",
+  "prompt_version": "v1",
+  "model": "gemini-3.1-flash-lite",
+  "items": {
+    "0001": {
+      "title": "Corporate Vision and Mission",
+      "summary": "Solar Industries India Limited outlines its mission to provide innovative explosive technologies and services while maintaining cost efficiency and global strategic alliances."
+    },
+    "0002": {
+      "title": "Global Manufacturing and Distribution Footprint",
+      "summary": "The company is expanding its global presence across Africa, Middle East, Asia, and Europe, with upcoming operations planned for North and South America."
+    },
+    "0003": {
+      "title": "Operational Milestones and Financial Highlights",
+      "summary": "Key FY2025-26 metrics include 9,838 Cr. revenue, 21,300 Cr. order book, 185.39 EPS, and 32.49% ROE, supported by 40+ global manufacturing facilities."
+    },
+    "0004": {
+      "title": "MD and CEO Strategic Review",
+      "summary": "The company achieved milestones in defence with the Pinaka Mk-I rocket and Nagastra-1, while international industrial explosive revenues grew by 32%."
+    },
+    "0005": {
+      "title": "Strategic Growth Drivers and Defence Focus",
+      "summary": "Defence is identified as the primary growth engine, transitioning from development to scaled execution of advanced systems alongside geographic de-risking."
+    },
+    "0006": {
+      "title": "Business Model and Value Creation",
+      "summary": "The business model leverages 6,277 Cr. in shareholders' funds and 1,556 Cr. CAPEX to generate 9,838 Cr. revenue and 1,737 Cr. PAT, focusing on defence and industrial explosives."
+    },
+    "0007.00.p00": {
+      "title": "Stakeholder Engagement and Risk Management",
+      "summary": "The company maintains structured dialogue with investors and stakeholders to manage risks related to interest rate volatility and operational safety."
+    },
+    "0007.00.p01": {
+      "title": "Integrated Strategy and Capital Allocation",
+      "summary": "Solar Industries anchors its operations in disciplined capital allocation and financial management to support expansion and long-term value creation."
+    },
+    "0007.00.p02": {
+      "title": "Manufacturing Infrastructure and Financial Snapshot",
+      "summary": "The company utilizes state-of-the-art manufacturing facilities and a centralized control framework to ensure consistent production and quality across all locations."
+    },
+    "0007.00.p03": {
+      "title": "Innovation, R&D, and Workforce Safety",
+      "summary": "Intellectual capital is driven by R&D teams focused on defence and aerospace, while maintaining a safety-first culture for the workforce."
+    },
+    "0007.00.p04": {
+      "title": "Employee Development and Community Engagement",
+      "summary": "The company implements structured training programs and CSR initiatives focused on education, healthcare, and environmental stewardship."
+    },
+    "0007.00.p05": {
+      "title": "Environmental Stewardship and Resource Management",
+      "summary": "Solar Industries focuses on energy efficiency, water conservation, and waste management, including transitioning boilers to briquettes to reduce coal reliance."
+    },
+    "0007.00.p06": {
+      "title": "ESG Evolution and Sustainability Journey",
+      "summary": "The company is transitioning from basic business reporting to comprehensive ESG and integrated sustainability disclosures to ensure ethical governance."
+    },
+    "0007.01.p00": {
+      "title": "ESG Strategy and Decarbonization Roadmap",
+      "summary": "The ESG strategy prioritizes decarbonization, water circularity, and environmental stewardship to create sustainable value for all stakeholders."
+    },
+    "0007.01.p01": {
+      "title": "Waste Management and Safety Culture",
+      "summary": "The company employs a structured waste management framework and rigorous safety training programs to achieve a 'Zero Harm' workplace environment."
+    },
+    "0007.01.p02": {
+      "title": "Human Capital and Diversity Initiatives",
+      "summary": "The HR strategy focuses on technical and leadership development, promoting workforce diversity, and providing enhanced support for women professionals."
+    },
+    "0008": {
+      "title": "Corporate Governance Framework and Performance",
+      "summary": "The company reports J9,838 Cr. revenue and J2,750 Cr. EBITDA, supported by a governance framework featuring seven board committees. Key metrics include 100% employee training on the Code of Conduct and zero reported insider trading or corruption."
+    },
+    "0009.p00": {
+      "title": "Risk Management and Board Oversight",
+      "summary": "The Board maintains oversight of risk management, cyber security, and product safety. The section details the composition of various board committees, including the Stakeholders Relationship Committee, to ensure operational and strategic accountability."
+    },
+    "0009.p01": {
+      "title": "Regional Economic Outlook and Industrial Explosives",
+      "summary": "Zambia's GDP grew 5.2% in 2025, while Tanzania projects 6.0-6.1% growth for 2026. The Indian industrial explosives sector is modernizing through regulatory shifts and a strategic pivot toward indigenous defense manufacturing."
+    },
+    "0009.p02": {
+      "title": "Market Growth Drivers and Sector Outlook",
+      "summary": "Growth is driven by iron ore, steel, and power sector demand. The cement sector expects stable profitability through 2028, while R&D focus aims to shift the defense ecosystem toward indigenous design and IP creation."
+    },
+    "0010.00.p00": {
+      "title": "Financial Performance and Key Ratios",
+      "summary": "FY 2026 financial highlights include an interest coverage ratio of 20.10, debt-to-equity of 0.23, and an adjusted net profit margin of 17.65%. PBT reached J2,615.82 Cr. with an EPS of J185.39."
+    },
+    "0010.00.p01": {
+      "title": "Capital Structure and Board Compliance",
+      "summary": "As of March 31, 2026, paid-up equity share capital remained unchanged at J18.10 Cr. The company confirms no sweat equity issuance and maintains a zero-tolerance policy regarding workplace sexual harassment."
+    },
+    "0010.00.p02": {
+      "title": "Director Appointments and Remuneration Disclosures",
+      "summary": "The report notes the cessation of independent directors Smt. Rashmi Prasad and Shri Natrajan Ramkrishna upon tenure completion. It also references statutory disclosures regarding managerial remuneration ratios."
+    },
+    "0010.00.p03": {
+      "title": "Related Party Transactions and Secretarial Audit",
+      "summary": "Related party transactions are disclosed per IND AS-24. M/s Vinod Kothari & Company serves as the secretarial auditor, and the company confirms compliance with BRSR reporting requirements."
+    },
+    "0010.00.p04": {
+      "title": "Related Party Contracts and Audit Recommendations",
+      "summary": "The section provides disclosure forms for related party contracts and includes secretarial audit findings for Solar Industries India Limited, recommending best practices for shareholding and loan monitoring."
+    },
+    "0010.00.p05": {
+      "title": "Secretarial Audit Documentation and Compliance",
+      "summary": "Details the maintenance of secretarial records and lists board/committee meeting dates for FY 2026. It also includes the secretarial audit report for Solar Defence and Aerospace Limited."
+    },
+    "0010.00.p06": {
+      "title": "Board Decision-Making and Compliance Systems",
+      "summary": "Auditors confirm that board decisions were unanimous with no dissent. The company maintains adequate systems to monitor compliance with applicable laws and regulations."
+    },
+    "0010.01.p00": {
+      "title": "CSR Policy and Expenditure",
+      "summary": "The company's CSR initiatives focus on inclusive community development. Total CSR expenditure for FY 2025-2026 amounted to J23.25 Cr."
+    },
+    "0010.01.p01": {
+      "title": "Energy Conservation and Governance Philosophy",
+      "summary": "The company invested J1.7 Cr. in energy conservation, including a 3 MW solar captive plant providing 12% of energy needs. It maintains ISO 9001 and 14001 certifications."
+    },
+    "0010.01.p02": {
+      "title": "Governance Pillars and Board Oversight",
+      "summary": "Corporate governance is built on six core pillars, emphasizing ethical conduct and transparent disclosure. The Board oversees business plans and risk management frameworks."
+    },
+    "0010.01.p03": {
+      "title": "Independent Director Appointments and Performance",
+      "summary": "Independent directors expressed satisfaction with board performance. Smt. Girija Balakrishnan was appointed as a Non-Executive Independent Director via postal ballot."
+    },
+    "0010.01.p04": {
+      "title": "Board Competency and Director Shareholding",
+      "summary": "The Board confirms independent directors meet SEBI criteria. Director shareholding is disclosed, with Shri Manish Nuwal holding 38.93% and Shri Satyanarayan Nuwal holding 3.58% of equity capital."
+    },
+    "0010.01.p05": {
+      "title": "Board Committee Governance and Internal Audit",
+      "summary": "Details board committee meeting protocols and the appointment of M/s Protiviti India Member Private Limited as the internal auditor for FY 2025-26."
+    },
+    "0010.01.p06": {
+      "title": "Nomination and Remuneration Committee Composition and Compensation",
+      "summary": "Outlines committee attendance for FY 2026 and executive compensation details for Director Shri Suresh Menon, including salary, gratuity, and performance-linked incentives."
+    },
+    "0010.02.p00": {
+      "title": "Succession Planning and Stakeholder Committee Meetings",
+      "summary": "Discusses senior leadership succession planning and reports on four Stakeholder Relationship Committee meetings held between May 2025 and February 2026."
+    },
+    "0010.02.p01": {
+      "title": "CSR, Risk Management, and Executive Committee Roles",
+      "summary": "Covers the CSR committee's risk governance scope, including credit and liquidity risk monitoring, and the Executive Committee's role in daily operational management."
+    },
+    "0010.02.p02": {
+      "title": "Investment Oversight and Senior Management Disclosures",
+      "summary": "Details the committee's role in evaluating strategic investments and lists senior management personnel changes for FY 2025-26."
+    },
+    "0010.02.p03": {
+      "title": "Director Appointments and AGM Disclosure Protocols",
+      "summary": "Covers the appointment of Independent Director Shri Ramesh Madhavrao Bhujang and sets the 2026 AGM date for August 11, 2026."
+    },
+    "0010.02.p04": {
+      "title": "Shareholder Data and Plant Locations",
+      "summary": "Provides shareholding category breakdowns and lists key manufacturing plant locations across India as of March 31, 2026."
+    },
+    "0010.02.p05": {
+      "title": "Unclaimed Dividends and Related Party Policies",
+      "summary": "Outlines rules for unclaimed dividends and confirms the adoption of a comprehensive Related Party Transactions policy per SEBI regulations."
+    },
+    "0010.02.p06": {
+      "title": "Governance Disclosures and Accounting Standards",
+      "summary": "Confirms no preferential fund raising occurred in FY 2026 and states that financial statements adhere to Section 133 accounting standards."
+    },
+    "0010.03.p00": {
+      "title": "Insider Trading Code and Governance Compliance",
+      "summary": "Details the internal code for preventing insider trading and confirms compliance status for various corporate governance regulations."
+    },
+    "0010.03.p01": {
+      "title": "CEO Certification and Governance Compliance Review",
+      "summary": "Includes CEO Manish Nuwal's confirmation of board-laid policies and independent examination of corporate governance compliance documents."
+    },
+    "0011.00.p00": {
+      "title": "BRSR Independent Assurance and KPI Framework",
+      "summary": "Provides an independent assurance report on BRSR Core KPIs, including Scope 1 and 2 GHG emissions and water consumption metrics."
+    },
+    "0011.00.p01": {
+      "title": "Entity Details and Product Turnover",
+      "summary": "Lists corporate identity details and notes that industrial explosives and initiating systems account for 97.80% of total turnover."
+    },
+    "0011.00.p02": {
+      "title": "Subsidiary Transparency and Grievance Redressal",
+      "summary": "Lists subsidiary entities and outlines the framework for transparency and grievance redressal under NGRBC principles."
+    },
+    "0011.00.p03": {
+      "title": "Material Business Risks and Opportunities",
+      "summary": "Identifies material issues such as hazardous waste management risks and customer satisfaction opportunities, detailing mitigation approaches."
+    },
+    "0011.00.p04": {
+      "title": "NGRBC Policy Framework and Governance",
+      "summary": "Maps company policies to the nine NGRBC principles, covering ethical conduct, employee well-being, human rights, and environmental protection."
+    },
+    "0011.00.p05": {
+      "title": "Sustainability Governance and Training Programs",
+      "summary": "Details the company's NGRBC policy review process and training initiatives. Programs focused on environmental sustainability and regulatory compliance, including environmental clearances and consent conditions."
+    },
+    "0011.00.p06": {
+      "title": "Anti-Corruption Policy and Related Party Transactions",
+      "summary": "Confirms no appeals for monetary/non-monetary actions in FY26 and details the Anti-Corruption/Anti-Bribery policy. Related party transaction metrics show sales to related parties at 18% and investments at 84% of totals for FY26."
+    },
+    "0011.01.p00": {
+      "title": "Sustainable Sourcing and Employee Well-being",
+      "summary": "Reports 51% of inputs sourced sustainably in FY26 via certifications like ISO 14001 and SA 8000. Outlines commitment to employee well-being and accessibility for differently-abled workers."
+    },
+    "0011.01.p01": {
+      "title": "Employee Training and Safety Systems",
+      "summary": "Details EHS training, PPE provision, and safety monitoring systems. In FY26, 100% of male employees received training on health, safety, and skill upgradation."
+    },
+    "0011.01.p02": {
+      "title": "Transition Assistance and Stakeholder Engagement",
+      "summary": "Confirms provision of transition assistance for retirement or termination. Outlines communication channels and engagement frequency for various stakeholder groups."
+    },
+    "0011.01.p03": {
+      "title": "Human Rights, Wages, and POSH Compliance",
+      "summary": "Reaffirms commitment to non-discrimination and equitable treatment. Data shows 100% of permanent and non-permanent employees received more than minimum wage in FY26."
+    },
+    "0011.01.p04": {
+      "title": "Energy Consumption and Air Emissions",
+      "summary": "Reports water intensity of 0.97 KL/MT for FY26. Air emissions data shows NOx at 10.20 MT/A, SOx at 14.28 MT/A, and Particulate Matter at 5.61 MT/A."
+    },
+    "0011.01.p05": {
+      "title": "GHG Reduction and Waste Management",
+      "summary": "Details GHG reduction initiatives like BLDC fan transitions and DG synchronization. Total waste disposed reached 11,391.86 MT in FY26, with 9,425.36 MT sent to landfill."
+    },
+    "0011.01.p06": {
+      "title": "Policy Advocacy and Community Grievances",
+      "summary": "Company maintains 11 trade association affiliations. Confirms no Rehabilitation and Resettlement (R&R) projects were undertaken during FY26."
+    },
+    "0011.02": {
+      "title": "Consumer Engagement and Redressal Mechanisms",
+      "summary": "Utilizes a CRM system for customer feedback and complaint redressal. Reports zero instances of product recalls or regulatory penalties regarding safety or data privacy in FY26."
+    },
+    "0012.p00": {
+      "title": "Independent Auditor's Report Overview",
+      "summary": "Auditors audited the standalone financial statements for FY26. Key audit matters included verification of powder factor charges and underlying data accuracy."
+    },
+    "0012.p01": {
+      "title": "Audit Trail and Regulatory Compliance",
+      "summary": "Auditors confirmed the company maintains proper books of account and uses accounting software with audit trail features, noting minor exceptions in edit log enablement."
+    },
+    "0012.p02": {
+      "title": "Statutory Dues and Loan Repayments",
+      "summary": "Details minor delays in loan repayments to Solar Overseas Mauritius Ltd and lists pending statutory disputes including Provident Fund and Customs Duty demands."
+    },
+    "0012.p03": {
+      "title": "Internal Financial Controls Assessment",
+      "summary": "Auditors evaluated internal financial controls as of March 31, 2026, confirming procedures are in place to ensure accurate financial reporting and asset protection."
+    },
+    "0013": {
+      "title": "Standalone Balance Sheet Summary",
+      "summary": "Total assets grew to 5,528.99 Cr in FY26 from 4,435.72 Cr in FY25. Equity increased to 4,226.82 Cr, driven by growth in other equity."
+    },
+    "0014.p00": {
+      "title": "Standalone Profit and Cash Flow",
+      "summary": "Revenue from operations reached 5,578.86 Cr in FY26. Profit before tax was 1,640.68 Cr, with net cash flow from operating activities supported by 99.71 Cr in depreciation."
+    },
+    "0014.p01": {
+      "title": "Standalone Equity and Reserves Statement",
+      "summary": "Details equity share capital of 18.10 Cr (90,490,055 shares) and movements in reserves, including a 1,221.70 Cr profit for FY2026 and a 100 Cr transfer to General Reserve."
+    },
+    "0015.p00": {
+      "title": "Corporate Information and Accounting Policies",
+      "summary": "Outlines Solar Industries India Limited's registered office in Nagpur and defines accounting policies for property, plant, and equipment, including useful life estimates per Schedule II."
+    },
+    "0015.p01": {
+      "title": "Impairment, Leases, and Financial Assets",
+      "summary": "Covers impairment loss recognition, incremental borrowing rates for lease calculations, and fair value measurement for financial assets through OCI and profit/loss."
+    },
+    "0015.p02": {
+      "title": "Financial Liabilities and Revenue Recognition",
+      "summary": "Defines criteria for derecognizing financial liabilities and revenue recognition policies for contracts with customers, including treatment of advances."
+    },
+    "0015.p03": {
+      "title": "Foreign Currency, Inventory, and Employee Benefits",
+      "summary": "Details foreign currency translation, inventory valuation at lower of cost or net realizable value, and actuarial valuation methods for long-term employee benefits."
+    },
+    "0016": {
+      "title": "Segment Reporting and EPS Calculation",
+      "summary": "Identifies the Board of Directors as the CODM for segment reporting and outlines the methodology for calculating basic earnings per share."
+    },
+    "0017.00.p00": {
+      "title": "Financial Statement Presentation and Judgements",
+      "summary": "Discusses cash flow presentation for supplier payments via banks, classification of assets held for sale, and management judgements regarding financial instrument fair value."
+    },
+    "0017.00.p01": {
+      "title": "Property, Plant, Equipment, and Intangibles",
+      "summary": "Provides data on property, plant, and equipment, notes an insurance claim following a plant accident, and lists additions to software and license intangibles."
+    },
+    "0017.00.p02": {
+      "title": "Intangible Assets and Lease Liabilities",
+      "summary": "Details intangible assets under development ageing and lease liability maturity analysis with incremental borrowing rates ranging from 6.60% to 8.16%."
+    },
+    "0017.00.p03": {
+      "title": "Trade Receivables and Credit Risk",
+      "summary": "Reports trade receivables of 1,009.41 Cr for FY2026, including credit-impaired amounts and the movement in expected credit loss allowances."
+    },
+    "0017.00.p04": {
+      "title": "Inventory and Equity Share Capital",
+      "summary": "Lists inventory categories including scrap, stock-in-trade, and spares, alongside a summary of equity share capital and other equity movements."
+    },
+    "0017.00.p05": {
+      "title": "Strategic Investments and Current Borrowings",
+      "summary": "Details strategic investments classified as fair value through OCI and lists current borrowings, including bank term loans and accrued interest."
+    },
+    "0017.00.p06": {
+      "title": "Loan Security and Deferred Tax",
+      "summary": "Describes security charges on assets for bank loans and provides a breakdown of deferred tax assets and liabilities related to depreciation and financial instruments."
+    },
+    "0017.01.p00": {
+      "title": "Acceptances and Other Financial Liabilities",
+      "summary": "Reports trade acceptances of 285.23 Cr and interest income from subsidiaries totaling 72.64 Cr for FY2026."
+    },
+    "0017.01.p01": {
+      "title": "Employee Expenses and CSR Spending",
+      "summary": "Details employee benefit expenses of 293.55 Cr and provides information on CSR spending requirements and actual expenditures."
+    },
+    "0017.01.p02": {
+      "title": "Employee Benefit Obligations and Guarantees",
+      "summary": "Summarizes actuarial gains/losses on employee benefits and lists corporate guarantees of 685.40 Cr provided for overseas subsidiaries."
+    },
+    "0017.01.p03": {
+      "title": "Related Party Subsidiaries and Transactions",
+      "summary": "Lists subsidiaries including Solar Patlayici and P.T. Solar Mining. Details other income from arrangement fees with Solar Overseas Mauritius (0.74 Cr) and Solar Mining Services (0.3 Cr) for FY2026."
+    },
+    "0017.01.p04": {
+      "title": "Related Party Loans, Guarantees, and Payables",
+      "summary": "Details financial transactions including loan conversions, guarantees for Solar Overseas Mauritius, and trade payables to Solar Defense and Aerospace (39.61 Cr) and Emul Tek (2.04 Cr) as of March 31, 2026."
+    },
+    "0017.01.p05": {
+      "title": "Legal Disputes and Loan Terms",
+      "summary": "Notes ongoing NCLT/NCLAT litigation involving Shri Kailashchandra Nuwal. Confirms loans to direct subsidiaries were for business purposes at an 8.5% interest rate."
+    },
+    "0017.01.p06": {
+      "title": "Financial Asset Valuation and Fair Value",
+      "summary": "Provides carrying values for financial assets including investments (579.74 Cr) and trade receivables (786.52 Cr). Details DCF valuation inputs for Skyroot Aerospace equity."
+    },
+    "0017.02.p00": {
+      "title": "Market Risk and Foreign Currency Exposure",
+      "summary": "Outlines market risk management for cash and hedging. Lists unhedged foreign currency exposures across USD, SEK, ZAR, TRY, EUR, GBP, AUD, and AED as of March 31, 2026."
+    },
+    "0017.02.p01": {
+      "title": "Financial Liabilities and Revenue Adjustments",
+      "summary": "Summarizes maturity profiles of financial liabilities and capital management objectives. Reports FY2026 revenue from operations at 5,528.01 Cr before adjustments."
+    },
+    "0017.02.p02": {
+      "title": "MSME Dues and Audit Trail Compliance",
+      "summary": "Discloses outstanding dues to micro and small enterprises under the MSMED Act and confirms the use of accounting software with mandatory audit trail features."
+    },
+    "0018.p00": {
+      "title": "Consolidated Audit Opinion and Key Matters",
+      "summary": "Independent auditor's report on consolidated financial statements. Identifies estimation of blast output as a key audit matter requiring significant management judgment."
+    },
+    "0018.p01": {
+      "title": "Governance and Dividend Declarations",
+      "summary": "Confirms director representations and notes the proposed final dividend for FY2026, subject to shareholder approval at the Annual General Meeting."
+    },
+    "0018.p02": {
+      "title": "Internal Financial Controls Audit",
+      "summary": "Report on internal financial controls, confirming management's responsibility for safeguarding assets and ensuring accurate financial reporting."
+    },
+    "0019.00": {
+      "title": "Consolidated Balance Sheet Assets",
+      "summary": "Reports total non-current assets of 5,881.04 Cr, including 3,715.77 Cr in property, plant, and equipment, and current assets of 1,741.86 Cr in inventories as of March 31, 2026."
+    },
+    "0019.01": {
+      "title": "Consolidated Profit and Loss Statement",
+      "summary": "Reports FY2026 revenue of 9,837.74 Cr and profit after tax of 1,736.64 Cr, compared to 7,540.26 Cr revenue and 1,287.93 Cr profit in FY2025."
+    },
+    "0019.02": {
+      "title": "Consolidated Cash Flow Statement",
+      "summary": "Details cash flows from operating activities and changes in financing liabilities, including non-current borrowings of 1,186.75 Cr as of March 31, 2026."
+    },
+    "0019.03": {
+      "title": "Consolidated Changes in Equity",
+      "summary": "Summarizes equity share capital of 18.10 Cr and movements in reserves and surplus, including retained earnings and foreign currency translation reserves."
+    },
+    "0019.04.p00": {
+      "title": "Corporate Structure and Subsidiaries",
+      "summary": "Lists Indian subsidiaries including Solar Defence and Aerospace Limited and Emul Tek Private Limited, all 100% owned by the Holding Company."
+    },
+    "0019.04.p01": {
+      "title": "Joint Ventures and Asset Useful Lives",
+      "summary": "Details joint operations with P.T. Pindad and defines useful life estimates for property, plant, equipment, and intangible assets like software and technical know-how."
+    },
+    "0019.04.p02": {
+      "title": "Accounting Policies for Assets and Leases",
+      "summary": "Details accounting policies for impairment of assets, business acquisitions, and depreciation of right-of-use assets, including office buildings and residential properties over 2-10 years."
+    },
+    "0019.04.p03": {
+      "title": "Financial Asset Valuation and Hedge Accounting",
+      "summary": "Outlines measurement criteria for financial assets at fair value through profit and loss, derecognition of assets, and formal documentation requirements for hedge accounting strategies."
+    },
+    "0019.04.p04": {
+      "title": "Revenue Recognition and Contract Liabilities",
+      "summary": "Explains revenue recognition policies regarding volume rebates, discounts, and contract liabilities, alongside foreign currency translation procedures for consolidated operations."
+    },
+    "0019.04.p05": {
+      "title": "Employee Benefits and Tax Provisions",
+      "summary": "Covers actuarial valuation for long-term employee benefits, provisions for uncertain tax positions, and accounting treatment for supplier payments facilitated by banks."
+    },
+    "0019.04.p06": {
+      "title": "Dividend Policy and Fair Value Measurement",
+      "summary": "Defines dividend recognition criteria in equity and valuation techniques, such as DCF models, for financial instruments not traded in active markets."
+    },
+    "0019.04.p07": {
+      "title": "Property, Plant, Equipment, and CWIP",
+      "summary": "Details protected forest land holdings and provides an ageing schedule for Capital Work-in-Progress (CWIP) totaling 691.84 Crores, alongside subsidiary investment data."
+    },
+    "0019.05.p00": {
+      "title": "Intangible Assets and Lease Schedules",
+      "summary": "Lists gross carrying amounts for software, product development, and know-how, plus an ageing schedule for Intangible Assets Under Development (IAUD) and lease asset breakdowns."
+    },
+    "0019.05.p01": {
+      "title": "Investments and Related Party Loans",
+      "summary": "Reports on unquoted investments in associates like Solar United Co. Limited and provides a breakdown of current and non-current loans to related parties and others."
+    },
+    "0019.05.p02": {
+      "title": "Trade Receivables and Tax Reconciliation",
+      "summary": "Provides an ageing schedule for undisputed trade receivables totaling 1,194.25 Crores and reconciles tax income/expense recognized in the statement of profit or loss."
+    },
+    "0019.05.p03": {
+      "title": "Share Capital and Promoter Holdings",
+      "summary": "Confirms share capital of 18.10 Crores across 9,04,90,055 shares and details promoter shareholding changes, including 38.93% held by Shri Manish Nuwal."
+    },
+    "0019.05.p04": {
+      "title": "Equity Reserves and Debt Obligations",
+      "summary": "Tracks movements in foreign currency translation reserves and dividend payments, while listing secured bank working capital loans of 105.72 Crores."
+    },
+    "0019.05.p05": {
+      "title": "Term Loans and Trade Payables",
+      "summary": "Details repayment terms for Indian rupee term loans and lists trade payables, including 285.23 Crores in acceptances and 631.74 Crores to non-related parties."
+    },
+    "0019.05.p06": {
+      "title": "Income Tax, Revenue, and Other Income",
+      "summary": "Reports current income tax charges of 606.65 Crores and total revenue from operations of 9,611.87 Crores, supplemented by foreign currency translation gains."
+    },
+    "0019.05.p07": {
+      "title": "Employee Expenses and Finance Costs",
+      "summary": "Breaks down employee costs (644.8 Crores) and finance costs (133.97 Crores), including interest to banks and lease liability interest."
+    },
+    "0019.06.p00": {
+      "title": "Actuarial Assumptions and Contingent Liabilities",
+      "summary": "Lists actuarial assumptions for employee benefits and summarizes contingent liabilities related to excise, GST, and income tax matters."
+    },
+    "0019.06.p01": {
+      "title": "Related Party Transactions and Compliance",
+      "summary": "Discloses remuneration for key management personnel, including 24.50 Crores for the Chairman, and notes legal conclusions regarding Companies Act compliance."
+    },
+    "0019.06.p02": {
+      "title": "Fair Value Measurement Hierarchy Disclosures",
+      "summary": "Details the valuation techniques for financial instruments, categorizing them into Level 1 (quoted prices), Level 2 (observable inputs), and Level 3 (unobservable inputs) as of March 31, 2026."
+    },
+    "0019.06.p03": {
+      "title": "Financial Risk Management and Interest Sensitivity",
+      "summary": "Outlines financial risk management policies, noting that a 0.5% interest rate change impacts pre-tax borrowing costs by H 7.34 Crores. Includes currency exposure data for trade receivables across various international markets."
+    },
+    "0019.06.p04": {
+      "title": "Credit Risk and Liability Maturity Profile",
+      "summary": "Provides an aging schedule for trade receivables and a maturity profile for financial liabilities, showing total borrowings of H 1,467.84 Crores as of March 31, 2026, compared to H 939.59 Crores in 2025."
+    },
+    "0019.06.p05": {
+      "title": "Subsidiary and Associate Financial Consolidation",
+      "summary": "Presents required disclosures under Schedule III of the Companies Act, 2013, detailing net assets and profit/loss shares for consolidated subsidiaries, associates, and joint ventures."
+    },
+    "0019.06.p06": {
+      "title": "Geographic Revenue and Functional Currency Changes",
+      "summary": "Reports geographic revenue split between India (H 3,821.47 Cr) and outside India (H 5,790.40 Cr). Notes functional currency changes for Solar Nitro Ghana Limited per Ind AS 21."
+    },
+    "0019.06.p07": {
+      "title": "Financial Statement Sign-offs and Subsidiary Details",
+      "summary": "Contains the auditor's report sign-offs and Form AOC-1, providing salient features of financial statements for subsidiaries, associates, and joint ventures."
+    },
+    "0020.p00": {
+      "title": "Notice of 31st Annual General Meeting",
+      "summary": "Formal notice for the 31st AGM of Solar Industries India Limited, including resolutions for the adoption of a new set of Articles of Association."
+    },
+    "0020.p01": {
+      "title": "E-Voting Instructions and Procedures",
+      "summary": "Provides step-by-step instructions for shareholders to participate in the AGM and cast votes electronically via the NSDL e-Voting system."
+    },
+    "0020.p02": {
+      "title": "Shareholder Login and Voting Access",
+      "summary": "Details user ID formats for NSDL and CDSL demat account holders and provides contact information for technical support regarding e-voting."
+    },
+    "0020.p03": {
+      "title": "AGM Documentation and Unclaimed Dividends",
+      "summary": "Directs members to company and stock exchange websites for AGM notices and provides guidance for claiming unpaid dividends from 2018-19 onwards."
+    },
+    "0020.p04": {
+      "title": "Director Appointments and Explanatory Statements",
+      "summary": "Covers the re-appointment of Shri Milind Deshmukh as Whole-time Director and the appointment of Smt. Reena Jha Tripathi as an Independent Director."
+    },
+    "0020.p05": {
+      "title": "Corporate Contact and Filing Information",
+      "summary": "Provides registered office address, contact details, and website information for Solar Industries India Limited."
+    }
+  }
+}

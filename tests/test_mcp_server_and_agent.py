@@ -330,7 +330,7 @@ class TestFastPipelineWiring(unittest.IsolatedAsyncioTestCase):
                 year=2026,
             )
 
-        mock_ret.assert_called_once_with(query="What was EBITDA and order book?", symbol_filter=["APOLLO"], doc_type="concall", top_k=8, year=2026)
+        mock_ret.assert_called_once_with(query="What was EBITDA and order book?", symbol_filter=["APOLLO"], doc_type="concall", top_k=12, year=2026)
         fake_sql_tool.ainvoke.assert_awaited_once()
         sql_args = fake_sql_tool.ainvoke.await_args.args[0]
         self.assertIn("FY2026", sql_args["metric_query"])
