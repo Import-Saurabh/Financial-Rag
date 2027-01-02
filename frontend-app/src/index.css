@@ -72,3 +72,60 @@
 .animate-pulse-orange {
   animation: pulse-orange 2s infinite ease-in-out;
 }
+
+/* Force crisp white typography and dark inputs inside Clerk auth widgets */
+.finrag-clerk-root,
+.finrag-clerk-root .cl-cardBox,
+.finrag-clerk-root .cl-card,
+.finrag-clerk-root .cl-main,
+.finrag-clerk-root .cl-footer {
+  background: transparent !important;
+  color: #ffffff !important;
+}
+
+.finrag-clerk-root .cl-socialButtonsBlockButton,
+.finrag-clerk-root .cl-socialButtonsBlockButtonText,
+.finrag-clerk-root .cl-formFieldLabel,
+.finrag-clerk-root .cl-formFieldHintText,
+.finrag-clerk-root .cl-headerTitle,
+.finrag-clerk-root .cl-identityPreviewText,
+.finrag-clerk-root .cl-otpCodeFieldInput,
+.finrag-clerk-root label,
+.finrag-clerk-root button {
+  color: #ffffff !important;
+}
+
+.finrag-clerk-root .cl-dividerText,
+.finrag-clerk-root .cl-footerActionText,
+.finrag-clerk-root .cl-headerSubtitle,
+.finrag-clerk-root .cl-internal-b3fm6y,
+.finrag-clerk-root [class*="cl-footer"] p,
+.finrag-clerk-root [class*="cl-footer"] span {
+  color: #e5e7eb !important;
+}
+
+.finrag-clerk-root .cl-footerActionLink,
+.finrag-clerk-root .cl-formFieldAction {
+  color: #ff6600 !important;
+}
+
+.finrag-clerk-root .cl-formFieldInput,
+.finrag-clerk-root input {
+  background-color: #050508 !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+.finrag-clerk-root input::placeholder {
+  color: #9ca3af !important;
+}
+
+.finrag-clerk-root .cl-formFieldInputShowPasswordButton,
+.finrag-clerk-root .cl-formFieldInputShowPasswordIcon {
+  color: #e5e7eb !important;
+}
+
+.finrag-clerk-root .cl-footerPages,
+.finrag-clerk-root [class*="cl-footer"] svg {
+  color: #d1d5db !important;
+}

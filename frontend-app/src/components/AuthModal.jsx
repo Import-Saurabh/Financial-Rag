@@ -37,24 +37,66 @@ function ClerkAuthSection({ isRegister, onExchangeSuccess, onError }) {
     variables: {
       colorPrimary: '#ff6600',
       colorBackground: '#0c0d14',
+      colorForeground: '#ffffff',
       colorText: '#ffffff',
-      colorTextSecondary: '#9ca3af',
+      colorTextSecondary: '#e5e7eb',
+      colorMutedForeground: '#e5e7eb',
+      colorTextOnPrimaryBackground: '#ffffff',
+      colorPrimaryForeground: '#ffffff',
       colorInputBackground: '#050508',
+      colorInput: '#050508',
       colorInputText: '#ffffff',
+      colorInputForeground: '#ffffff',
+      colorNeutral: '#ffffff',
+      colorMuted: '#141622',
+      colorBorder: 'rgba(255, 255, 255, 0.16)',
       borderRadius: '0.75rem',
     },
     elements: {
-      rootBox: 'w-full',
+      rootBox: 'w-full finrag-clerk-root',
+      cardBox: 'w-full bg-transparent shadow-none',
       card: 'bg-transparent shadow-none border-0 p-0 w-full',
       headerTitle: 'hidden',
       headerSubtitle: 'hidden',
-      footer: 'hidden',
-      socialButtonsBlockButton:
-        'bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-colors',
-      formFieldInput:
-        'bg-[#050508] border border-white/10 text-white focus:border-[#ff6600]',
-      formButtonPrimary:
-        'bg-[#ff6600] hover:bg-[#e65c00] text-white font-semibold shadow-lg',
+      socialButtonsBlockButton: {
+        backgroundColor: 'rgba(255, 255, 255, 0.06)',
+        border: '1px solid rgba(255, 255, 255, 0.18)',
+        color: '#ffffff',
+      },
+      socialButtonsBlockButtonText: {
+        color: '#ffffff',
+      },
+      dividerText: {
+        color: '#e5e7eb',
+      },
+      dividerLine: {
+        backgroundColor: 'rgba(255, 255, 255, 0.16)',
+      },
+      formFieldLabel: {
+        color: '#ffffff',
+      },
+      formFieldInput: {
+        backgroundColor: '#050508',
+        border: '1px solid rgba(255, 255, 255, 0.18)',
+        color: '#ffffff',
+      },
+      formFieldInputShowPasswordButton: {
+        color: '#e5e7eb',
+      },
+      formButtonPrimary: {
+        backgroundColor: '#ff6600',
+        color: '#ffffff',
+        fontWeight: 600,
+      },
+      footer: {
+        background: 'transparent',
+      },
+      footerActionText: {
+        color: '#e5e7eb',
+      },
+      footerActionLink: {
+        color: '#ff6600',
+      },
     },
   };
 
