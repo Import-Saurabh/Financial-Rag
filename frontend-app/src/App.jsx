@@ -266,15 +266,26 @@ export default function App({ isClerkConfigured = false, onClerkSignOut = null }
     setError(null);
 
     try {
+      const token = localStorage.getItem(STORAGE_TOKEN_KEY);
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
       const response = await fetch('/query/stream', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           query: queryText.trim(),
           provider: selectedProvider || 'auto',
           doc_type: 'both',
         }),
       });
+
+      if (response.status === 401) {
+        setIsAuthOpen(true);
+        throw new Error('Please sign in to run research queries.');
+      }
 
       if (!response.ok || !response.body) {
         const errData = await response.json().catch(() => ({}));

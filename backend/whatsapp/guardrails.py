@@ -1,9 +1,12 @@
+import os
 import re
 import time
 import logging
 from collections import defaultdict
 from typing import Tuple, List, Optional
 from config.settings import AUTHORIZED_WHATSAPP_NUMBER
+
+_INITIAL_ENV_AUTHORIZED_NUMBER = os.getenv("AUTHORIZED_WHATSAPP_NUMBER")
 
 log = logging.getLogger(__name__)
 
@@ -33,21 +36,27 @@ def auth_guard(sender_phone: str) -> bool:
     """
     Reject any incoming WhatsApp number not in the whitelist.
     Sender phone format from Meta is usually E.164 without '+' (e.g. '919876543210').
+    Fails closed when AUTHORIZED_WHATSAPP_NUMBER is empty or unset.
     """
-    if not AUTHORIZED_WHATSAPP_NUMBER:
-        # If not configured, log warning and allow for initial development
-        log.warning("[guardrails] AUTHORIZED_WHATSAPP_NUMBER not set; allowing sender.")
-        return True
+    env_allowed = os.getenv("AUTHORIZED_WHATSAPP_NUMBER")
+    if env_allowed != _INITIAL_ENV_AUTHORIZED_NUMBER:
+        raw_allowed = (env_allowed or "").strip()
+    else:
+        raw_allowed = (AUTHORIZED_WHATSAPP_NUMBER or "").strip()
+
+    if not raw_allowed:
+        log.warning("[guardrails] AUTHORIZED_WHATSAPP_NUMBER not set; failing closed and rejecting sender.")
+        return False
 
     # Normalize by stripping '+' and spaces
     clean_sender = re.sub(r'\D', '', str(sender_phone))
     authorized_list = [
         re.sub(r'\D', '', num.strip())
-        for num in AUTHORIZED_WHATSAPP_NUMBER.split(',')
+        for num in raw_allowed.split(',')
         if num.strip()
     ]
 
-    if clean_sender in authorized_list:
+    if clean_sender and clean_sender in authorized_list:
         return True
 
     log.warning(f"[guardrails] Unauthorized access attempt blocked from: {sender_phone}")

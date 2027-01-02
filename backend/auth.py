@@ -499,12 +499,16 @@ def _get_or_create_clerk_user(self, claims: Dict[str, Any]) -> Optional[Dict[str
             if not existing and verified_email:
                 existing = user_db.get_user_by_email(verified_email)
             if existing:
+                effective_role = existing["role"]
+                if admin_emails and effective_role != target_role:
+                    user_db.update_user_role(existing["username"], target_role)
+                    effective_role = target_role
                 user_db.touch_user_login(existing["username"])
                 return {
                     "username": existing["username"],
                     "name": display_name or existing["name"],
                     "email": verified_email or existing["email"],
-                    "role": existing["role"],
+                    "role": effective_role,
                 }
 
             created = user_db.create_user(
@@ -534,11 +538,16 @@ def _get_or_create_clerk_user(self, claims: Dict[str, Any]) -> Optional[Dict[str
                 break
 
     if existing_json:
+        effective_role = existing_json.get("role", "user")
+        if admin_emails and effective_role != target_role:
+            existing_json["role"] = target_role
+            self._save_users(users)
+            effective_role = target_role
         return {
             "username": existing_json["username"],
             "name": display_name or existing_json.get("name", existing_json["username"]),
             "email": verified_email or existing_json.get("email", ""),
-            "role": existing_json.get("role", "user"),
+            "role": effective_role,
         }
 
     user_data = {

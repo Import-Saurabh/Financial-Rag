@@ -113,3 +113,4 @@ backend/data/openkb_wiki/.openkb/files/*/images/
 backend/data/openkb_wiki/.openkb/files/*/*/images/
 backend/data/openkb_wiki/wiki/sources/images/
 backend/data/provider_settings.json
+backend/data/users.json

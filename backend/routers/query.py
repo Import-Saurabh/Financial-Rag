@@ -8,14 +8,17 @@ import glob
 import json
 import os
 import re
+import threading
 import time
+from collections import defaultdict
 from datetime import date
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+from routers.auth import require_user
 from user_data import get_storage_backend
 
 from .shared import (
@@ -35,6 +38,84 @@ _PROVIDER_REMAP: dict[str, str] = {
 _SLOW_PROVIDERS: set[str] = {"nvidia"}
 _QUERY_TIMEOUT_SEC = 160
 _QUERY_EXECUTOR = _cf.ThreadPoolExecutor(max_workers=4, thread_name_prefix="finrag-query")
+
+_RATE_LIMIT_LOCK = threading.Lock()
+_USER_QUERY_TIMESTAMPS: dict[str, list[float]] = defaultdict(list)
+_IP_QUERY_TIMESTAMPS: dict[str, list[float]] = defaultdict(list)
+_RATE_WINDOW_SEC = 60.0
+
+
+def _get_rate_limit(env_name: str, default: int) -> int:
+    try:
+        val = int(os.getenv(env_name, str(default)))
+        return max(1, val)
+    except (TypeError, ValueError):
+        return default
+
+
+def _extract_client_ip(request: Request) -> str:
+    """Resolve client IP from socket peer (or XFF only when TRUST_PROXY_HEADERS=true)."""
+    if os.getenv("TRUST_PROXY_HEADERS", "").strip().lower() in ("1", "true", "yes"):
+        xff = request.headers.get("x-forwarded-for", "").strip()
+        if xff:
+            return xff.split(",")[0].strip()
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+def _enforce_llm_rate_limit(request: Request, user: Dict[str, Any]) -> None:
+    """Enforce sliding-window per-user and per-IP rate limits on LLM endpoints."""
+    now = time.monotonic()
+    cutoff = now - _RATE_WINDOW_SEC
+    user_limit = _get_rate_limit("LLM_RATE_LIMIT_USER_PER_MIN", 20)
+    ip_limit = _get_rate_limit("LLM_RATE_LIMIT_IP_PER_MIN", 30)
+
+    user_key = str(user.get("username") or user.get("email") or "anonymous").strip().lower()
+    ip_key = _extract_client_ip(request)
+
+    with _RATE_LIMIT_LOCK:
+        u_hits = [ts for ts in _USER_QUERY_TIMESTAMPS[user_key] if ts > cutoff]
+        i_hits = [ts for ts in _IP_QUERY_TIMESTAMPS[ip_key] if ts > cutoff]
+
+        if len(u_hits) >= user_limit:
+            _USER_QUERY_TIMESTAMPS[user_key] = u_hits
+            retry_after = max(1, int(_RATE_WINDOW_SEC - (now - u_hits[0])) + 1)
+            raise HTTPException(
+                status_code=429,
+                detail=f"User rate limit exceeded ({user_limit} requests/min). Please retry shortly.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+        if len(i_hits) >= ip_limit:
+            _IP_QUERY_TIMESTAMPS[ip_key] = i_hits
+            retry_after = max(1, int(_RATE_WINDOW_SEC - (now - i_hits[0])) + 1)
+            raise HTTPException(
+                status_code=429,
+                detail=f"IP rate limit exceeded ({ip_limit} requests/min). Please retry shortly.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+        u_hits.append(now)
+        i_hits.append(now)
+        _USER_QUERY_TIMESTAMPS[user_key] = u_hits
+        _IP_QUERY_TIMESTAMPS[ip_key] = i_hits
+
+
+def reset_llm_rate_limits_for_tests() -> None:
+    """Clear in-memory rate limit buckets (used by unit tests)."""
+    with _RATE_LIMIT_LOCK:
+        _USER_QUERY_TIMESTAMPS.clear()
+        _IP_QUERY_TIMESTAMPS.clear()
+
+
+def require_query_user(
+    request: Request,
+    user: Dict[str, Any] = Depends(require_user),
+) -> Dict[str, Any]:
+    """Authenticate the caller and enforce per-user + per-IP LLM rate limits."""
+    _enforce_llm_rate_limit(request, user)
+    return user
 
 
 class ChatMessage(BaseModel):
@@ -225,7 +306,7 @@ async def _run_query(req: QueryRequest) -> dict:
 
 
 @router.post("/query", response_model=QueryResponse)
-async def query_endpoint(req: QueryRequest):
+async def query_endpoint(req: QueryRequest, user: Dict[str, Any] = Depends(require_query_user)):
     t0 = time.perf_counter()
 
     req = _normalize_query_request(req)
@@ -262,7 +343,7 @@ async def query_endpoint(req: QueryRequest):
 
 
 @router.post("/query/stream")
-async def query_stream_endpoint(req: QueryRequest):
+async def query_stream_endpoint(req: QueryRequest, user: Dict[str, Any] = Depends(require_query_user)):
     """Real-time SSE streaming query endpoint."""
     req = _normalize_query_request(req)
     log.info(f"[server] Stream Query: {req.query!r} | symbol={req.symbol} | provider={req.provider}")
@@ -381,7 +462,10 @@ async def health():
 
 
 @router.post("/v1/chat/completions")
-async def openai_chat_completions(req: ChatCompletionRequest):
+async def openai_chat_completions(
+    req: ChatCompletionRequest,
+    user: Dict[str, Any] = Depends(require_query_user),
+):
     user_msg = next((m.content for m in reversed(req.messages) if m.role == "user"), "")
     internal_req = QueryRequest(
         query=user_msg,

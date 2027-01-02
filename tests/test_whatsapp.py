@@ -1,20 +1,29 @@
 """
 Tests for WhatsApp Integration & Guardrails.
 """
-import sys
+import hashlib
+import hmac
+import json
 import os
+import sys
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
 
 # Ensure backend is on sys.path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "backend"))
 
-from whatsapp.formatter import format_for_whatsapp, split_message
-from whatsapp.guardrails import (
+from whatsapp.formatter import format_for_whatsapp, split_message  # noqa: E402
+from whatsapp.guardrails import (  # noqa: E402
+    auth_guard,
     sanitize_input,
     filter_output,
     enforce_grounding,
     add_disclaimer_if_needed,
     quality_gate,
 )
+import server  # noqa: E402
 
 
 def test_formatter():
@@ -71,7 +80,98 @@ def test_guardrails():
     print("[OK] Guardrails tests passed!")
 
 
+class TestWhatsAppSecurity(unittest.TestCase):
+    def setUp(self) -> None:
+        self.client = TestClient(server.app)
+
+    def test_auth_guard_fails_closed_when_empty(self) -> None:
+        with patch.dict(os.environ, {"AUTHORIZED_WHATSAPP_NUMBER": ""}, clear=False):
+            self.assertFalse(auth_guard("919876543210"))
+            self.assertFalse(auth_guard(""))
+
+        with patch.dict(os.environ, {"AUTHORIZED_WHATSAPP_NUMBER": "+91 98765 43210"}, clear=False):
+            self.assertTrue(auth_guard("919876543210"))
+            self.assertFalse(auth_guard("911111111111"))
+
+    def test_verify_webhook_has_no_default_fallback(self) -> None:
+        with patch.dict(os.environ, {"WHATSAPP_VERIFY_TOKEN": ""}, clear=False):
+            res = self.client.get(
+                "/webhook/whatsapp",
+                params={
+                    "hub.mode": "subscribe",
+                    "hub.verify_token": "finrag_verify_token_2026",
+                    "hub.challenge": "12345",
+                },
+            )
+            self.assertEqual(res.status_code, 503)
+
+        with patch.dict(os.environ, {"WHATSAPP_VERIFY_TOKEN": "prod_verify_secret"}, clear=False):
+            bad = self.client.get(
+                "/webhook/whatsapp",
+                params={
+                    "hub.mode": "subscribe",
+                    "hub.verify_token": "finrag_verify_token_2026",
+                    "hub.challenge": "12345",
+                },
+            )
+            self.assertEqual(bad.status_code, 403)
+
+            good = self.client.get(
+                "/webhook/whatsapp",
+                params={
+                    "hub.mode": "subscribe",
+                    "hub.verify_token": "prod_verify_secret",
+                    "hub.challenge": "12345",
+                },
+            )
+            self.assertEqual(good.status_code, 200)
+            self.assertEqual(good.text, "12345")
+
+    def test_receive_webhook_requires_valid_hmac_signature(self) -> None:
+        payload = json.dumps({"entry": []}).encode("utf-8")
+
+        with patch.dict(os.environ, {"WHATSAPP_APP_SECRET": ""}, clear=False):
+            unconfigured = self.client.post(
+                "/webhook/whatsapp",
+                content=payload,
+                headers={"Content-Type": "application/json"},
+            )
+            self.assertEqual(unconfigured.status_code, 503)
+
+        secret = "meta_test_app_secret"
+        valid_sig = "sha256=" + hmac.new(secret.encode("utf-8"), payload, hashlib.sha256).hexdigest()
+
+        with patch.dict(os.environ, {"WHATSAPP_APP_SECRET": secret}, clear=False):
+            missing = self.client.post(
+                "/webhook/whatsapp",
+                content=payload,
+                headers={"Content-Type": "application/json"},
+            )
+            self.assertEqual(missing.status_code, 403)
+
+            wrong = self.client.post(
+                "/webhook/whatsapp",
+                content=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Hub-Signature-256": "sha256=0000",
+                },
+            )
+            self.assertEqual(wrong.status_code, 403)
+
+            ok = self.client.post(
+                "/webhook/whatsapp",
+                content=payload,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Hub-Signature-256": valid_sig,
+                },
+            )
+            self.assertEqual(ok.status_code, 200)
+            self.assertEqual(ok.json().get("status"), "received")
+
+
 if __name__ == "__main__":
     test_formatter()
     test_guardrails()
-    print("\nAll WhatsApp component tests passed successfully!")
+    unittest.main()

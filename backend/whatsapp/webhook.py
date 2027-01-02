@@ -1,10 +1,15 @@
+import hashlib
+import hmac
+import json
 import logging
+import os
 import asyncio
 from typing import Optional
 from fastapi import APIRouter, Request, Query, BackgroundTasks, HTTPException
 from fastapi.responses import PlainTextResponse, JSONResponse
 
-from config.settings import WHATSAPP_VERIFY_TOKEN
+import config.settings as settings_mod
+from config.settings import WHATSAPP_VERIFY_TOKEN, WHATSAPP_APP_SECRET
 from whatsapp.meta_api import MetaWhatsAppClient
 from whatsapp.guardrails import (
     auth_guard,
@@ -22,6 +27,51 @@ router = APIRouter(prefix="/webhook/whatsapp", tags=["whatsapp"])
 whatsapp_client = MetaWhatsAppClient()
 
 
+def _get_verify_token() -> str:
+    env_val = os.getenv("WHATSAPP_VERIFY_TOKEN")
+    if env_val is not None:
+        return env_val.strip()
+    return (getattr(settings_mod, "WHATSAPP_VERIFY_TOKEN", "") or WHATSAPP_VERIFY_TOKEN or "").strip()
+
+
+def _get_app_secret() -> str:
+    env_val = os.getenv("WHATSAPP_APP_SECRET")
+    if env_val is not None:
+        return env_val.strip()
+    return (getattr(settings_mod, "WHATSAPP_APP_SECRET", "") or WHATSAPP_APP_SECRET or "").strip()
+
+
+def _verify_meta_signature(raw_body: bytes, signature_header: Optional[str]) -> None:
+    """Verify Meta X-Hub-Signature-256 HMAC-SHA256 header; fail closed if unconfigured or invalid."""
+    app_secret = _get_app_secret()
+    if not app_secret:
+        log.warning("[whatsapp-webhook] WHATSAPP_APP_SECRET is not configured; rejecting webhook POST.")
+        raise HTTPException(
+            status_code=503,
+            detail="WhatsApp webhook app secret is not configured",
+        )
+
+    provided = (signature_header or "").strip()
+    if not provided.lower().startswith("sha256="):
+        log.warning("[whatsapp-webhook] Missing or malformed X-Hub-Signature-256 header.")
+        raise HTTPException(
+            status_code=403,
+            detail="Missing or malformed X-Hub-Signature-256 signature",
+        )
+
+    expected = "sha256=" + hmac.new(
+        app_secret.encode("utf-8"),
+        raw_body,
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(provided.lower(), expected.lower()):
+        log.warning("[whatsapp-webhook] Invalid X-Hub-Signature-256 signature.")
+        raise HTTPException(
+            status_code=403,
+            detail="Invalid X-Hub-Signature-256 signature",
+        )
+
+
 @router.get("")
 async def verify_webhook(
     hub_mode: Optional[str] = Query(None, alias="hub.mode"),
@@ -32,14 +82,15 @@ async def verify_webhook(
     Verification challenge endpoint for Meta WhatsApp Cloud API.
     Configured in the Meta App Dashboard under WhatsApp > Configuration > Callback URL.
     """
-    if not WHATSAPP_VERIFY_TOKEN:
-        log.warning(
-            "[whatsapp-webhook] WHATSAPP_VERIFY_TOKEN is not configured in .env; "
-            "falling back to default 'finrag_verify_token_2026'."
+    token = _get_verify_token()
+    if not token:
+        log.warning("[whatsapp-webhook] WHATSAPP_VERIFY_TOKEN is not configured; failing closed.")
+        raise HTTPException(
+            status_code=503,
+            detail="WhatsApp webhook verify token is not configured",
         )
-    token = WHATSAPP_VERIFY_TOKEN or "finrag_verify_token_2026"
 
-    if hub_mode == "subscribe" and hub_verify_token == token:
+    if hub_mode == "subscribe" and hmac.compare_digest((hub_verify_token or ""), token):
         log.info("[whatsapp-webhook] Webhook successfully verified with Meta.")
         return PlainTextResponse(content=hub_challenge or "", status_code=200)
 
@@ -241,10 +292,13 @@ async def process_whatsapp_message(from_number: str, message_id: str, message_bo
 async def receive_webhook(request: Request, background_tasks: BackgroundTasks):
     """
     Receives incoming webhook payloads from Meta WhatsApp Cloud API.
-    Responds with HTTP 200 immediately and dispatches processing to background worker.
+    Verifies X-Hub-Signature-256 against WHATSAPP_APP_SECRET before parsing JSON.
     """
+    raw_body = await request.body()
+    _verify_meta_signature(raw_body, request.headers.get("X-Hub-Signature-256"))
+
     try:
-        data = await request.json()
+        data = json.loads(raw_body.decode("utf-8"))
     except Exception:
         return JSONResponse(status_code=400, content={"status": "invalid json"})
 

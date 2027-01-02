@@ -221,7 +221,8 @@ def classify_query_complexity(query: str) -> str:
 # ─────────────────────────────────────────────
 # WhatsApp Cloud API & Security Guardrails
 # ─────────────────────────────────────────────
-WHATSAPP_VERIFY_TOKEN      = os.getenv("WHATSAPP_VERIFY_TOKEN", "finrag_verify_token_2026")
+WHATSAPP_VERIFY_TOKEN      = os.getenv("WHATSAPP_VERIFY_TOKEN", "")
+WHATSAPP_APP_SECRET        = os.getenv("WHATSAPP_APP_SECRET", "")
 WHATSAPP_ACCESS_TOKEN      = os.getenv("WHATSAPP_ACCESS_TOKEN", "")
 WHATSAPP_PHONE_NUMBER_ID   = os.getenv("WHATSAPP_PHONE_NUMBER_ID", "")
 AUTHORIZED_WHATSAPP_NUMBER = os.getenv("AUTHORIZED_WHATSAPP_NUMBER", "")

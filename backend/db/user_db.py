@@ -462,6 +462,22 @@ def touch_user_login(username: str) -> None:
         cur.close()
 
 
+def update_user_role(username: str, role: str) -> bool:
+    clean = username.lower().strip()
+    safe_role = role if role in ("admin", "user") else "user"
+    if not clean:
+        return False
+    with _tx() as conn:
+        cur = conn.cursor()
+        cur.execute(
+            "UPDATE users SET role = %s WHERE username = %s",
+            (safe_role, clean),
+        )
+        updated = cur.rowcount > 0
+        cur.close()
+        return updated
+
+
 def ensure_user_id(username: str, fallback_password_hash: str = "external$0") -> int:
     """Resolve user_id by username, creating a lightweight account row if absent."""
     clean = username.lower().strip() or "anonymous"
