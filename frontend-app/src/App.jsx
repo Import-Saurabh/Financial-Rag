@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Sidebar from './components/Sidebar';
 import ChatView from './components/ChatView';
 import AdminDashboard from './components/AdminDashboard';
@@ -15,17 +15,22 @@ const getChatStorageKey = (user) => {
   return `nifty_rag_chats_v2_${username}`;
 };
 
-export default function App({ isClerkConfigured = false, onClerkSignOut = null }) {
+export default function App({ isClerkConfigured = false, onClerkSignOut = null, clerkAuth = null }) {
   const [currentUser, setCurrentUser] = useState(null);
   const [activeView, setActiveView] = useState('chat'); // 'chat' or 'admin'
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authSyncError, setAuthSyncError] = useState('');
+  const [authSyncing, setAuthSyncing] = useState(false);
   const [isWatchlistOpen, setIsWatchlistOpen] = useState(false);
   const [selectedProvider, setSelectedProvider] = useState('auto');
   const [selectedSource, setSelectedSource] = useState(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const clerkExchangeInFlightRef = useRef(false);
+  const clerkExchangeFailedRef = useRef(false);
+  const signingOutRef = useRef(false);
 
   // Chat sessions state
   const [chats, setChats] = useState([]);
@@ -84,7 +89,7 @@ export default function App({ isClerkConfigured = false, onClerkSignOut = null }
     setActiveChatId(loadedChats[0].id);
   };
 
-  // Initialize user and their chats on mount
+  // Initialize user and their chats on mount, and validate cached token
   useEffect(() => {
     const savedUserStr = localStorage.getItem(STORAGE_USER_KEY);
     const token = localStorage.getItem(STORAGE_TOKEN_KEY);
@@ -94,12 +99,36 @@ export default function App({ isClerkConfigured = false, onClerkSignOut = null }
       try {
         initialUser = JSON.parse(savedUserStr);
         setCurrentUser(initialUser);
-      } catch (e) {
+      } catch {
         localStorage.removeItem(STORAGE_USER_KEY);
+        localStorage.removeItem(STORAGE_TOKEN_KEY);
       }
     }
 
     loadUserChats(initialUser);
+
+    if (token) {
+      fetch('/api/auth/me', {
+        headers: { 'Authorization': `Bearer ${token}` },
+      })
+        .then(async (res) => {
+          if (res.status === 401) {
+            localStorage.removeItem(STORAGE_USER_KEY);
+            localStorage.removeItem(STORAGE_TOKEN_KEY);
+            setCurrentUser(null);
+            setActiveView('chat');
+            return;
+          }
+          if (res.ok) {
+            const data = await res.json().catch(() => null);
+            if (data?.user) {
+              localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(data.user));
+              setCurrentUser(data.user);
+            }
+          }
+        })
+        .catch(() => {});
+    }
   }, []);
 
   // Save chats locally (and optionally push full list for new/delete compatibility)
@@ -379,7 +408,88 @@ export default function App({ isClerkConfigured = false, onClerkSignOut = null }
     }
   };
 
-  const handleLogout = () => {
+  const handleAuthSuccess = useCallback((user) => {
+    setCurrentUser(user);
+    loadUserChats(user); // Load this specific user's chat history
+    if (user.role === 'admin') {
+      setActiveView('admin');
+    } else {
+      setActiveView('chat');
+    }
+  }, []);
+
+  const syncClerkSession = useCallback(async (forceRetry = false) => {
+    if (!clerkAuth?.isLoaded || !clerkAuth?.isSignedIn || signingOutRef.current) return;
+    if (clerkExchangeInFlightRef.current) return;
+    if (!forceRetry && clerkExchangeFailedRef.current) return;
+
+    clerkExchangeInFlightRef.current = true;
+    clerkExchangeFailedRef.current = false;
+    setAuthSyncing(true);
+    setAuthSyncError('');
+
+    try {
+      const clerkToken = await clerkAuth.getToken();
+      if (!clerkToken) {
+        throw new Error('Could not retrieve Clerk session token.');
+      }
+      const res = await fetch('/api/auth/clerk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: clerkToken }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `Backend rejected Clerk session (${res.status}).`);
+      }
+      localStorage.setItem(STORAGE_TOKEN_KEY, data.token);
+      localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(data.user));
+      handleAuthSuccess(data.user);
+      setIsAuthOpen(false);
+    } catch (err) {
+      clerkExchangeFailedRef.current = true;
+      setAuthSyncError(err.message || 'Clerk authentication failed.');
+    } finally {
+      clerkExchangeInFlightRef.current = false;
+      setAuthSyncing(false);
+    }
+  }, [clerkAuth, handleAuthSuccess]);
+
+  // Automatically exchange Clerk session (including after OAuth redirect back to the app)
+  useEffect(() => {
+    if (!clerkAuth?.isLoaded) return;
+    if (!clerkAuth.isSignedIn) {
+      clerkExchangeFailedRef.current = false;
+      setAuthSyncError('');
+      return;
+    }
+    const existingToken = localStorage.getItem(STORAGE_TOKEN_KEY);
+    if (!currentUser || !existingToken) {
+      syncClerkSession(false);
+    }
+  }, [clerkAuth?.isLoaded, clerkAuth?.isSignedIn, currentUser, syncClerkSession]);
+
+  const handleResetClerkSession = useCallback(async () => {
+    clerkExchangeFailedRef.current = false;
+    setAuthSyncError('');
+    signingOutRef.current = true;
+    try {
+      if (clerkAuth?.signOut) {
+        await clerkAuth.signOut();
+      } else if (onClerkSignOut) {
+        await Promise.resolve(onClerkSignOut());
+      }
+    } catch {
+      // Ignore sign-out errors and allow fresh login
+    } finally {
+      signingOutRef.current = false;
+    }
+  }, [clerkAuth, onClerkSignOut]);
+
+  const handleLogout = async () => {
+    signingOutRef.current = true;
+    clerkExchangeFailedRef.current = false;
+    setAuthSyncError('');
     const token = localStorage.getItem(STORAGE_TOKEN_KEY);
     if (token) {
       fetch('/api/auth/logout', {
@@ -387,23 +497,21 @@ export default function App({ isClerkConfigured = false, onClerkSignOut = null }
         headers: { 'Authorization': `Bearer ${token}` }
       }).catch(() => {});
     }
-    if (onClerkSignOut) {
-      Promise.resolve(onClerkSignOut()).catch(() => {});
-    }
     localStorage.removeItem(STORAGE_TOKEN_KEY);
     localStorage.removeItem(STORAGE_USER_KEY);
     setCurrentUser(null);
     setActiveView('chat');
     loadUserChats(null); // Switch to clean guest chats
-  };
-
-  const handleAuthSuccess = (user) => {
-    setCurrentUser(user);
-    loadUserChats(user); // Load this specific user's chat history
-    if (user.role === 'admin') {
-      setActiveView('admin');
-    } else {
-      setActiveView('chat');
+    try {
+      if (clerkAuth?.signOut) {
+        await clerkAuth.signOut();
+      } else if (onClerkSignOut) {
+        await Promise.resolve(onClerkSignOut());
+      }
+    } catch {
+      // Ignore Clerk signOut errors
+    } finally {
+      signingOutRef.current = false;
     }
   };
 
@@ -468,6 +576,11 @@ export default function App({ isClerkConfigured = false, onClerkSignOut = null }
         onClose={() => setIsAuthOpen(false)}
         onAuthSuccess={handleAuthSuccess}
         isClerkConfigured={isClerkConfigured}
+        isClerkSignedIn={Boolean(clerkAuth?.isSignedIn)}
+        clerkSyncing={authSyncing}
+        clerkSyncError={authSyncError}
+        onRetryClerkSync={() => syncClerkSession(true)}
+        onResetClerkSession={handleResetClerkSession}
       />
 
       {/* Personal Corporate Concall & Filing Watchlist Modal */}

@@ -1,37 +1,46 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { X, ShieldAlert, Eye, EyeOff, Zap } from 'lucide-react';
-import { SignIn, SignUp, useAuth } from '@clerk/react';
+import { SignIn, SignUp } from '@clerk/react';
 
-function ClerkAuthSection({ isRegister, onExchangeSuccess, onError }) {
-  const { isSignedIn, getToken } = useAuth();
-  const exchangingRef = useRef(false);
-
-  useEffect(() => {
-    if (!isSignedIn || exchangingRef.current) return;
-    exchangingRef.current = true;
-
-    (async () => {
-      try {
-        const clerkToken = await getToken();
-        if (!clerkToken) {
-          throw new Error('Could not retrieve Clerk session token.');
-        }
-        const res = await fetch('/api/auth/clerk', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: clerkToken }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.detail || 'Backend failed to verify Clerk session.');
-        }
-        onExchangeSuccess(data);
-      } catch (err) {
-        exchangingRef.current = false;
-        onError(err.message || 'Clerk authentication failed.');
-      }
-    })();
-  }, [isSignedIn, getToken, onExchangeSuccess, onError]);
+function ClerkAuthSection({
+  isRegister,
+  isClerkSignedIn,
+  clerkSyncing,
+  onRetryClerkSync,
+  onResetClerkSession,
+}) {
+  if (isClerkSignedIn) {
+    return (
+      <div className="w-full py-6 px-4 rounded-2xl bg-[#050508] border border-white/10 text-center space-y-3">
+        <p className="text-sm font-semibold text-white">
+          {clerkSyncing ? 'Signing you in to Terminal...' : 'Clerk session active'}
+        </p>
+        <p className="text-xs text-gray-300">
+          {clerkSyncing
+            ? 'Verifying your account with the backend server.'
+            : 'Click below to complete sign-in or switch to another account.'}
+        </p>
+        <div className="flex items-center justify-center gap-2 pt-1">
+          <button
+            type="button"
+            disabled={clerkSyncing}
+            onClick={onRetryClerkSync}
+            className="px-4 py-2 rounded-xl bg-[#ff6600] hover:bg-[#e65c00] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+          >
+            {clerkSyncing ? 'Connecting...' : 'Continue to Terminal'}
+          </button>
+          <button
+            type="button"
+            disabled={clerkSyncing}
+            onClick={onResetClerkSession}
+            className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-white text-xs font-medium transition-colors disabled:opacity-50"
+          >
+            Switch account
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const appearance = {
     variables: {
@@ -116,6 +125,11 @@ export default function AuthModal({
   onClose,
   onAuthSuccess,
   isClerkConfigured = false,
+  isClerkSignedIn = false,
+  clerkSyncing = false,
+  clerkSyncError = '',
+  onRetryClerkSync = null,
+  onResetClerkSession = null,
 }) {
   const allowLocalFallback = !isClerkConfigured || import.meta.env.VITE_ALLOW_LOCAL_AUTH === 'true';
   const [useLocalAuth, setUseLocalAuth] = useState(!isClerkConfigured);
@@ -193,18 +207,20 @@ export default function AuthModal({
           </p>
         </div>
 
-        {error && (
+        {(error || clerkSyncError) && (
           <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs flex items-center gap-2">
             <ShieldAlert className="w-4 h-4 flex-shrink-0" />
-            <span>{error}</span>
+            <span>{error || clerkSyncError}</span>
           </div>
         )}
 
         {showClerk ? (
           <ClerkAuthSection
             isRegister={isRegister}
-            onExchangeSuccess={completeBackendSession}
-            onError={setError}
+            isClerkSignedIn={isClerkSignedIn}
+            clerkSyncing={clerkSyncing}
+            onRetryClerkSync={onRetryClerkSync}
+            onResetClerkSession={onResetClerkSession}
           />
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3.5">
